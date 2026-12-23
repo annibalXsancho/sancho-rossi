@@ -57,6 +57,11 @@ export async function openBilan(id, { restore = false } = {}) {
   if (!o) return;
   const points = await loadPoints(id).catch(() => []);
   // Jamais terminée (appli tuée, session périmée) : elle finit à son dernier point connu.
+  // Sans trace ici et partie récemment : elle se déroule peut-être sur un autre appareil (synchro).
+  if (!isDone(o) && !points.length && Date.now() - o.depart < 48 * 3600000) {
+    toast("Sortie en cours, peut-être sur un autre appareil : terminez-la là-bas.", { type: "info" });
+    return;
+  }
   if (!isDone(o)) o = finishOuting(id, traceStats(points), points.at(-1)?.t || o.depart);
   const stats = points.length ? traceStats(points) : o.stats;
 
