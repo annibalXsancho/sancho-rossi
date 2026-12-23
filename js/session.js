@@ -10,6 +10,8 @@ import { getDetailId, renderDetail, fullMapState, openFullMap, selfBack } from "
 import { departState, openDepart } from "./depart.js";
 import { selectTrail } from "./trails.js";
 import { openCompassView, isCompassOpen } from "./compassview.js";
+import { viewerKey } from "./viewer.js";
+import { openMedia } from "./media.js";
 
 const KEY = "sr-session";
 const VIEWS = ["carte", "itineraires", "securite", "reglages"];
@@ -23,6 +25,7 @@ function snapshot() {
   return {
     view: state.view,
     compass: isCompassOpen(),
+    media: viewerKey(),
     before: getBeforeSettings(),
     detail: id && {
       id,
@@ -122,5 +125,6 @@ export function restoreSession() {
     } else panel.classList.toggle("sheet-collapsed", s.sheet.low);
   }
   if (s?.compass) openCompassView();
+  if (s?.media) openMedia(s.media).catch(() => {});
   restoreScroll(s?.scroll);
 }

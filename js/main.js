@@ -13,6 +13,7 @@ import { initPlanner } from "./planner.js";
 import { initLoops } from "./loops.js";
 import { initSecurity, checkWatch } from "./security.js";
 import { initStopBoard } from "./stopboard.js";
+import { initMedia } from "./media.js";
 import { loadWikiPhotos } from "./photos.js";
 import { loadPersisted } from "./storage.js";
 import { loadFieldMarks } from "./fieldmarks.js";
@@ -54,6 +55,7 @@ function initModules() {
   initLoops();
   initSecurity();
   initStopBoard();
+  initMedia();
   initRecommend();
   initExplorer();
   initOutings();

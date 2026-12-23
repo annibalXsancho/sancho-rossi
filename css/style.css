@@ -5106,3 +5106,46 @@ body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--saf
 .stop-rows { list-style: none; margin: 0 0 var(--sp-1); padding: 0; font-size: var(--fs-sm); }
 .stop-rows li { display: flex; gap: var(--sp-2); padding: var(--sp-1) 0; }
 .stop-rows strong { flex: none; font-variant-numeric: tabular-nums; }
+
+/* Photos et plans (js/media.js, js/viewer.js). */
+.photo-marker { width: 40px; height: 40px; cursor: pointer; }
+.photo-marker img {
+  width: 100%; height: 100%; object-fit: cover; display: block;
+  border-radius: var(--radius); box-shadow: 0 0 0 2px #fff, var(--elev-2);
+}
+body.primal-active .photo-marker { display: none; }
+.media-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.media-grid:empty { display: none; }
+.media-thumb {
+  aspect-ratio: 1; padding: 0; border: none; border-radius: var(--radius); overflow: hidden;
+  background: var(--surface-2); color: var(--text); cursor: pointer;
+}
+.media-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.media-add { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: var(--sp-1); font: inherit; font-size: var(--fs-sm); }
+.media-add .ic { width: 22px; height: 22px; }
+.viewer { position: fixed; inset: 0; z-index: 3500; background: #000; color: #fff; }
+.viewer.hidden, .nogps.hidden, .place-banner.hidden { display: none; }
+.viewer-stage { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; overflow: hidden; touch-action: none; }
+.viewer-stage img { max-width: 100%; max-height: 100%; user-select: none; pointer-events: none; }
+.viewer .sos-close { position: absolute; top: calc(12px + var(--safe-t)); right: 12px; }
+.viewer-foot {
+  position: absolute; left: 0; right: 0; bottom: 0; display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  padding: var(--sp-3) var(--sp-4) calc(var(--sp-3) + var(--safe-b)); background: rgba(0, 0, 0, 0.6); font-size: var(--fs-base);
+}
+.viewer-foot span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.nogps { position: fixed; inset: 0; z-index: 3200; background: rgba(0, 0, 0, 0.6); display: flex; align-items: flex-end; justify-content: center; }
+.nogps-card {
+  width: 100%; max-width: 480px; display: flex; flex-direction: column; gap: var(--sp-2); text-align: center;
+  background: var(--surface); border-radius: var(--radius-lg) var(--radius-lg) 0 0; box-shadow: var(--elev-3);
+  padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + var(--safe-b));
+}
+.nogps-card img { width: 96px; height: 96px; object-fit: cover; border-radius: var(--radius); align-self: center; }
+.nogps-card h3, .nogps-card p { margin: 0; }
+.nogps-card p { color: var(--text-soft); font-size: var(--fs-base); }
+.nogps-card .btn { min-height: 48px; justify-content: center; }
+.place-banner {
+  position: fixed; left: 12px; right: 12px; top: calc(12px + var(--safe-t)); z-index: 2400; max-width: 480px; margin: 0 auto;
+  display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3);
+  padding: var(--sp-2) var(--sp-2) var(--sp-2) var(--sp-4); border-radius: var(--radius-lg);
+  background: var(--accent); color: var(--on-accent); font-weight: 600; box-shadow: var(--elev-2);
+}

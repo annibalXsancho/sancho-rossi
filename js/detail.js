@@ -23,6 +23,7 @@ import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
 import { emergencyHtml } from "./emergency.js";
+import { planSectionHtml, bindPlanSection } from "./media.js";
 import { SAC_LABEL, computeLoss, cumulativeKm, fmtDuration } from "./metrics.js";
 import { openOutingForm, outingsSectionHtml } from "./outings.js";
 import { touchPrefs } from "./sync.js";
@@ -734,6 +735,7 @@ export function renderDetail(id, { restore = false } = {}) {
       <p class="muted">Le tracé de cette fiche est indicatif. Pour naviguer sur le terrain,
       utilisez ces itinéraires balisés à géométrie réelle :</p>
       <div id="nearby-official" class="nearby-list"></div>` : ""}
+      ${planSectionHtml(t)}
       <h3 class="section-title">Numéros d'urgence</h3>
       <div class="em-list">${emergencyHtml(trackOf(t))}</div>
       <h3 class="section-title">Mes notes</h3>
@@ -784,6 +786,7 @@ export function renderDetail(id, { restore = false } = {}) {
   detailPanel.scrollTop = 0;
   bindPoiSection(t);
   bindPhotoSection();
+  bindPlanSection();
 
   // Mini-carte : aperçu figé (gestes coupés), mais événements gardés pour le survol.
   miniMap = createFicheMap("mini-map", { inert: true });

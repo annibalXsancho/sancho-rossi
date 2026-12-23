@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=802" />
+  <link rel="stylesheet" href="css/style.css?v=803" />
   <script type="importmap">
     {
       "imports": {
@@ -39,7 +39,7 @@
         "./js/trails.js": "./js/trails.js?v=700",
         "./js/gpx.js": "./js/gpx.js?v=700",
         "./js/sharecodec.js": "./js/sharecodec.js?v=700",
-        "./js/detail.js": "./js/detail.js?v=801",
+        "./js/detail.js": "./js/detail.js?v=803",
         "./js/share.js": "./js/share.js?v=700",
         "./js/catalog.js": "./js/catalog.js?v=700",
         "./js/depart.js": "./js/depart.js?v=720",
@@ -83,7 +83,10 @@
         "./js/overlay.js": "./js/overlay.js?v=800",
         "./js/emergency.js": "./js/emergency.js?v=801",
         "./js/stopboard.js": "./js/stopboard.js?v=802",
-        "./js/session.js": "./js/session.js?v=800"
+        "./js/exif.js": "./js/exif.js?v=803",
+        "./js/media.js": "./js/media.js?v=803",
+        "./js/viewer.js": "./js/viewer.js?v=803",
+        "./js/session.js": "./js/session.js?v=803"
       }
     }
   </script>
@@ -484,6 +487,12 @@
         <div id="navview-trails"></div>
       </div>
       <div class="settings-group">
+        <h3>Mes photos</h3>
+        <div id="media-photos"></div>
+        <button type="button" class="btn" id="btn-import-photos">Importer des photos</button>
+        <input id="photo-input" type="file" accept="image/*" multiple hidden />
+      </div>
+      <div class="settings-group">
         <h3>Mes lieux</h3>
         <div id="navview-places"></div>
       </div>
@@ -862,6 +871,29 @@
     </div>
   </section>
 
+  <!-- Photos et plans (js/media.js, js/viewer.js) -->
+  <section id="viewer" class="viewer hidden" role="dialog" aria-modal="true" aria-label="Image">
+    <div class="viewer-stage" id="viewer-stage"><img id="viewer-img" alt="" draggable="false"></div>
+    <button type="button" id="viewer-close" class="sos-close" aria-label="Fermer">✕</button>
+    <div class="viewer-foot">
+      <span id="viewer-caption"></span>
+      <button type="button" id="viewer-delete" class="btn">Supprimer</button>
+    </div>
+  </section>
+  <section id="nogps" class="nogps hidden" role="dialog" aria-modal="true" aria-labelledby="nogps-title">
+    <div class="nogps-card">
+      <img id="nogps-img" alt="">
+      <h3 id="nogps-title">Photo sans position</h3>
+      <p id="nogps-reason"></p>
+      <button type="button" class="btn btn-primary" id="nogps-place">Placer sur la carte</button>
+      <button type="button" class="btn" id="nogps-skip">Ignorer</button>
+    </div>
+  </section>
+  <div id="place-banner" class="place-banner hidden">
+    <span>Touchez la carte pour placer la photo</span>
+    <button type="button" class="btn" id="place-cancel">Annuler</button>
+  </div>
+
   <!-- Urgence : au-dessus de TOUT, ouverte en un geste depuis la navigation. Les
        coordonnées en grand servent à être dictées au 112. -->
   <section id="sos-panel" class="sos-panel hidden" role="dialog" aria-modal="true" aria-labelledby="sos-title">
@@ -1084,6 +1116,6 @@
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=802"></script>
+  <script type="module" src="js/main.js?v=803"></script>
 </body>
 </html>

@@ -20,6 +20,7 @@
       await import("./partage.test.js");
       await import("./sync.test.js");
       await import("./urgence.test.js");
+      await import("./exif.test.js");
       const { done, results } = await import("./harness.js");
       await done();
       const failed = results.filter((r) => !r.ok).length;
