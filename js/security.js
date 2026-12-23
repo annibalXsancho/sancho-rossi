@@ -427,9 +427,12 @@ function closeSosPanel() {
 
 // ---------- Fin de sortie ----------
 let afterReturned = null;
-export function offerReturned(then) {
+let returnedKey = null; // sortie dont le bilan attend la réponse (gardée par session.js)
+export const pendingReturned = () => returnedKey;
+export function offerReturned(then, key = null) {
   if (!watch?.armed) { then?.(); return; }
   afterReturned = then || null;
+  returnedKey = key;
   document.getElementById("returned-text").textContent =
     `La veille reste armée pour « ${watch.trailName} » tant que vous ne confirmez pas votre retour.`;
   document.getElementById("returned-sheet").classList.remove("hidden");
@@ -581,6 +584,7 @@ export function initSecurity() {
     document.getElementById("returned-sheet").classList.add("hidden");
     const then = afterReturned;
     afterReturned = null;
+    returnedKey = null;
     then?.();
   };
   document.getElementById("returned-later").addEventListener("click", hideReturned);

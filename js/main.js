@@ -25,7 +25,7 @@ import { initOutings, loadFieldOutings, renderOutingsBlock } from "./outings.js"
 import { checkOutingsVigilance } from "./vigie.js";
 import { initToast, toast } from "./toast.js";
 import { checkIncomingShare } from "./share.js";
-import { restoreSession, watchSession } from "./session.js";
+import { restoreSession, watchSession, compassWasOpen } from "./session.js";
 import { runSync, setSyncReady } from "./sync.js";
 
 // Écran de chargement : retiré une fois l'app prête, avec une durée minimale d'affichage
@@ -113,7 +113,7 @@ if ("serviceWorker" in navigator) {
       };
       watch(reg.installing);
       reg.addEventListener("updatefound", () => watch(reg.installing));
-      reg.update();
+      reg.update().catch(() => {}); // hors-ligne : la coquille en place suffit
     })
     .catch(() => {});
 }
@@ -171,9 +171,12 @@ async function boot() {
     if (savedNav?.id && Date.now() - savedNav.startedAt < NAV_MAX_AGE && getTrail(savedNav.id)) {
       // nav.js (~59 ko avec navview.js) n'est chargé qu'à la demande (S11) — ici la
       // demande existe dès le boot (session interrompue à reprendre).
+      const compass = compassWasOpen(); // lu avant que watchSession ne réécrive l'état
       import("./nav.js").then(({ initNav, startNavigation }) => {
         initNav();
         startNavigation(savedNav.id, { resume: savedNav });
+        // Par le bouton : la boussole retrouve aussi son action d'orientation.
+        if (compass) document.getElementById("nav-heading").click();
       });
       toast("Navigation reprise — votre session a été restaurée.", { type: "success" });
     } else {

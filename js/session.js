@@ -14,6 +14,7 @@ import { getOuting } from "./outings.js";
 import { openCompassView, isCompassOpen } from "./compassview.js";
 import { viewerKey } from "./viewer.js";
 import { openMedia } from "./media.js";
+import { pendingReturned, offerReturned } from "./security.js";
 
 const KEY = "sr-session";
 const VIEWS = ["carte", "itineraires", "securite", "reglages"];
@@ -29,6 +30,7 @@ function snapshot() {
     bilan: getBilanId(),
     compass: isCompassOpen(),
     media: viewerKey(),
+    returned: pendingReturned(),
     before: getBeforeSettings(),
     detail: id && {
       id,
@@ -89,9 +91,15 @@ function restoreScroll(targets) {
   step();
 }
 
+function saved() {
+  try { return JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "null"); } catch { return null; }
+}
+
+// Navigation reprise (main.js) : le reste de la session n'est pas rejoué, la boussole si.
+export const compassWasOpen = () => !!saved()?.compass;
+
 export function restoreSession() {
-  let s = null;
-  try { s = JSON.parse(sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || "null"); } catch {}
+  const s = saved();
   const view = VIEWS.includes(s?.view) ? s.view : "carte";
   if (view === "reglages") switchTab(VIEWS.includes(s.before) ? s.before : "carte");
   switchTab(view);
@@ -129,6 +137,8 @@ export function restoreSession() {
     } else panel.classList.toggle("sheet-collapsed", s.sheet.low);
   }
   if (s?.compass) openCompassView();
+  // Rafraîchi sur « Vous êtes rentré ? » : la question revient, puis le bilan.
+  if (s?.returned && getOuting(s.returned)) offerReturned(() => openBilan(s.returned), s.returned);
   if (s?.media) openMedia(s.media).catch(() => {});
   restoreScroll(s?.scroll);
 }

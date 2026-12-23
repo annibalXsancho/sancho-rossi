@@ -1083,7 +1083,7 @@ export function endOuting() {
   stopNavigation();
   finishOuting(id, stats);
   // Le bilan s'ouvre après la réponse à « Je suis rentré » quand une veille est armée.
-  offerReturned(() => openBilan(id));
+  offerReturned(() => openBilan(id), id);
 }
 
 // Instantané de la session pour l'onglet Navigation (null si aucune nav en cours).

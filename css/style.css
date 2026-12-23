@@ -4499,6 +4499,8 @@ body.primal-active .nav-fabs { display: none; }
    en haut, assez bas pour laisser lisibles les chiffres et les deux bannières (hors tracé, nuit). */
 .nav-active .toast-host { bottom: auto; top: calc(var(--safe-t) + min(280px, 36vh)); }
 body:has(.sos-panel:not(.hidden)) .toast-host,
+body:has(.nogps:not(.hidden)) .toast-host,
+body:has(.viewer:not(.hidden)) .toast-host,
 body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--safe-t) + 84px); }
 
 /* ---------- Feuille « emporter sur le terrain » (S-V2-ZOOM) ----------
