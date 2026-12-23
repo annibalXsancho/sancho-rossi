@@ -179,7 +179,7 @@ function paintContact() {
   });
   // Le message est bâti tout de suite : les liens sont prêts avant le clic, et le
   // partage système part dans le geste, sans attente.
-  const msg = retour ? preparePlan(trail.id, retour) : "";
+  const msg = retour ? preparePlan(trail.id, retour, depart) : "";
   const mark = (name) => {
     prepared = { key: planKey(), name };
     setTimeout(() => { paintContact(); summarize(); }, 0);
@@ -219,7 +219,7 @@ function paintWatch() {
             sub: `${limits} Elle ne remplace pas un proche qui appelle le 112.`, action: retour ? button("Armer") : "" });
   el("#dp-arm")?.addEventListener("click", () => {
     if (on && !here && !confirm(`Une veille est armée pour « ${w.trailName} » (retour ${hourLabel(w.retour)}). La remplacer par celle-ci ?`)) return;
-    preparePlan(trail.id, retour);
+    preparePlan(trail.id, retour, depart);
     armWatch();
     paintWatch(); summarize();
   });

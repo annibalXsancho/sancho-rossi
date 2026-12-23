@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=802" />
+  <link rel="stylesheet" href="css/style.css?v=803" />
   <script type="importmap">
     {
       "imports": {
@@ -42,7 +42,7 @@
         "./js/detail.js": "./js/detail.js?v=720",
         "./js/share.js": "./js/share.js?v=700",
         "./js/catalog.js": "./js/catalog.js?v=700",
-        "./js/depart.js": "./js/depart.js?v=800",
+        "./js/depart.js": "./js/depart.js?v=803",
         "./js/brouter.js": "./js/brouter.js?v=521",
         "./js/metrics.js": "./js/metrics.js?v=700",
         "./js/surface.js": "./js/surface.js?v=522",
@@ -57,7 +57,7 @@
         "./js/nav.js": "./js/nav.js?v=802",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
         "./js/navview.js": "./js/navview.js?v=800",
-        "./js/security.js": "./js/security.js?v=802",
+        "./js/security.js": "./js/security.js?v=803",
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=700",
         "./js/vigie.js": "./js/vigie.js?v=502",
@@ -84,6 +84,7 @@
         "./js/recstore.js": "./js/recstore.js?v=801",
         "./js/rectrace.js": "./js/rectrace.js?v=801",
         "./js/bilan.js": "./js/bilan.js?v=802",
+        "./js/planmarch.js": "./js/planmarch.js?v=803",
         "./js/session.js": "./js/session.js?v=802"
       }
     }
@@ -568,12 +569,13 @@
         <div class="plan-form">
           <select id="plan-trail"></select>
           <input id="plan-date" type="date" />
-          <input id="plan-retour" type="time" value="18:00" title="Heure de retour prévue" />
+          <label class="plan-time">Départ <input id="plan-depart" type="time" value="08:00" /></label>
+          <label class="plan-time">Retour <input id="plan-retour" type="time" value="18:00" /></label>
         </div>
         <textarea id="plan-preview" class="notes-area" rows="7" readonly></textarea>
         <div id="plan-share-buttons" class="plan-share"></div>
-        <p class="muted">Le message inclut l'itinéraire, l'heure de retour prévue, votre dernière position connue
-        et un lien carte. Envoyez-le avant de partir puis en fin de rando.</p>
+        <p class="muted">Le message inclut l'itinéraire, les heures de départ et de retour, les étapes et votre
+        dernière position connue. Envoyez-le avant de partir puis en fin de rando.</p>
       </div>
     </section>
 

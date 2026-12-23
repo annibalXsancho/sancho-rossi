@@ -5117,3 +5117,4 @@ body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--saf
 .past-date, .past-meta { font-size: var(--fs-sm); color: var(--text-soft); }
 .past-name { font-size: var(--fs-md); font-weight: 700; }
 .bl-feel .chip.active { background: var(--accent); color: var(--on-accent); }
+.plan-time { display: flex; align-items: center; gap: var(--sp-2); font-size: var(--fs-base); color: var(--text-soft); }

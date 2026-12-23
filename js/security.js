@@ -1,7 +1,9 @@
 // Sancho Rossi — sécurité : veille automatique ntfy, contacts, position, plan de marche
 // Indissociables : planMessage/showPrealert lisent watchTopic + state.contacts.
 import { esc } from "./escape.js";
-import { state, BASE_TRAILS as TRAILS, catalogTrails, getTrail, trackOf } from "./state.js";
+import { state, BASE_TRAILS as TRAILS, catalogTrails, getTrail, trackOf, gainOf, estDurationH, outingsFor } from "./state.js";
+import { timeline, planText } from "./planmarch.js";
+import { cumulativeKm } from "./metrics.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { touchPrefs } from "./sync.js";
@@ -428,7 +430,9 @@ export function contactHref(c, text) {
 }
 
 // Remplit le plan de marche (mêmes champs que l'onglet Sécurité) et renvoie le message.
-export function preparePlan(trailId, retour) {
+let planDepart = null; // départ complet (jour et heure) venu d'« Avant de partir »
+
+export function preparePlan(trailId, retour, depart = null) {
   renderSafety(); // peuple la liste des itinéraires
   const sel = document.getElementById("plan-trail");
   if (![...sel.options].some((o) => o.value === trailId)) sel.add(new Option(getTrail(trailId)?.name, trailId));
@@ -436,31 +440,43 @@ export function preparePlan(trailId, retour) {
   const p = (n) => String(n).padStart(2, "0");
   document.getElementById("plan-date").value = `${retour.getFullYear()}-${p(retour.getMonth() + 1)}-${p(retour.getDate())}`;
   document.getElementById("plan-retour").value = `${p(retour.getHours())}:${p(retour.getMinutes())}`;
+  planDepart = depart?.getTime() ?? null;
+  if (depart) document.getElementById("plan-depart").value = `${p(depart.getHours())}:${p(depart.getMinutes())}`;
   renderPlanPreview();
   return document.getElementById("plan-preview").value;
+}
+
+// Altitudes placées en km : celles du tracé s'il les porte point par point, sinon le profil
+// relevé (échantillons réguliers en distance).
+function profileOf(t) {
+  const track = trackOf(t);
+  if (t.eles?.length === track.length) return cumulativeKm(track).map((km, i) => ({ km, ele: t.eles[i] }));
+  const eles = state.elev[t.id]?.eles;
+  return eles?.length > 1 ? eles.map((ele, i) => ({ km: (t.distance * i) / (eles.length - 1), ele })) : null;
 }
 
 function planMessage() {
   const t = getTrail(document.getElementById("plan-trail").value);
   if (!t) return "";
   const date = document.getElementById("plan-date").value;
-  const retour = document.getElementById("plan-retour").value;
-  const gain = t.elevationGain ?? state.elev[t.id]?.gain;
-  const start = trackOf(t)[0];
-  const dateFr = date
-    ? new Date(date + "T00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })
-    : "(date à préciser)";
-  const posLine = state.lastPos
-    ? `Ma dernière position connue : https://maps.google.com/?q=${state.lastPos.lat.toFixed(5)},${state.lastPos.lon.toFixed(5)} (à ${new Date(state.lastPos.ts).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}, ±${state.lastPos.acc} m)`
-    : "Ma dernière position connue : non disponible pour l'instant";
-  return `🥾 PLAN DE MARCHE — Sancho Rossi
-Itinéraire : ${t.name} (${t.location}, ${t.region})
-${t.distance} km · ${gain ? Math.round(gain) + " m D+ · " : ""}${t.duration}${t.bivouac ? " · nuit en bivouac" : ""}
-Date : ${dateFr} — retour prévu à ${retour}
-Point de départ : https://maps.google.com/?q=${start[0].toFixed(5)},${start[1].toFixed(5)}
-${posLine}
-🔔 Abonne-toi à mon canal d'alerte : https://ntfy.sh/${watchTopic} (application ou site ntfy). Une alerte y part si je n'ai pas confirmé mon retour, mais seulement si mon téléphone est allumé, connecté, et l'appli ouverte : ne compte pas uniquement dessus.
-⚠️ Sans nouvelles de moi ${ALERT_DELAY_H} h après l'heure de retour prévue, même sans aucune notification, appelle les secours : 112 (numéro d'urgence européen, secours en montagne inclus) en indiquant ce message.`;
+  const at = (id) => {
+    const v = document.getElementById(id).value;
+    return date && v ? new Date(`${date}T${v}`).getTime() : null;
+  };
+  const retourMs = at("plan-retour");
+  let departMs = planDepart ?? at("plan-depart");
+  if (departMs && retourMs && departMs > retourMs) departMs -= 86400000; // parti la veille
+  const gain = gainOf(t);
+  const hours = t.distance > 0 ? estDurationH(t) : 0;
+  const outing = outingsFor(t.id).find((o) => o.steps?.length);
+  return planText({
+    trail: t, gain, hours, departMs, retourMs,
+    steps: timeline({ departMs, totalKm: t.distance, hours, profile: profileOf(t), steps: outing?.steps }),
+    start: trackOf(t)[0],
+    lastPos: state.lastPos,
+    topic: watchTopic,
+    alertH: ALERT_DELAY_H,
+  });
 }
 
 function renderPlanPreview() {
@@ -581,7 +597,10 @@ export function initSecurity() {
       { enableHighAccuracy: true });
   });
 
-  ["plan-trail", "plan-date", "plan-retour"].forEach((id) =>
-    document.getElementById(id).addEventListener("change", renderPlanPreview)
+  ["plan-trail", "plan-date", "plan-depart", "plan-retour"].forEach((id) =>
+    document.getElementById(id).addEventListener("change", () => {
+      planDepart = null; // une saisie ici prime sur le départ préparé ailleurs
+      renderPlanPreview();
+    })
   );
 }
