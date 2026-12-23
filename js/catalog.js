@@ -10,7 +10,7 @@ import { state, catalogTrails, normalizeOsmTrail, chainedDistanceKm } from "./st
 import { overpassFetch } from "./api.js";
 import { map, addMarker, mapZoom, boundsContain } from "./map.js";
 import { renderLists } from "./trails.js";
-import { loadCatalog, loadZoneKeys, markZone, putCatalogTrails } from "./storage.js";
+import { loadCatalog, loadZones, markZone, putCatalogTrails } from "./storage.js";
 
 const CELL = 0.25;               // ~25 km : taille de la cellule de cache
 const MIN_ZOOM = 10;             // en dessous, la zone est trop large pour charger
@@ -140,9 +140,11 @@ async function loadCell(cell) {
       addMarker(t);
       fresh.push(t);
     }
-    if (fresh.length) putCatalogTrails(fresh);
     fetchedZones.add(cell.key);
-    markZone(cell.key);
+    // La zone n'est mémorisée que si ses randos ont bien été écrites.
+    putCatalogTrails(fresh)
+      .then(() => markZone(cell.key))
+      .catch((err) => console.warn("Zone non mise en cache :", err));
     return true;
   } catch {
     return false; // cellule non marquée : re-tentée au prochain clic
@@ -213,7 +215,7 @@ async function loadZoneOnDemand() {
 // et les randos ne réapparaissent qu'au clic du bouton (depuis ce cache, sans réseau).
 export async function hydrateCatalog() {
   try {
-    const [keys, trails] = await Promise.all([loadZoneKeys(), loadCatalog()]);
+    const [keys, trails] = await Promise.all([loadZones(), loadCatalog()]);
     keys.forEach((k) => fetchedZones.add(k));
     trails.forEach((t) => {
       // Les caches antérieurs portent la distance gonflée par les sauts : on la remesure.

@@ -21,7 +21,10 @@ export async function overpassFetch(query) {
         retries: 1,
       });
       if (!res.ok) throw new Error(res.status);
-      return await res.json();
+      const data = await res.json();
+      // Overpass répond 200 avec un résultat tronqué quand il expire ou manque de mémoire.
+      if (/runtime error/i.test(data.remark || "")) throw new Error(data.remark);
+      return data;
     } catch (err) {
       lastErr = err;
     }
