@@ -72,9 +72,9 @@ export function beginOuting(trail, { outingId = null, retour = null } = {}) {
   return saveOuting(startedOuting(found && stateOf(found) !== "terminee" ? found : {}, trail, plan, { retour }));
 }
 
-export function finishOuting(id, stats = null) {
+export function finishOuting(id, stats = null, at = undefined) {
   const o = getOuting(id);
-  return o ? saveOuting(finishedOuting(o, { stats })) : null;
+  return o ? saveOuting(finishedOuting(o, { stats, now: at })) : null;
 }
 
 // ---------- Lien Google Agenda ----------

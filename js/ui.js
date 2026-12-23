@@ -13,6 +13,7 @@ import { toast } from "./toast.js";
 import { initSync, renderSyncStatus, scheduleSync } from "./sync.js";
 import { renderOutingsBlock } from "./outings.js";
 import { clearRecords } from "./recstore.js";
+import { isBilanOpen, closeBilan, renderPastOutings } from "./bilan.js";
 import { forgetSession } from "./session.js";
 
 // Surface approximative d'une bbox, en km² (équirectangulaire — largement suffisant pour
@@ -40,6 +41,7 @@ export function switchTab(name) {
   if (name === "reglages" && state.view !== "reglages") beforeSettings = state.view || "carte";
   // Un clic d'onglet doit toujours répondre : on referme la fiche qui recouvre tout
   if (isDetailOpen()) closeDetail();
+  closeBilan();
   state.view = name;
   document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
   document.getElementById(`view-${name}`).classList.remove("hidden");
@@ -55,7 +57,7 @@ export function switchTab(name) {
   // navview.js (+ nav.js, ~59 ko) n'est chargé qu'à la première ouverture de l'onglet
   // (S11 — poids au chargement) : le module est mis en cache par le navigateur, les
   // ouvertures suivantes sont instantanées.
-  if (name === "itineraires") { import("./navview.js").then((m) => m.renderNavView()); renderOffline(); }
+  if (name === "itineraires") { import("./navview.js").then((m) => m.renderNavView()); renderPastOutings(); renderOffline(); }
   if (name === "securite") renderSafety();
   if (name === "reglages") {
     import("./navview.js").then((m) => m.renderLayers()); // resynchronise avec le panneau carte
@@ -204,7 +206,8 @@ export function initUi() {
   // Un popstate que l'app s'est provoqué à elle-même (Échap, ✕) est déjà traité.
   window.addEventListener("popstate", () => {
     if (consumeSelfBack()) return;
-    if (isDepartOpen()) closeDepart(true);
+    if (isBilanOpen()) closeBilan(true);
+    else if (isDepartOpen()) closeDepart(true);
     else if (isFullMapOpen()) closeFullMap(true);
     else if (isDetailOpen()) closeDetail(true);
   });
@@ -306,5 +309,6 @@ export function initUi() {
     renderAll();
     renderFavCount();
     renderOutingsBlock();
+    renderPastOutings();
   });
 }

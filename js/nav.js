@@ -26,6 +26,7 @@ import { addFieldMark, updateFieldMark, removeFieldMark, trailMarks } from "./fi
 import { daylightRemainingMin } from "./astro.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { beginOuting, finishOuting } from "./outings.js";
+import { openBilan } from "./bilan.js";
 import { startRecording, recordFix, stopRecording, setRecPaused, recPaused, recStats } from "./recorder.js";
 
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
@@ -1077,9 +1078,11 @@ function confirmStop() {
 // Fin voulue par l'utilisateur (et elle seule) : la sortie passe à « terminée ».
 export function endOuting() {
   const id = nav.outingId;
+  const stats = recStats();
   stopNavigation();
-  finishOuting(id);
-  offerReturned();
+  finishOuting(id, stats);
+  // Le bilan s'ouvre après la réponse à « Je suis rentré » quand une veille est armée.
+  offerReturned(() => openBilan(id));
 }
 
 // Instantané de la session pour l'onglet Navigation (null si aucune nav en cours).

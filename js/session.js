@@ -9,10 +9,12 @@ import { switchTab, getBeforeSettings } from "./ui.js";
 import { getDetailId, renderDetail, fullMapState, openFullMap, selfBack } from "./detail.js";
 import { departState, openDepart } from "./depart.js";
 import { selectTrail } from "./trails.js";
+import { getBilanId, openBilan } from "./bilan.js";
+import { getOuting } from "./outings.js";
 
 const KEY = "sr-session";
 const VIEWS = ["carte", "itineraires", "securite", "reglages"];
-const SCROLLERS = ["#view-itineraires", "#view-securite", "#view-reglages", "#results-panel .sheet-scroll", "#detail-panel", "#depart-panel"];
+const SCROLLERS = ["#view-itineraires", "#view-securite", "#view-reglages", "#results-panel .sheet-scroll", "#detail-panel", "#depart-panel", "#bilan-panel"];
 const $ = (s) => document.querySelector(s);
 let stopped = false;
 
@@ -21,6 +23,7 @@ function snapshot() {
   const panel = $("#results-panel");
   return {
     view: state.view,
+    bilan: getBilanId(),
     before: getBeforeSettings(),
     detail: id && {
       id,
@@ -100,10 +103,11 @@ export function restoreSession() {
     if (d.full) { openFullMap(getTrail(d.id), d.full); depth = 2; }
     else if (d.depart) { openDepart(d.id, d.depart); depth = 2; }
   }
+  if (s?.bilan && getOuting(s.bilan)) { openBilan(s.bilan, { restore: true }); depth = 1; }
   // Après un rafraîchissement l'historique est conservé : les entrées en trop (écran non
   // restauré) sont dépilées, sinon « retour » ne ferait rien.
   const h = history.state;
-  const excess = (h?.srFullmap || h?.srDepart ? 2 : h?.srDetail ? 1 : 0) - depth;
+  const excess = (h?.srFullmap || h?.srDepart ? 2 : h?.srDetail || h?.srBilan ? 1 : 0) - depth;
   if (excess > 0) selfBack(-excess);
 
   if (s?.map3d) $("#btn-3d")?.click();

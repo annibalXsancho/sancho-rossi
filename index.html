@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=801" />
+  <link rel="stylesheet" href="css/style.css?v=802" />
   <script type="importmap">
     {
       "imports": {
@@ -37,7 +37,7 @@
         "./js/compass.js": "./js/compass.js?v=501",
         "./js/filters.js": "./js/filters.js?v=700",
         "./js/trails.js": "./js/trails.js?v=700",
-        "./js/gpx.js": "./js/gpx.js?v=700",
+        "./js/gpx.js": "./js/gpx.js?v=802",
         "./js/sharecodec.js": "./js/sharecodec.js?v=700",
         "./js/detail.js": "./js/detail.js?v=720",
         "./js/share.js": "./js/share.js?v=700",
@@ -54,14 +54,14 @@
         "./js/meteomap.js": "./js/meteomap.js?v=592",
         "./js/loops.js": "./js/loops.js?v=710",
         "./js/geosearch.js": "./js/geosearch.js?v=700",
-        "./js/nav.js": "./js/nav.js?v=801",
+        "./js/nav.js": "./js/nav.js?v=802",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
         "./js/navview.js": "./js/navview.js?v=800",
-        "./js/security.js": "./js/security.js?v=702",
+        "./js/security.js": "./js/security.js?v=802",
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=700",
         "./js/vigie.js": "./js/vigie.js?v=502",
-        "./js/ui.js": "./js/ui.js?v=801",
+        "./js/ui.js": "./js/ui.js?v=802",
         "./js/offline.js": "./js/offline.js?v=700",
         "./js/packdialog.js": "./js/packdialog.js?v=502",
         "./js/zoneselect.js": "./js/zoneselect.js?v=501",
@@ -70,7 +70,7 @@
         "./js/fiche3d.js": "./js/fiche3d.js?v=710",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=700",
-        "./js/outings.js": "./js/outings.js?v=801",
+        "./js/outings.js": "./js/outings.js?v=802",
         "./js/importgpx.js": "./js/importgpx.js?v=501",
         "./js/dem.js": "./js/dem.js?v=575",
         "./js/sun.js": "./js/sun.js?v=575",
@@ -79,11 +79,12 @@
         "./js/trains.js": "./js/trains.js?v=582",
         "./js/ready.js": "./js/ready.js?v=700",
         "./js/icons.js": "./js/icons.js?v=700",
-        "./js/sortie.js": "./js/sortie.js?v=800",
+        "./js/sortie.js": "./js/sortie.js?v=802",
         "./js/recorder.js": "./js/recorder.js?v=801",
         "./js/recstore.js": "./js/recstore.js?v=801",
         "./js/rectrace.js": "./js/rectrace.js?v=801",
-        "./js/session.js": "./js/session.js?v=720"
+        "./js/bilan.js": "./js/bilan.js?v=802",
+        "./js/session.js": "./js/session.js?v=802"
       }
     }
   </script>
@@ -482,6 +483,10 @@
     <section id="view-itineraires" class="view hidden">
       <h2 class="view-title">Mes randos</h2>
       <div id="nav-session"></div>
+      <div class="settings-group">
+        <h3>Sorties passées</h3>
+        <div id="past-outings"></div>
+      </div>
       <div class="settings-group">
         <h3>Mes randos enregistrées</h3>
         <div id="navview-trails"></div>

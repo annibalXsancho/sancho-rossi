@@ -407,8 +407,10 @@ function closeSosPanel() {
 }
 
 // ---------- Fin de sortie ----------
-export function offerReturned() {
-  if (!watch?.armed) return;
+let afterReturned = null;
+export function offerReturned(then) {
+  if (!watch?.armed) { then?.(); return; }
+  afterReturned = then || null;
   document.getElementById("returned-text").textContent =
     `La veille reste armée pour « ${watch.trailName} » tant que vous ne confirmez pas votre retour.`;
   document.getElementById("returned-sheet").classList.remove("hidden");
@@ -537,7 +539,12 @@ export function initSecurity() {
   document.getElementById("sos-share").addEventListener("click", shareSosPosition);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSosPanel(); });
 
-  const hideReturned = () => document.getElementById("returned-sheet").classList.add("hidden");
+  const hideReturned = () => {
+    document.getElementById("returned-sheet").classList.add("hidden");
+    const then = afterReturned;
+    afterReturned = null;
+    then?.();
+  };
   document.getElementById("returned-later").addEventListener("click", hideReturned);
   document.getElementById("returned-ok").addEventListener("click", () => {
     disarmWatch("Retour confirmé : je suis rentré.");

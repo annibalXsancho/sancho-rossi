@@ -43,3 +43,20 @@ ${segXml}
   </trk>
 </gpx>`;
 }
+
+// Trace réellement parcourue : horodatée, un <trkseg> par tronçon (les trous restent des trous).
+export function buildRecordedGPX(name, segments) {
+  const segXml = segments
+    .map((seg) => "    <trkseg>\n" + seg.map((p) =>
+      `      <trkpt lat="${p.lat}" lon="${p.lon}">${p.ele != null ? `<ele>${p.ele}</ele>` : ""}<time>${new Date(p.t).toISOString()}</time></trkpt>`
+    ).join("\n") + "\n    </trkseg>")
+    .join("\n");
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<gpx version="1.1" creator="Sancho Rossi" xmlns="http://www.topografix.com/GPX/1/1">
+  <metadata><name>${xmlEsc(name)}</name></metadata>
+  <trk>
+    <name>${xmlEsc(name)}</name>
+${segXml}
+  </trk>
+</gpx>`;
+}

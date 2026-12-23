@@ -52,3 +52,17 @@ export function startedOuting(outing, trail, plan, { now = Date.now(), retour = 
 
 export const finishedOuting = (outing, { now = Date.now(), stats = null } = {}) =>
   ({ ...outing, state: "terminee", retour: outing.retour || now, stats: stats || outing.stats || null });
+
+// Chiffres du bilan qui ne viennent pas du GPS. L'écart compare la durée TOTALE (pauses
+// comprises) à la durée de marche estimée.
+export function durations(o) {
+  const totalMs = o.depart && o.retour ? Math.max(0, o.retour - o.depart) : null;
+  const plannedMs = o.plan?.hours ? Math.round(o.plan.hours * 3600000) : null;
+  return { totalMs, plannedMs, deltaMs: totalMs != null && plannedMs != null ? totalMs - plannedMs : null };
+}
+
+// Dimensions d'une photo ramenée à `max` pixels sur son grand côté, jamais agrandie.
+export function fitSize(w, h, max) {
+  const k = Math.min(1, max / Math.max(w, h));
+  return [Math.round(w * k), Math.round(h * k)];
+}
