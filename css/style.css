@@ -5100,3 +5100,9 @@ body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--saf
 .em-row .ic { width: 20px; height: 20px; flex: none; color: var(--danger); }
 .em-label { flex: 1; font-size: var(--fs-base); }
 .em-row strong { font-size: var(--fs-lg); font-variant-numeric: tabular-nums; }
+
+/* Aperçu des départs dans la bulle d'une gare ou d'un arrêt (js/stopboard.js). */
+.stop-board { margin: var(--sp-2) 0; }
+.stop-rows { list-style: none; margin: 0 0 var(--sp-1); padding: 0; font-size: var(--fs-sm); }
+.stop-rows li { display: flex; gap: var(--sp-2); padding: var(--sp-1) 0; }
+.stop-rows strong { flex: none; font-variant-numeric: tabular-nums; }
