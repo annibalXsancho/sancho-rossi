@@ -542,7 +542,7 @@ function fitRoute() {
 function renderList() {
   const box = el("plan-steps");
   if (!planner.waypoints.length) {
-    box.innerHTML = `<p class="muted plan-hint">Aucun point de passage.</p>`;
+    box.innerHTML = "";
     return;
   }
   box.innerHTML = planner.waypoints

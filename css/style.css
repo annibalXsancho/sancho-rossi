@@ -974,13 +974,6 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
    `input[type=range]` : piste neutre, pastille claire). */
 .layer-op { cursor: pointer; }
 
-/* Bouton « Charger les randos de cette zone » dans la feuille Explorer */
-.sheet-load {
-  display: flex; align-items: center; justify-content: center; gap: 8px;
-  margin: 0 var(--sp-3) var(--sp-2);
-}
-.sheet-load svg { width: 18px; height: 18px; }
-
 .poi-marker {
   font-size: var(--fs-lg);
   text-align: center;
@@ -1564,18 +1557,6 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
   flex-direction: column;
 }
 
-.sheet-reco-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--sp-2) var(--sp-3) 8px;
-}
-.sheet-reco-head .reco-shuffle { font-size: var(--fs-sm); padding: 4px 8px; min-height: 0; }
-
-/* Cartes d'idées dans un panneau étroit : une colonne, marges resserrées. */
-.explorer-sheet .reco-grid { grid-template-columns: 1fr; gap: var(--sp-2); padding: 0 var(--sp-3) var(--sp-2); margin: 0; }
-.explorer-sheet .reco-grid:empty { display: none; }
-
 /* La feuille scrolle d'un bloc : la liste et les résultats OSM ne créent pas leur
    propre zone de défilement imbriquée. */
 .explorer-sheet .trail-list { flex: none; overflow: visible; }
@@ -1590,10 +1571,6 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
   font-weight: 700;
   color: var(--text-soft);
 }
-
-.results-head button { font-size: var(--fs-md); border: none; background: none; cursor: pointer; color: var(--text-soft); }
-
-.filter-row { display: flex; gap: 4px; padding: 0 12px 8px; }
 
 /* Champs et listes déroulantes : remplissage tonal, aucun contour — et le chevron du
    navigateur (gris système, non thémable) remplacé par le nôtre. C'était le détail qui
@@ -1684,8 +1661,6 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
   input[type="range"]::-webkit-slider-thumb { transition: none; }
 }
 
-.filter-row select { flex: 1; min-width: 0; }
-
 .trail-list {
   flex: 1;
   overflow-y: auto;
@@ -1773,28 +1748,14 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .card-fav:hover { color: var(--accent); }
 .card-fav.faved { color: var(--accent); }
 
-.card-badge {
-  position: absolute;
-  left: 8px;
-  bottom: 8px;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: #fff;
-  padding: 4px 12px;
-  border-radius: var(--radius-full);
-}
-
 .badge-facile { background: #4a4a4a; }
 .badge-modéré { background: #2e2e2e; }
 .badge-difficile { background: #000000; }
 .badge-gpx { background: #262626; }
 .badge-non\ renseignée { background: #4a4f4a; }
 
-.card-badge.badge-bivouac { left: auto; right: 8px; background: rgba(13, 13, 14, 0.82); }
-
 .card-body { padding: 12px 12px 12px; }
 .card-title { font-size: var(--fs-md); font-weight: 700; line-height: 1.3; margin-bottom: 2px; transition: color 0.12s; }
-.card-location { font-size: var(--fs-sm); color: var(--text-soft); margin-bottom: 8px; }
 
 .card-meta {
   display: flex;
@@ -3719,38 +3680,6 @@ body.primal-active .nav-fabs { display: none; }
 .filters-section .filter-group { display: flex; gap: 8px; flex-wrap: wrap; }
 .filters-section .chip { box-shadow: none; }
 
-.filters-grid-2 {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  gap: 12px;
-}
-
-.filters-grid-2 label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--text-soft);
-}
-
-.filters-grid-2 label { min-width: 0; }
-.filters-grid-2 select, .filters-grid-2 input {
-  width: 100%;
-  min-width: 0;
-  font: inherit;
-  font-size: var(--fs-base);
-  font-weight: 600;
-  color: var(--text);
-  padding: 8px 12px;
-  border: none;
-  border-radius: var(--radius);
-  /* `background-color` et non `background` : le raccourci effacerait le chevron du
-     `select`, qui est une image de fond. */
-  background-color: var(--surface-2);
-}
-.filters-grid-2 select { padding-right: 32px; }
-
 .filters-foot {
   position: sticky;
   bottom: 0;
@@ -4153,44 +4082,6 @@ body.primal-active .nav-fabs { display: none; }
   .filters-modal { align-items: flex-end; padding: 0; }
   .filters-sheet { width: 100%; max-height: 82vh; border-radius: 0; }
   .weather-row { grid-template-columns: repeat(4, 1fr); }
-  .home-reco-head { flex-wrap: wrap; gap: 8px; }
-}
-
-/* ============ Recommandations accueil (S9) ============ */
-.home-reco-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  max-width: var(--content-w);
-  margin: 0 auto 16px;
-}
-.home-reco-head .home-section-title { margin: 0; }
-.reco-shuffle { flex-shrink: 0; }
-.home-reco-foot {
-  max-width: var(--content-w);
-  margin: 16px auto 0;
-  display: flex;
-  justify-content: center;
-}
-
-.reco-card { position: relative; }
-.reco-wx {
-  position: absolute;
-  top: 8px;
-  left: 8px;
-  z-index: 2;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 4px 8px;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: #f2f2f2;
-  background: rgba(10, 10, 12, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: var(--radius);
-  backdrop-filter: blur(3px);
 }
 
 /* ============ Critères de filtre (S8) ============ */
@@ -4203,33 +4094,6 @@ body.primal-active .nav-fabs { display: none; }
   text-transform: none;
   letter-spacing: 0;
 }
-.drive-filter {
-  display: flex;
-  align-items: stretch;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.drive-filter .btn { flex-shrink: 0; }
-.drive-max {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: var(--fs-sm);
-  font-weight: 700;
-  color: var(--text-soft);
-}
-.drive-max input {
-  width: 68px;
-  font: inherit;
-  font-size: var(--fs-base);
-  font-weight: 600;
-  color: var(--text);
-  padding: 8px 12px;
-  border: none;
-  border-radius: var(--radius);
-  background-color: var(--surface-2);
-}
-#filter-drive-status:empty { display: none; }
 
 /* ============ S10 — Toasts (remplacent les alert() natifs) ============ */
 .toast-host {
@@ -4331,16 +4195,6 @@ body.primal-active .nav-fabs { display: none; }
 .wx-skeleton .sk-day { height: 92px; }
 .wx-skeleton .sk-title { height: 15px; width: 42%; margin: 16px 0 12px; }
 .wx-skeleton .sk-hour { height: 30px; margin-bottom: 8px; }
-
-/* Squelettes de cartes « idées du week-end » (pendant l'enrichissement météo) */
-.sk-card {
-  background: var(--surface);
-  border-radius: var(--radius);
-  overflow: hidden;
-}
-.sk-card .sk-photo { height: 150px; border-radius: 0; }
-.sk-card .sk-body { padding: 12px 16px 16px; display: flex; flex-direction: column; gap: 8px; }
-.sk-card .sk-line { height: 13px; }
 
 /* Mobile : toasts au-dessus de la tab-nav du bas (54px), jamais collés au bord bas. */
 @media (max-width: 700px) {
@@ -4756,12 +4610,6 @@ font-weight: 700; font-size: var(--fs-sm);
   background: none; box-shadow: none; transition: none;
 }
 .map-search-dock .search-suggest { top: calc(100% + 8px); bottom: auto; animation: geo-in 160ms ease-out; }
-.sheet-primary {
-  flex: none; display: flex; align-items: center; justify-content: center; gap: 8px;
-  margin: var(--sp-3) var(--sp-3) 0; min-height: 50px; font-size: var(--fs-md);
-}
-.sheet-primary svg { width: 20px; height: 20px; }
-.sheet-primary.active { opacity: 0.75; }
 
 @media (max-width: 700px) {
   .map-search-dock, .map-search-dock:not(.open) { left: 10px; right: 10px; bottom: auto; transform: none; width: auto; }
@@ -4779,7 +4627,6 @@ font-weight: 700; font-size: var(--fs-sm);
 }
 @media (min-width: 701px) { .tab-map-icon, .tab-nav-logo .tab-label { display: none; } }
 .map-search-dock > input, .map-search-dock.open > input { padding-left: 16px; }
-@media (max-width: 700px) { #sheet-library { display: none; } /* doublon de l'onglet « Mes randos » */ }
 
 /* ---- Pictogrammes aux emplacements qui portaient des emojis ---- */
 .weather-icon .ic, .route-ico .ic { width: 26px; height: 26px; }

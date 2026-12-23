@@ -4,7 +4,6 @@ import { state, BASE_TRAILS, getTrail } from "./state.js";
 import { initUi, refreshTilesCount, switchTab } from "./ui.js";
 import { initMap, addMarker } from "./map.js";
 import { initFilters } from "./filters.js";
-import { initRecommend, renderRecommendations } from "./recommend.js";
 import { initGeoSearch } from "./geosearch.js";
 import { initTrails, renderAll, renderFavCount } from "./trails.js";
 import { initDetail } from "./detail.js";
@@ -56,7 +55,6 @@ function initModules() {
   initSecurity();
   initStopBoard();
   initMedia();
-  initRecommend();
   initExplorer();
   initOutings();
   initPlaces();
@@ -152,7 +150,6 @@ async function boot() {
 
     renderAll();
     renderFavCount();
-    renderRecommendations(); // idées datées de l'accueil (saison/météo/favoris), après boot data
     renderOutingsBlock();
     refreshTilesCount();
     checkWatch();

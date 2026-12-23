@@ -58,7 +58,8 @@
 
   --header-h: 58px;
   --tabbar-h: 0px;
-  --panel-w: 400px;
+  --panel-w: 320px;
+  --peek: 84px;                   /* feuille d'exploration réduite : poignée + une rangée */
   --content-w: 760px;             /* colonne unique de tout ce qui se centre dans une vue */
 
   /* Élévation : posé, flottant, modal. */
@@ -154,15 +155,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .btn .ic, .btn > svg, .btn-ghost .ic, .btn-ghost > svg { width: 18px; height: 18px; flex: none; }
 
 /* L'action de l'écran. */
-.sheet-primary, .fiche-cta .btn, .sos-action, .nav-action, .primal-btn, .primal-panel > .nav-action {
+.fiche-cta .btn, .sos-action, .nav-action, .primal-btn, .primal-panel > .nav-action {
   min-height: var(--ctl-lg);
   font-size: var(--fs-md);
 }
-.sheet-primary { min-height: 52px; }
 .prealert-ok { min-height: var(--ctl-lg); padding: 0 var(--sp-5); border-radius: var(--radius-full); }
 
 /* Le bouton d'un en-tête de section. */
-:is(.info-block-head, .plan-sec-head, .sheet-reco-head, .train-sec-head) :is(.btn, .btn-ghost) {
+:is(.info-block-head, .plan-sec-head, .results-head, .train-sec-head) :is(.btn, .btn-ghost) {
   min-height: var(--ctl-sm);
   padding: 0 var(--sp-3);
 }
@@ -243,7 +243,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 }
 /* Un seul style pour ce qui coiffe un groupe. */
 .eyebrow, .settings-group h3, .filters-label, .filters-head > span, .layers-title, .section-title,
-.builder-head, .bl-head, .results-head, .home-section-title, .filters-grid-2 label, .drive-max, .lp-title {
+.builder-head, .bl-head, .results-head, .lp-title {
   font-size: var(--fs-base);
   font-weight: 600;
   letter-spacing: 0;
@@ -349,18 +349,45 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 }
 
 /* En-têtes et pieds collants d'une feuille : laisser voir le fondu, pas un aplat. */
-.filters-sheet { padding: 0; }
+.filters-sheet { padding: 0; width: min(400px, 100%); }
 .filters-sheet > .filters-section { padding: 0 var(--sp-4); margin-bottom: var(--sp-4); }
-.filters-head, .filters-foot { padding: var(--sp-3) var(--sp-4); }
+.filters-head, .filters-foot { padding: var(--sp-2) var(--sp-4); }
 .filters-head { background: linear-gradient(180deg, var(--menu-head) 60%, transparent); border-radius: inherit; }
-.filters-foot { background: linear-gradient(0deg, var(--bg) 70%, transparent); box-shadow: none; padding-top: var(--sp-5); padding-bottom: calc(var(--sp-3) + var(--safe-b)); }
+.filters-foot { background: linear-gradient(0deg, var(--bg) 70%, transparent); box-shadow: none; padding-top: var(--sp-4); padding-bottom: calc(var(--sp-3) + var(--safe-b)); }
 .filters-foot .btn { flex: 1; }
 .filters-label { margin-bottom: var(--sp-2); }
-.filters-section .filter-group { gap: var(--sp-2); }
-.filters-grid-2 { gap: var(--sp-3); }
-.filters-grid-2 label { gap: var(--sp-2); }
-.drive-filter { align-items: center; }
-.drive-max input { width: 76px; }
+/* Un critère = une ligne : le nom à gauche, le réglage à droite. */
+.filters-rows { padding: 0 var(--sp-4); }
+.filter-row-1 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  min-height: calc(var(--ctl) + var(--sp-2));
+  font-size: var(--fs-md);
+  font-weight: 500;
+}
+.filter-row-1 .filter-group { display: flex; gap: var(--sp-1); }
+.filter-row-1 select { width: 168px; min-height: var(--ctl-sm); border-radius: var(--radius-full); }
+.filter-num { display: flex; align-items: center; gap: var(--sp-2); }
+.filter-num input { width: 84px; min-height: var(--ctl-sm); border-radius: var(--radius-full); text-align: center; appearance: textfield; -moz-appearance: textfield; }
+.filter-num input::-webkit-inner-spin-button { appearance: none; }
+.filter-num i { width: 22px; font-style: normal; font-size: var(--fs-base); color: var(--text-soft); }
+.filters-more > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--ctl);
+  padding: 0 var(--sp-4);
+  color: var(--text-soft);
+  font-size: var(--fs-md);
+  font-weight: 500;
+  list-style: none;
+  cursor: pointer;
+}
+.filters-more > summary::-webkit-details-marker { display: none; }
+.filters-more > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border: solid currentColor; border-width: 0 1.7px 1.7px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--dur-1) var(--ease); }
+.filters-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
 
 /* ============ Fiche ============ */
 .fiche-cta { background: linear-gradient(0deg, var(--bg) 62%, transparent); }
@@ -374,17 +401,35 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .dp-title ~ .st-depart, .st-depart { margin-top: var(--sp-3); }
 
 /* ============ Volet d'exploration ============ */
-.sheet-primary { margin: var(--sp-3) var(--sp-3) 0; }
-.sheet-actions { gap: var(--sp-1); padding: var(--sp-2) var(--sp-3); margin: 0; }
-.sheet-act { min-height: 52px; padding: var(--sp-1); font-size: var(--fs-sm); font-weight: 600; }
+/* Réduit : une rangée, rien d'autre. Le reste se lit en tirant la feuille. */
+.sheet-top { display: flex; flex: none; gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2); }
+.sheet-top .btn { flex: 1; }
+.sheet-top .btn:disabled { opacity: 0.55; }
+.sheet-actions { gap: var(--sp-1); padding: 0 var(--sp-3) var(--sp-2); margin: 0; box-shadow: none; }
+.sheet-act { min-height: 48px; padding: var(--sp-1); font-size: var(--fs-sm); font-weight: 600; }
 .sheet-act:hover { background: var(--fill); }
-.sheet-reco-head { gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-2); }
-#reco-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.sheet-load { margin: 0 var(--sp-3) var(--sp-2); }
-.results-head { padding: var(--sp-2) var(--sp-3); }
-.trail-list { padding: 0 var(--sp-3) var(--sp-4); gap: var(--sp-3); }
-.trail-card, .sk-card { border-radius: var(--radius-lg); background: var(--fill); }
-.card-body { padding: var(--sp-3); }
+.results-head { min-height: var(--ctl-sm); padding: 0 var(--sp-1) 0 var(--sp-3); }
+.filters-badge { min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--radius-full); display: grid; place-items: center; }
+#osm-results { padding: 0 var(--sp-3); }
+.osm-head { margin: 0; padding: var(--sp-2) 0 var(--sp-3); background: none; color: var(--text-soft); }
+.trail-list { padding: 0 var(--sp-2) var(--sp-3); gap: 0; }
+.trail-list:empty { padding: 0; }
+/* Un itinéraire = une ligne. */
+.trail-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--sp-3);
+  padding: var(--sp-1) 0 var(--sp-1) var(--sp-1);
+  border-radius: var(--radius);
+  background: none;
+}
+.trail-card:hover { background: var(--fill); box-shadow: none; transform: none; }
+.trail-card.selected { background: var(--fill-2); box-shadow: none; }
+.card-body { padding: 0; }
+.card-title { margin: 0; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.card-meta { flex-wrap: nowrap; font-weight: 500; }
+.card-fav { position: static; width: var(--ctl); height: var(--ctl); background: none; color: var(--text-soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ============ Calques ============ */
 .layers-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
@@ -398,7 +443,13 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 
 /* ============ Planificateur, trains, boucle ============ */
 .plan-head-row { margin-bottom: 0; }
-.plan-title { margin: 0 0 var(--sp-3); }
+.plan-title { margin: 0; }
+.plan-head-row { gap: var(--sp-2); }
+.plan-head-row .plan-close { margin-left: auto; }
+.plan-panel-head { margin-bottom: var(--sp-2); }
+.plan-tools { gap: var(--sp-1); }
+.plan-tools .btn { flex: 1 1 auto; gap: var(--sp-1); padding: 0 var(--sp-2); }
+.plan-lead { margin: 0; }
 .plan-search-wrap { min-height: var(--ctl); padding: 0 var(--sp-3); gap: var(--sp-2); margin-bottom: var(--sp-3); background: var(--fill); border-radius: var(--radius-full); }
 .plan-row, .annot-row { min-height: var(--ctl); padding: 0 var(--sp-3); background: var(--fill); }
 .builder-bar { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
@@ -470,11 +521,14 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   body:has(#view-carte:not(.hidden)) .toast-host { bottom: 72px; }
   #view-carte:has(#plan-result:not(.hidden)):has(.meteo-bar:not(.hidden)) .map-scale { visibility: hidden; }
   /* Une largeur pour tout volet de gauche. */
-  .plan-panel { width: var(--panel-w); }
+  .results-panel, .plan-panel { width: var(--panel-w); }
   .plan-dock { left: calc(var(--panel-w) + 2 * var(--edge)); right: var(--edge); bottom: var(--edge); }
   .plan-loop-fab, body:has(#view-carte:not(.hidden)):not(:has(.detail-panel:not(.hidden)), .nav-active) .toast-host { left: calc(50% + (var(--panel-w) + var(--edge)) / 2); }
-  .results-panel { top: var(--edge); bottom: var(--edge); }
-  .loops-bar { top: var(--edge); }
+  /* Un volet a la hauteur de son contenu : le reste est à la carte. */
+  .results-panel, .plan-panel { top: var(--edge); bottom: auto; max-height: calc(100% - 2 * var(--edge)); }
+  .plan-panel { padding: var(--sp-3) var(--sp-4); }
+  .panel-edge-toggle { top: calc(var(--edge) + var(--sp-1)); transform: none; }
+  .loops-bar { top: var(--edge); width: var(--panel-w); }
   /* Calques ouverts : la recherche et la météo se rangent à leur gauche. */
   #view-carte:has(#layers-panel:not(.hidden)) :is(.map-search-dock, .meteo-bar) {
     right: calc(var(--ctl) + 320px + 5 * var(--edge));
@@ -489,9 +543,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .filters-sheet { max-height: calc(100vh - 2 * var(--sp-5)); }
 }
 @media (min-width: 701px) and (max-width: 1000px) {
-  :root { --panel-w: 320px; }
   #view-carte:has(#plan-result:not(.hidden)) .map-scale { visibility: hidden; }
-  .results-panel { width: var(--panel-w); }
   /* Pas la place pour trois : les calques prennent celle de la recherche. */
   #view-carte:has(#layers-panel:not(.hidden)) :is(.map-search-dock, .meteo-bar, .map-scale, .maplibregl-ctrl-bottom-left) { display: none; }
 }
@@ -513,9 +565,13 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   #view-carte { --row: calc(var(--edge) + 48px + var(--sp-2) + var(--safe-t)); }
   .loops-active #view-carte:not(:has(.plan-loop-fab:not(.hidden))) { --row: calc(var(--edge) + var(--safe-t)); }
   .map-scale { top: var(--row); left: var(--edge); }
-  #map .maplibregl-ctrl-bottom-left { top: calc(var(--row) + 40px); bottom: auto; left: var(--sp-2); }
+  /* L'échelle n'apparaît que pendant un changement de zoom ; le crédit reste, discret, au ras de la feuille. */
+  .map-scale { opacity: 0; transition: opacity var(--dur-2) var(--ease); }
+  .map-scale.scale-on { opacity: 1; }
+  #map .maplibregl-ctrl-bottom-left { top: auto; bottom: calc(var(--peek) + var(--sp-1)); left: var(--sp-1); }
+  .loops-active #map .maplibregl-ctrl-bottom-left { top: var(--row); bottom: auto; }
+  .loops-active .map-scale { top: calc(var(--row) + 28px); }
   .nav-active #map .maplibregl-ctrl-bottom-left { top: auto; bottom: calc(200px + var(--safe-b)); }
-  body:has(.meteo-bar:not(.hidden)) #map .maplibregl-ctrl-bottom-left { top: auto; bottom: 158px; }
   .plan-loop-fab, .plan-loop-fab:hover, .plan-loop-fab:active { left: var(--edge); top: calc(var(--edge) + var(--safe-t)); transform: none; }
   /* Planificateur, trains, boucle : la recherche est rangée, la pile remonte. */
   .loops-active .map-stack:not(.fullmap-stack) { top: calc(var(--edge) + var(--safe-t)); }
@@ -544,13 +600,13 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .layer-cards { grid-template-columns: repeat(5, 1fr); }
   #view-carte:has(#layers-panel:not(.hidden)) :is(.explorer-sheet, .plan-panel, .builder-bar, .trail-preview) { visibility: hidden; }
 
-  .explorer-sheet { --sheet-peek: 154px; max-height: 74vh; max-height: 74dvh; }
-  .explorer-sheet .sheet-primary { margin-top: var(--sp-1); }
+  .explorer-sheet { --sheet-peek: var(--peek); max-height: 60vh; max-height: 60dvh; }
+  .sheet-top { padding-top: 0; touch-action: none; }
   .plan-panel { padding: 0 var(--sp-4) var(--sp-3); }
   .plan-dock { background: none; -webkit-backdrop-filter: none; backdrop-filter: none; box-shadow: none; }
   .filters-modal, .pack-modal { padding: 0; }
   .filters-sheet, .pack-sheet, .mark-card, .builder-bar, .trail-preview, .nogps-card { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
-  .filters-sheet { max-height: 86vh; max-height: 86dvh; }
+  .filters-sheet { width: 100%; max-height: 86vh; max-height: 86dvh; }
   .loops-bar { left: 0; width: 100%; top: auto; }
 
   /* Plein écran de fiche : la croix, puis la pile. */
@@ -561,7 +617,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 
   /* Messages : au-dessus de la feuille réduite ; en haut dès qu'une feuille est ouverte. */
   .toast-host { width: calc(100vw - 2 * var(--edge)); max-width: 440px; bottom: calc(var(--tabbar-h) + var(--edge)); }
-  body:has(#view-carte:not(.hidden) .explorer-sheet.sheet-collapsed) .toast-host { bottom: calc(var(--tabbar-h) + 154px + var(--edge)); }
+  body:has(#view-carte:not(.hidden) .explorer-sheet.sheet-collapsed) .toast-host { bottom: calc(var(--tabbar-h) + var(--peek) + var(--edge)); }
   body:has(.detail-panel:not(.hidden) .fiche-cta) .toast-host { bottom: calc(var(--tabbar-h) + 88px + var(--edge)); }
   body:has(:is(.pack-modal, .mark-sheet:not(.hidden), .filters-modal:not(.hidden), .fullmap-overlay:not(.hidden),
     #view-carte:not(.hidden) .explorer-sheet:not(.sheet-collapsed))) .toast-host,

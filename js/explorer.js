@@ -1,11 +1,10 @@
 // Sancho Rossi — panneau glissant d'Explorer (bottom-sheet façon AllTrails).
 // La carte est l'écran ; le panneau glisse par-dessus. Il porte les actions rapides
-// (planifier, boucle, filtres, mes randos), les idées du week-end (recommend.js) et les
+// (créer, randos de la zone, boucle, trains, hors-ligne) et les
 // itinéraires de la zone chargée (trails.js). Sur mobile, on tire la feuille vers le haut
 // pour lire la liste, vers le bas pour rendre toute la hauteur à la carte ; sur desktop
 // c'est un panneau docké repliable. La mécanique reprend celle du planificateur (S-PLAN-C).
 import { openFilters } from "./filters.js";
-import { switchTab } from "./ui.js";
 import { buildZonePack, packWarning } from "./offline.js";
 import { toast } from "./toast.js";
 
@@ -42,13 +41,15 @@ export function initExplorer() {
 
   const grip = el("sheet-grip");
   const edgeToggle = el("panel-edge-toggle");
-  const head = panel.querySelector(".sheet-actions");
+  const head = panel.querySelector(".sheet-top");
+  const collapse = () => panel.classList.add("sheet-collapsed");
+  const expand = () => panel.classList.remove("sheet-collapsed");
   const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
 
   // ---------- Actions rapides ----------
   // Planifier (#sheet-planner), Boucle (#sheet-loops) et « Charger la zone »
   // (#btn-load-trails) sont câblés directement par leurs modules (planner.js / loops.js /
-  // catalog.js). Filtres et « Mes randos » ici.
+  // catalog.js). Filtres ici.
   el("sheet-filters")?.addEventListener("click", openFilters);
   // Trains (S-V3-TRAIN-A) : transit.js + trains.js chargés à la demande (S11) — le module
   // n'est atteint qu'après un tap explicite, il n'a rien à faire dans le boot.
@@ -57,7 +58,8 @@ export function initExplorer() {
     m.initTrains();
     m.openTrains();
   });
-  el("sheet-library")?.addEventListener("click", () => switchTab("itineraires"));
+  // Charger la zone montre son résultat : au téléphone, la feuille s'ouvre sur la liste.
+  el("btn-load-trails")?.addEventListener("click", expand);
   el("btn-pack-zone")?.addEventListener("click", startZoneDownload);
 
   // ---------- Bottom-sheet glissable (mobile) ----------
@@ -68,10 +70,8 @@ export function initExplorer() {
   let dragging = false, moved = false, startY = 0, baseY = 0, curY = 0, maxY = 0;
   let lastY = 0, lastT = 0, vel = 0;
 
-  const peekPx = () => parseFloat(getComputedStyle(panel).getPropertyValue("--sheet-peek")) || 112;
+  const peekPx = () => parseFloat(getComputedStyle(panel).getPropertyValue("--sheet-peek")) || 84;
   const setY = (y) => { curY = y; panel.style.setProperty("--sheet-y", `${y}px`); };
-  const collapse = () => panel.classList.add("sheet-collapsed");
-  const expand = () => panel.classList.remove("sheet-collapsed");
 
   const onDown = (e) => {
     if (!isMobile() || dragging) return;
@@ -119,13 +119,10 @@ export function initExplorer() {
     panel.classList.contains("sheet-collapsed") ? expand() : collapse();
   });
 
-  // ---------- Flèche de repli (⌄) ----------
-  const toggle = () => {
-    if (isMobile()) panel.classList.contains("sheet-collapsed") ? expand() : collapse();
-    else { panel.classList.toggle("collapsed"); edgeToggle?.classList.toggle("collapsed", panel.classList.contains("collapsed")); }
-  };
-  el("panel-collapse")?.addEventListener("click", toggle);
-  edgeToggle?.addEventListener("click", toggle);
+  // ---------- Repli au bureau ----------
+  edgeToggle?.addEventListener("click", () => {
+    edgeToggle.classList.toggle("collapsed", panel.classList.toggle("collapsed"));
+  });
 
   // ---------- État initial ----------
   // Mobile : réduit (la carte domine, on tire pour lire) ; desktop : ouvert. Placement

@@ -202,9 +202,7 @@ async function loadZoneOnDemand() {
       ? `${n} rando${n > 1 ? "s" : ""} — chargement partiel.`
       : "Chargement impossible.");
   } else {
-    setStatus(n
-      ? `${n} rando${n > 1 ? "s" : ""} balisée${n > 1 ? "s" : ""} vérifiée${n > 1 ? "s" : ""} dans la zone.`
-      : "Aucune rando balisée vérifiée dans cette zone.");
+    setStatus(n ? "" : "Aucune rando balisée ici.");
   }
 
   busy = false;

@@ -19,8 +19,8 @@
   <style>@import url("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css") layer(vendor); @layer vendor, legacy, ui;</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=903" />
-  <link rel="stylesheet" href="css/ui.css?v=903" />
+  <link rel="stylesheet" href="css/style.css?v=904" />
+  <link rel="stylesheet" href="css/ui.css?v=904" />
   <script type="importmap">
     {
       "imports": {
@@ -35,21 +35,21 @@
         "./js/mapillary.js": "./js/mapillary.js?v=502",
         "./js/weather.js": "./js/weather.js?v=902",
         "./js/hikeweather.js": "./js/hikeweather.js?v=902",
-        "./js/map.js": "./js/map.js?v=903",
+        "./js/map.js": "./js/map.js?v=904",
         "./js/compass.js": "./js/compass.js?v=902",
-        "./js/filters.js": "./js/filters.js?v=902",
-        "./js/trails.js": "./js/trails.js?v=902",
+        "./js/filters.js": "./js/filters.js?v=904",
+        "./js/trails.js": "./js/trails.js?v=904",
         "./js/gpx.js": "./js/gpx.js?v=900",
         "./js/sharecodec.js": "./js/sharecodec.js?v=700",
         "./js/detail.js": "./js/detail.js?v=903",
         "./js/share.js": "./js/share.js?v=902",
-        "./js/catalog.js": "./js/catalog.js?v=902",
+        "./js/catalog.js": "./js/catalog.js?v=904",
         "./js/depart.js": "./js/depart.js?v=902",
         "./js/brouter.js": "./js/brouter.js?v=521",
         "./js/metrics.js": "./js/metrics.js?v=700",
         "./js/surface.js": "./js/surface.js?v=522",
         "./js/profile.js": "./js/profile.js?v=700",
-        "./js/planner.js": "./js/planner.js?v=902",
+        "./js/planner.js": "./js/planner.js?v=904",
         "./js/annotations.js": "./js/annotations.js?v=700",
         "./js/fieldmarks.js": "./js/fieldmarks.js?v=700",
         "./js/places.js": "./js/places.js?v=902",
@@ -67,8 +67,7 @@
         "./js/offline.js": "./js/offline.js?v=902",
         "./js/packdialog.js": "./js/packdialog.js?v=902",
         "./js/zoneselect.js": "./js/zoneselect.js?v=902",
-        "./js/recommend.js": "./js/recommend.js?v=902",
-        "./js/explorer.js": "./js/explorer.js?v=902",
+        "./js/explorer.js": "./js/explorer.js?v=904",
         "./js/fiche3d.js": "./js/fiche3d.js?v=710",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=902",
@@ -324,10 +323,9 @@
         <div id="plan-peek" class="plan-peek hidden"></div>
         <div class="plan-panel-head">
           <div class="plan-head-row">
-            <span class="eyebrow">Planificateur</span>
+            <h2 class="plan-title">Nouvel itinéraire</h2>
             <button class="plan-close" id="plan-cancel" title="Fermer le planificateur" aria-label="Fermer">✕</button>
           </div>
-          <h2 class="plan-title">Nouvel itinéraire</h2>
           <p class="plan-lead muted"></p>
         </div>
         <div class="plan-search-wrap" id="plan-search-wrap">
@@ -344,12 +342,9 @@
           <div class="plan-tools" id="plan-tools">
             <button class="btn" id="plan-reverse" title="Inverser le sens de parcours"><span aria-hidden="true">⇅</span> Inverser</button>
             <button class="btn" id="plan-fit" title="Cadrer l'itinéraire"><span aria-hidden="true">⤢</span> Recadrer</button>
+            <button class="btn" id="plan-annot" title="Poser un repère"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> Annoter</button>
           </div>
           <p id="plan-status" class="loops-status muted hidden"></p>
-          <div class="plan-sec-head">
-            <span class="eyebrow">Mes repères</span>
-            <button class="btn plan-annot-btn" id="plan-annot" title="Poser un repère"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> Annoter</button>
-          </div>
           <p class="plan-annot-hint muted hidden" id="plan-annot-hint">Placer le repère sur la carte</p>
           <div id="plan-annots" class="plan-annots"></div>
           <div id="plan-wx"></div>
@@ -374,10 +369,9 @@
         <div class="plan-sheet-grip" id="train-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le panneau"></div>
         <div class="plan-panel-head">
           <div class="plan-head-row">
-            <span class="eyebrow">Trains &amp; transports</span>
+            <h2 class="plan-title">Prochains départs</h2>
             <button class="plan-close" id="train-close" title="Fermer" aria-label="Fermer">✕</button>
           </div>
-          <h2 class="plan-title">Prochains départs</h2>
         </div>
         <div class="plan-search-wrap" id="train-search-wrap">
           <span class="search-icon">
@@ -427,12 +421,16 @@
       </div>
 
       <!-- Panneau glissant d'Explorer (bottom-sheet façon AllTrails, mécanique S-PLAN-C sur
-           mobile) : actions rapides, idées du week-end, itinéraires de la zone. Garde l'id
+           mobile) : créer, charger la zone, outils, itinéraires de la zone. Garde l'id
            #results-panel (règles de masquage en nav/loops/planner) + reçoit explorer.js. -->
       <div id="results-panel" class="results-panel explorer-sheet">
         <div class="sheet-grip" id="sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le panneau"></div>
-        <button class="btn btn-primary sheet-primary" id="sheet-planner"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Créer un itinéraire</span></button>
-        <div class="sheet-actions">
+        <div class="sheet-top">
+          <button class="btn btn-primary" id="sheet-planner"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Créer</span></button>
+          <button class="btn" id="btn-load-trails" title="Charger les randos balisées de la zone affichée"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18c4 0 3-4 6-4s3-4 6-8" stroke-dasharray="1 3.2"/><circle cx="5" cy="18" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="6" r="1.5" fill="currentColor" stroke="none"/></svg><span>Randos ici</span></button>
+        </div>
+        <div class="sheet-scroll">
+          <div class="sheet-actions">
           <button class="sheet-act" id="sheet-loops" title="Générer une boucle">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a8 8 0 1 1-5.66 2.34"/><path d="M6 3.5 6.3 6.6 9.4 6.3"/></svg>
             <span>Boucle</span>
@@ -441,39 +439,20 @@
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M5 9h14"/><path d="m8 19-1.5 2M16 19l1.5 2"/><circle cx="8.6" cy="12.3" r="1" fill="currentColor" stroke="none"/><circle cx="15.4" cy="12.3" r="1" fill="currentColor" stroke="none"/></svg>
             <span>Trains</span>
           </button>
-          <button class="sheet-act sheet-act-badged" id="sheet-filters" title="Filtres">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
-            <span>Filtres</span>
-            <span id="sheet-filters-badge" class="filters-badge hidden"></span>
+          <button class="sheet-act" id="btn-pack-zone" title="Télécharger une zone pour le mode avion">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3M12 9v6m0 0-2.5-2.5M12 15l2.5-2.5"/></svg>
+            <span>Hors-ligne</span>
           </button>
-          <button class="sheet-act" id="sheet-library" title="Mes itinéraires enregistrés">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11a2 2 0 0 1 2 2v14l-4-2-4 2-4-2V6a2 2 0 0 1 2-2Z"/></svg>
-            <span>Mes randos</span>
-          </button>
-        </div>
-        <div class="sheet-scroll">
-          <div class="sheet-reco-head">
-            <span class="eyebrow" id="reco-title">Idées pour le week-end</span>
-            <button class="btn btn-ghost reco-shuffle" id="reco-shuffle" title="Autre sélection"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.6 11.2A7.8 7.8 0 1 0 18.9 15"/><path d="M19.9 4.8v6.4h-6.4"/></svg> Autre</button>
           </div>
-          <div id="home-suggestions" class="cards-grid reco-grid"></div>
           <div class="info-block outing-block hidden" id="outings-block">
             <div class="info-block-head"><span class="eyebrow">Sorties prévues</span></div>
             <div id="outings-list"></div>
           </div>
-          <button class="btn sheet-load" id="btn-load-trails" title="Charger les randos balisées de la zone affichée">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18c4 0 3-4 6-4s3-4 6-8" stroke-dasharray="1 3.2"/><circle cx="5" cy="18" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="6" r="1.5" fill="currentColor" stroke="none"/></svg>
-            Charger les randos de cette zone
-          </button>
-          <button class="btn sheet-load" id="btn-pack-zone" title="Télécharger une zone entière pour le mode avion">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3M12 9v6m0 0-2.5-2.5M12 15l2.5-2.5"/></svg>
-            Télécharger cette zone (hors-ligne)
-          </button>
-          <div class="results-head">
-            <span id="results-count"></span>
-            <button id="panel-collapse" title="Replier">⌄</button>
-          </div>
           <div id="osm-results"></div>
+          <div class="results-head hidden" id="results-head">
+            <span id="results-count"></span>
+            <button class="btn btn-ghost" id="sheet-filters"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg><span>Filtres</span><span id="sheet-filters-badge" class="filters-badge hidden"></span></button>
+          </div>
           <div id="trail-list" class="trail-list"></div>
         </div>
       </div>
@@ -679,98 +658,43 @@
     <div class="filters-sheet">
       <div class="filters-head">
         <span>Filtres</span>
-        <button id="filters-close" title="Fermer">✕</button>
+        <button id="filters-close" title="Fermer" aria-label="Fermer">✕</button>
       </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Durée</div>
-        <div class="filter-group" id="filter-days">
-          <button class="chip active" data-value="">Tous</button>
-          <button class="chip" data-value="2"><svg class="chip-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.3h18"/><path d="M13.4 3.7 4.6 20.3"/><path d="M10.6 3.7l8.8 16.6"/><path d="m9.2 20.3 2.8-5.4 2.8 5.4"/></svg>2 j · bivouac</button>
-          <button class="chip" data-value="1">1 jour</button>
-        </div>
+      <div class="filters-rows">
+        <div class="filter-row-1"><span>Durée</span><div class="filter-group" id="filter-days"><button class="chip" aria-pressed="false" data-value="1">1 jour</button><button class="chip" aria-pressed="false" data-value="2">2 jours</button></div></div>
+        <div class="filter-row-1"><span>Niveau</span><div class="filter-group" id="filter-difficulty"><button class="chip" aria-pressed="false" data-value="facile">Facile</button><button class="chip" aria-pressed="false" data-value="modéré">Modéré</button><button class="chip" aria-pressed="false" data-value="difficile">Difficile</button></div></div>
+        <label class="filter-row-1">Distance max<span class="filter-num"><input id="filter-dist-max" type="number" inputmode="decimal" min="0" placeholder="–" /><i>km</i></span></label>
+        <label class="filter-row-1">Dénivelé max<span class="filter-num"><input id="filter-gain-max" type="number" inputmode="decimal" min="0" step="100" placeholder="–" /><i>m</i></span></label>
       </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Difficulté</div>
-        <div class="filter-group" id="filter-difficulty">
-          <button class="chip active" data-value="">Toutes</button>
-          <button class="chip" data-value="facile">Facile</button>
-          <button class="chip" data-value="modéré">Modéré</button>
-          <button class="chip" data-value="difficile">Difficile</button>
-        </div>
-      </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Source des tracés</div>
-        <div class="filter-group" id="filter-source">
-          <button class="chip active" data-value="">Toutes</button>
-          <button class="chip" data-value="bivouac">Sélection bivouac</button>
-          <button class="chip" data-value="osm">Balisés officiels</button>
-        </div>
-      </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Sur le terrain</div>
-        <div class="filter-group" id="filter-terrain">
-          <button class="chip" data-terrain="water"><svg class="chip-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2c3.6 4 5.6 6.8 5.6 9.4a5.6 5.6 0 0 1-11.2 0C6.4 10 8.4 7.2 12 3.2Z"/></svg>Point d'eau</button>
-          <button class="chip" data-terrain="shelter"><svg class="chip-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.2 11.2 8.8-7 8.8 7"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5V14h3.6v5.5"/></svg>Refuge / abri</button>
-        </div>
-        <p class="filters-hint">Sélection bivouac uniquement.</p>
-      </div>
-
-      <div class="filters-section filters-grid-2">
-        <label>Massif
-          <select id="filter-region"><option value="">Tous</option></select>
-        </label>
-        <label>Type
-          <select id="filter-type">
+      <details class="filters-more" id="filters-more">
+        <summary>Plus de critères</summary>
+        <div class="filters-rows">
+        <label class="filter-row-1">Distance min<span class="filter-num"><input id="filter-dist-min" type="number" inputmode="decimal" min="0" placeholder="–" /><i>km</i></span></label>
+        <label class="filter-row-1">Dénivelé min<span class="filter-num"><input id="filter-gain-min" type="number" inputmode="decimal" min="0" step="100" placeholder="–" /><i>m</i></span></label>
+        <label class="filter-row-1">Marche max<span class="filter-num"><input id="filter-dur-max" type="number" inputmode="decimal" min="0" step="0.5" placeholder="–" /><i>h</i></span></label>
+        <label class="filter-row-1">Route max<span class="filter-num"><input id="filter-drive-max" type="number" inputmode="decimal" min="0" step="0.5" placeholder="–" /><i>h</i></span></label>
+        <p class="filters-hint" id="filter-drive-status"></p>
+        <label class="filter-row-1">Massif<select id="filter-region"><option value="">Tous</option></select></label>
+        <label class="filter-row-1">Type<select id="filter-type">
             <option value="">Tous</option>
             <option value="boucle">Boucle</option>
             <option value="aller-retour">Aller-retour</option>
             <option value="traversée">Traversée</option>
             <option value="circuit">Mes circuits</option>
-          </select>
-        </label>
-        <label>Distance min (km)
-          <input id="filter-dist-min" type="number" min="0" placeholder="0" />
-        </label>
-        <label>Distance max (km)
-          <input id="filter-dist-max" type="number" min="0" placeholder="∞" />
-        </label>
-        <label>D+ min (m)
-          <input id="filter-gain-min" type="number" min="0" step="100" placeholder="0" />
-        </label>
-        <label>D+ max (m)
-          <input id="filter-gain-max" type="number" min="0" step="100" placeholder="∞" />
-        </label>
-        <label>Durée max (h)
-          <input id="filter-dur-max" type="number" min="0" step="0.5" placeholder="∞" />
-        </label>
-        <label>Trier par
-          <select id="sort-by">
+          </select></label>
+        <div class="filter-row-1"><span>Tracés</span><div class="filter-group" id="filter-source"><button class="chip" aria-pressed="false" data-value="bivouac">Bivouac</button><button class="chip" aria-pressed="false" data-value="osm">Balisés</button></div></div>
+        <div class="filter-row-1"><span>Bivouac avec</span><div class="filter-group" id="filter-terrain"><button class="chip" aria-pressed="false" data-terrain="water">Eau</button><button class="chip" aria-pressed="false" data-terrain="shelter">Refuge</button></div></div>
+        <label class="filter-row-1">Tri<select id="sort-by">
             <option value="reco">Bivouacs d'abord</option>
             <option value="distance-asc">Distance ↑</option>
             <option value="distance-desc">Distance ↓</option>
             <option value="duration-asc">Durée ↑</option>
             <option value="elevation">Dénivelé ↓</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Temps de route depuis ma position</div>
-        <div class="drive-filter">
-          <button class="btn btn-ic" id="filter-drive-pos" title="Utiliser ma position GPS"><svg class="chip-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s6.6-6.3 6.6-11.2a6.6 6.6 0 1 0-13.2 0C5.4 15.2 12 21.5 12 21.5Z"/><circle cx="12" cy="10.1" r="2.4"/></svg>Ma position</button>
-          <label class="drive-max">Max
-            <input id="filter-drive-max" type="number" min="0" step="0.5" placeholder="∞" /> h
-          </label>
+          </select></label>
         </div>
-        <p class="filters-hint" id="filter-drive-status"></p>
-      </div>
-
+      </details>
       <div class="filters-foot">
-        <button class="btn" id="filters-reset">Réinitialiser</button>
+        <button class="btn hidden" id="filters-reset">Réinitialiser</button>
         <button class="btn btn-primary" id="filters-apply">Voir <span id="filters-count"></span></button>
       </div>
     </div>
@@ -1088,6 +1012,6 @@
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=902"></script>
+  <script type="module" src="js/main.js?v=904"></script>
 </body>
 </html>

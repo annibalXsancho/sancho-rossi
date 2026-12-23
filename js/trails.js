@@ -1,8 +1,7 @@
 // Sancho Rossi — rendu des cartes d'itinéraires, favoris, sélection, GPX import/export
 import { esc } from "./escape.js";
-import { state, getTrail, trackOf, trackDistanceKm, sampleTrack } from "./state.js";
+import { state, allTrails, getTrail, trackOf, trackDistanceKm, sampleTrack } from "./state.js";
 import { ensureElevation } from "./api.js";
-import { photoStyle } from "./photos.js";
 import { filteredTrails, updateFiltersBadge } from "./filters.js";
 import { map, markers, addMarker, drawActiveTrack, fitBoundsL, setMarkerVisible } from "./map.js";
 import { renderDetail, closeDetail } from "./detail.js";
@@ -20,28 +19,19 @@ import { buildGPX } from "./gpx.js";
 export function cardHTML(t) {
   const faved = state.favorites.has(t.id);
   const gain = t.elevationGain ?? state.elev[t.id]?.gain;
+  const meta = [
+    `${esc(t.distance)} km`,
+    gain ? `${Math.round(gain)} m` : "",
+    t.duration && t.duration !== "—" ? esc(t.duration) : "",
+    t.bivouac ? "2 jours" : "",
+  ].filter(Boolean).join(" · ");
   return `
-  <article class="trail-card ${t.id === state.selectedId ? "selected" : ""}" data-id="${t.id}">
-    <div class="card-photo" style="${photoStyle(t)}">
-      <button class="card-fav ${faved ? "faved" : ""}" data-fav="${t.id}" title="${faved ? "Retirer" : "Enregistrer"}">${icon(faved ? "heartFull" : "heart")}</button>
-      ${t.imported
-        ? `<span class="card-badge badge-gpx">${t.custom ? "Mon circuit" : "GPX importé"}</span>`
-        : t.osm
-        ? `<span class="card-badge badge-gpx">Balisé officiel</span>`
-        : `<span class="card-badge badge-${esc(t.difficulty)}">${esc(t.difficulty)}</span>`}
-      ${t.bivouac ? `<span class="card-badge badge-bivouac">${icon("tent")} 2 j</span>` : ""}
-    </div>
+  <article class="trail-card ${t.id === state.selectedId ? "selected" : ""}" data-id="${esc(t.id)}">
     <div class="card-body">
       <h3 class="card-title">${esc(t.name)}</h3>
-      <div class="card-location">${esc(t.location)}</div>
-      <div class="card-meta">
-        <span>${esc(t.distance)} km</span>
-        <span class="dot">•</span>
-        <span>${gain ? `${Math.round(gain)} m D+` : "D+ à calculer"}</span>
-        <span class="dot">•</span>
-        <span>${esc(t.duration)}</span>
-      </div>
+      <div class="card-meta">${meta}</div>
     </div>
+    <button class="card-fav ${faved ? "faved" : ""}" data-fav="${esc(t.id)}" title="${faved ? "Retirer" : "Enregistrer"}" aria-label="${faved ? "Retirer" : "Enregistrer"}">${icon(faved ? "heartFull" : "heart")}</button>
   </article>`;
 }
 
@@ -63,7 +53,9 @@ export function renderList() {
   const countEl = document.getElementById("results-count");
   const trails = filteredTrails();
   countEl.textContent = `${trails.length} itinéraire${trails.length > 1 ? "s" : ""}`;
-  listEl.innerHTML = trails.length
+  const loaded = allTrails().length > 0;
+  document.getElementById("results-head").classList.toggle("hidden", !loaded);
+  listEl.innerHTML = !loaded ? "" : trails.length
     ? trails.slice(0, 80).map(cardHTML).join("") +
       (trails.length > 80 ? `<p class="muted" style="text-align:center">… et ${trails.length - 80} autres</p>` : "")
     : emptyState("signpost", "Aucun itinéraire ne correspond.");
@@ -144,7 +136,7 @@ export async function ensureSavedCopy(t) {
 }
 
 // Met à jour le cœur d'un id sur TOUTES les cartes affichées, y compris celles que les
-// rendus de liste ne réécrivent pas (idées de l'accueil #home-suggestions, sortie agent).
+// rendus de liste ne réécrivent pas (sortie agent).
 function syncFavButtons(id) {
   const faved = state.favorites.has(id);
   document.querySelectorAll(`[data-fav="${CSS.escape(id)}"]`).forEach((btn) => {
@@ -375,7 +367,6 @@ export function deleteImported(id) {
 
 export function initTrails() {
   bindCardEvents(document.getElementById("trail-list"));
-  bindCardEvents(document.getElementById("home-suggestions"));
 
   const favBtnEl = document.getElementById("btn-favorites");
   favBtnEl.addEventListener("click", () => {

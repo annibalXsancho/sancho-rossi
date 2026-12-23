@@ -1398,8 +1398,16 @@ function initScale() {
       .join("");
   };
 
+  // Au téléphone l'échelle ne se montre que pendant un changement de zoom (ui.css).
+  let timer;
   map.on("move", update);
-  map.on("zoom", update);
+  map.on("zoom", (e) => {
+    update();
+    if (!e.originalEvent) return; // cadrage de l'appli, pas un geste
+    host.classList.add("scale-on");
+    clearTimeout(timer);
+    timer = setTimeout(() => host.classList.remove("scale-on"), 1800);
+  });
   update();
 }
 

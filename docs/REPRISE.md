@@ -25,7 +25,9 @@ sommets, import de photos et de plans, textes épurés.
 ## À faire, dans l'ordre
 1. **Retours du propriétaire après essai iPhone** : SMS, partage, boussole, wake-lock, mode avion.
 2. **Harmonisation de la mise en page** : première étape faite (23/12/2026, `css/ui.css`) — échelle,
-   composants, fonds de menus, un volet à la fois. Reste : vider `css/style.css` (couche `legacy`)
+   composants, fonds de menus, un volet à la fois. Écran carte épuré à sa demande (« saturé ») : feuille
+   réduite à une rangée, liste en lignes, filtres à quatre critères + « Plus de critères », idées du
+   week-end retirées. Reste : vider `css/style.css` (couche `legacy`)
    écran par écran, en commençant par ce que `ui.css` remplace déjà.
 3. Parcours « sortie » : onglet Sorties, un seul écran de préparation, doublons Sécurité retirés.
 4. Heure limite de demi-tour, retour sur ses pas, refuges/échappatoires hors-ligne,
