@@ -3,6 +3,7 @@
 // et rendu GPU sont le socle d'Explorer (vague 2), de la vue de navigation et du terrain 3D.
 // Édition (planificateur, boucles) et cartes de fiche sont passées sous MapLibre au sprint B
 // (Leaflet retiré). Le sprint C ajoute le relief 3D togglable (raster-dem Terrarium).
+import { esc } from "./escape.js";
 import { state, trackOf } from "./state.js";
 import { overpassFetch } from "./api.js";
 import { fetchRetry } from "./net.js";
@@ -1022,9 +1023,9 @@ Object.keys(POI_DEFS).forEach((k) => {
 });
 
 function poiPopupHTML(def, tags, lat, lon) {
-  return `<div class="popup-title">${def.icon} ${def.label(tags)}</div>
-     <div class="popup-meta">${tags.ele ? `${tags.ele} m · ` : ""}${tags.operator || ""}
-     ${tags.opening_hours ? `<br>${tags.opening_hours}` : ""}</div>
+  return `<div class="popup-title">${def.icon} ${esc(def.label(tags))}</div>
+     <div class="popup-meta">${tags.ele ? `${esc(tags.ele)} m · ` : ""}${esc(tags.operator)}
+     ${tags.opening_hours ? `<br>${esc(tags.opening_hours)}` : ""}</div>
      <div class="popup-meta"><a href="https://maps.google.com/?q=${lat},${lon}" target="_blank">Itinéraire vers ce point</a></div>`;
 }
 
@@ -1096,8 +1097,8 @@ function hoverCardHTML(trail) {
     <div class="hover-card">
       <div class="hover-photo" style="${url ? `background-image:url('${url}')` : `background-image:${trail.gradient}`}"></div>
       <div class="hover-body">
-        <div class="hover-title">${trail.name}</div>
-        <div class="hover-meta">${trail.distance} km${gain ? ` · ${Math.round(gain)} m D+` : ""} · ${trail.duration}${trail.bivouac ? " · ⛺" : ""}</div>
+        <div class="hover-title">${esc(trail.name)}</div>
+        <div class="hover-meta">${esc(trail.distance)} km${gain ? ` · ${Math.round(gain)} m D+` : ""} · ${esc(trail.duration)}${trail.bivouac ? " · ⛺" : ""}</div>
       </div>
     </div>`;
 }
@@ -1238,8 +1239,8 @@ export function showPreview(trail) {
   document.getElementById("preview-photo").style.cssText = photoStyle(trail);
   document.getElementById("preview-title").textContent = trail.name;
   document.getElementById("preview-meta").innerHTML =
-    `<strong>${trail.distance} km</strong> · ${gain ? `${Math.round(gain)} m D+ · ` : ""}` +
-    `<span class="preview-type">${trail.type}</span> · ${trail.duration}${trail.bivouac ? " · ⛺" : ""}`;
+    `<strong>${esc(trail.distance)} km</strong> · ${gain ? `${Math.round(gain)} m D+ · ` : ""}` +
+    `<span class="preview-type">${esc(trail.type)}</span> · ${esc(trail.duration)}${trail.bivouac ? " · ⛺" : ""}`;
 
   const accessEl = document.getElementById("preview-access");
   if (state.lastPos) {

@@ -1,4 +1,5 @@
 // Sancho Rossi — coquille UI : thème, navigation par onglets, réglages
+import { esc } from "./escape.js";
 import { state } from "./state.js";
 import { map, layersConfig, applyLayer, addMarker, promptGeolocation } from "./map.js";
 import { renderAll, renderFavCount } from "./trails.js";
@@ -66,7 +67,7 @@ export async function renderOffline() {
             (p) => `
       <div class="pack-row pack-row-pending">
         <div class="pack-info">
-          <strong>${p.name} <span class="pack-badge">zone · interrompu</span></strong>
+          <strong>${esc(p.name)} <span class="pack-badge">zone · interrompu</span></strong>
           <span class="muted">${p.tileCount.toLocaleString("fr-FR")} tuiles · ${new Date(p.createdAt).toLocaleDateString("fr-FR")}</span>
         </div>
         <div class="pack-row-actions">
@@ -115,7 +116,7 @@ export async function renderOffline() {
             return `
       <div class="pack-row">
         <div class="pack-info">
-          <strong>${p.name}${badge}</strong>
+          <strong>${esc(p.name)}${badge}</strong>
           <span class="muted">${p.tileCount.toLocaleString("fr-FR")} tuiles · zoom ${p.deepMax || 15}${p.poiCount ? ` · ${p.poiCount} POI` : ""}${tail} · ${new Date(p.createdAt).toLocaleDateString("fr-FR")}</span>
         </div>
         <button class="btn btn-danger" data-del-pack="${p.id}">Supprimer</button>

@@ -1,4 +1,5 @@
 // Sancho Rossi — météo Open-Meteo : 7 jours + heure par heure + météo sur la route
+import { esc } from "./escape.js";
 import { trackOf } from "./state.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
 import { fetchRetry } from "./net.js";
@@ -74,7 +75,7 @@ function renderWeatherInto(el, data) {
     <div class="weather-row">${days.join("")}</div>
     <h3 class="section-title">Heure par heure — <span id="hourly-day-label">aujourd'hui</span></h3>
     <div id="hourly-rows"></div>
-    <p class="muted">Prévisions Open-Meteo pour le point de départ (${el.dataset.spot}).
+    <p class="muted">Prévisions Open-Meteo pour le point de départ (${esc(el.dataset.spot)}).
     Choisissez le jour prévu de votre trek. Indicatif au-delà de 48 h en montagne.</p>`;
 
   const hourlyEl = el.querySelector("#hourly-rows");
@@ -211,12 +212,12 @@ function bindRouteWeather(trail, container) {
           <span class="route-rain ${s.rain >= 0.5 ? "warn" : ""}">💧 ${s.rain.toFixed(1)} mm</span>
         </div>`).join("");
       resultEl.innerHTML = `
-        <p class="route-summary">🚗 ${origin.label} → ${trail.location} :
+        <p class="route-summary">🚗 ${esc(origin.label)} → ${esc(trail.location)} :
         <strong>${distKm} km · ${Math.floor(durMin / 60)} h ${String(durMin % 60).padStart(2, "0")}</strong></p>
         ${rows}
         <p class="muted">Conditions prévues à l'heure de passage estimée à chaque point du trajet (OSRM + Open-Meteo).</p>`;
     } catch (err) {
-      resultEl.innerHTML = `<p class="muted">Impossible : ${err.message}.</p>`;
+      resultEl.innerHTML = `<p class="muted">Impossible : ${esc(err.message)}.</p>`;
     } finally {
       btn.disabled = false;
       btn.textContent = "Calculer";

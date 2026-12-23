@@ -1,5 +1,6 @@
 // Sancho Rossi — sécurité : veille automatique ntfy, contacts, position, plan de marche
 // Indissociables : planMessage/showPrealert lisent watchTopic + state.contacts.
+import { esc } from "./escape.js";
 import { state, BASE_TRAILS as TRAILS, catalogTrails, getTrail, trackOf } from "./state.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
@@ -113,7 +114,7 @@ function showPrealert(sent) {
         const href = c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
           : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
           : `mailto:${c.addr}?body=${msg}`;
-        return `<a class="btn" href="${href}" target="_blank" rel="noopener">📤 ${c.name}</a>`;
+        return `<a class="btn" href="${esc(href)}" target="_blank" rel="noopener">📤 ${esc(c.name)}</a>`;
       }).join("")
     : "";
   el.classList.remove("hidden");
@@ -126,7 +127,7 @@ function renderWatchStatus() {
   link.textContent = `ntfy.sh/${watchTopic}`;
   link.href = `https://ntfy.sh/${watchTopic}`;
   if (watch?.armed) {
-    statusEl.innerHTML = `🛡 <strong>Veille armée</strong> — ${watch.trailName}, alerte auto le
+    statusEl.innerHTML = `🛡 <strong>Veille armée</strong> — ${esc(watch.trailName)}, alerte auto le
       ${new Date(watch.deadline).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })} sans activité.`;
     btn.textContent = "Désarmer";
   } else {
@@ -148,7 +149,7 @@ function renderContacts() {
         .map(
           (c) => `
       <div class="contact-row">
-        <span><strong>${c.name}</strong> · ${c.channel === "whatsapp" ? "WhatsApp" : c.channel === "sms" ? "SMS" : "E-mail"} · ${c.addr}</span>
+        <span><strong>${esc(c.name)}</strong> · ${c.channel === "whatsapp" ? "WhatsApp" : c.channel === "sms" ? "SMS" : "E-mail"} · ${esc(c.addr)}</span>
         <button class="btn btn-danger" data-del-contact="${c.id}">✕</button>
       </div>`
         )
@@ -367,7 +368,7 @@ function renderPlanPreview() {
           c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
           : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
           : `mailto:${c.addr}?subject=${encodeURIComponent("Plan de marche — Sancho Rossi")}&body=${msg}`;
-        return `<a class="btn btn-primary" href="${href}" target="_blank" rel="noopener">📤 ${c.name}</a>`;
+        return `<a class="btn btn-primary" href="${esc(href)}" target="_blank" rel="noopener">📤 ${esc(c.name)}</a>`;
       })
       .join("") +
     (canNative ? `<button class="btn" id="btn-native-share">Partager…</button>` : "") +
@@ -392,8 +393,8 @@ export function renderSafety() {
   const favs = opts.filter((t) => state.favorites.has(t.id));
   const rest = opts.filter((t) => !state.favorites.has(t.id));
   sel.innerHTML =
-    (favs.length ? `<optgroup label="♥ Enregistrés">${favs.map((t) => `<option value="${t.id}">${t.name}</option>`).join("")}</optgroup>` : "") +
-    `<optgroup label="Tous les itinéraires">${rest.map((t) => `<option value="${t.id}">${t.name}</option>`).join("")}</optgroup>`;
+    (favs.length ? `<optgroup label="♥ Enregistrés">${favs.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</optgroup>` : "") +
+    `<optgroup label="Tous les itinéraires">${rest.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</optgroup>`;
   if (current && getTrail(current)) sel.value = current;
   if (!document.getElementById("plan-date").value) {
     document.getElementById("plan-date").value = new Date(Date.now() + 86400000).toISOString().slice(0, 10);

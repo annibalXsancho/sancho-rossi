@@ -1,6 +1,7 @@
 // Sancho Rossi — onglet Navigation : session en cours, mes itinéraires, calques.
 // Re-rendu complet à chaque affichage de l'onglet (switchTab) : c'est aussi ce qui
 // resynchronise les calques si l'utilisateur les a changés depuis le panneau carte.
+import { esc } from "./escape.js";
 import { state, gainOf } from "./state.js";
 import { initNav, startNavigation, stopNavigation, setPrimal, navSession } from "./nav.js";
 import { switchTab } from "./ui.js";
@@ -60,7 +61,7 @@ function renderSession() {
         <span class="eyebrow">Session en cours</span>
         <span class="nav-session-elapsed" id="nav-session-elapsed"></span>
       </div>
-      <div class="nav-session-name">${s.name}</div>
+      <div class="nav-session-name">${esc(s.name)}</div>
       <div class="nav-session-stats">
         <div><span>${km(s.lastM?.done)}</span><label>km parcourus</label></div>
         <div><span>${km(s.lastM?.remaining)}</span><label>km restants</label></div>
@@ -122,9 +123,9 @@ function renderTrails() {
   host.innerHTML = `<p class="navview-hint muted">Glissez un itinéraire vers la gauche pour le supprimer, ou maintenez-le pour le renommer ou modifier le tracé.</p>` + trails.map((t) => {
     const g = gainOf(t);
     const stats = [
-      `${t.distance} km`,
+      `${esc(t.distance)} km`,
       g != null ? `${Math.round(g)} m D+` : null,
-      t.duration && t.duration !== "—" ? t.duration : null,
+      t.duration && t.duration !== "—" ? esc(t.duration) : null,
       hasPack(t.id) ? "✓ hors-ligne" : null,
     ].filter(Boolean).join(" · ");
     return `
@@ -134,7 +135,7 @@ function renderTrails() {
         </div>
         <div class="itin-card">
           <div class="navview-info">
-            <strong>${t.name}</strong>
+            <strong>${esc(t.name)}</strong>
             <span class="muted">${stats}</span>
           </div>
           <div class="itin-right">

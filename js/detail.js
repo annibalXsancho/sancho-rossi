@@ -1,4 +1,5 @@
 // Sancho Rossi — fiche itinéraire (page plein écran, façon AllTrails) + vue 3D + profil
+import { esc } from "./escape.js";
 import { state, catalogTrails, getTrail, trackOf, sampleTrack, haversineKm, saveNote, outingsFor } from "./state.js";
 import { ensureElevation } from "./api.js";
 import { createProfile } from "./profile.js";
@@ -533,8 +534,8 @@ function openFullMap(t) {
   const amax = t.altMax ?? state.elev[t.id]?.max;
   const fr = (v) => Math.round(v).toLocaleString("fr-FR");
   document.getElementById("fullmap-stats").innerHTML =
-    `<div class="dock-stat big"><span>${t.distance}<small> km</small></span><label>Distance</label></div>` +
-    `<div class="dock-stat big"><span>${t.duration}</span><label>Durée est.</label></div>` +
+    `<div class="dock-stat big"><span>${esc(t.distance)}<small> km</small></span><label>Distance</label></div>` +
+    `<div class="dock-stat big"><span>${esc(t.duration)}</span><label>Durée est.</label></div>` +
     `<div class="dock-stat"><span id="fm-gain">${gain != null ? fr(gain) : "—"}<small> m</small></span><label>Dénivelé +</label></div>` +
     `<div class="dock-stat"><span id="fm-amax">${amax != null ? fr(amax) : "—"}<small> m</small></span><label>Altitude max</label></div>`;
 
@@ -637,11 +638,11 @@ export function renderDetail(id) {
     <div class="detail-subline">
       ${t.imported ? `<span class="pill pill-gpx">${t.custom ? "Circuit personnel" : "GPX importé"}</span>`
         : t.osm ? `<span class="pill pill-gpx">Tracé balisé officiel · OSM</span>`
-        : `<span class="pill pill-${t.difficulty}">${t.difficulty}</span><span class="pill pill-warn">tracé indicatif</span>`}
-      <span class="pill">${t.type}</span>
+        : `<span class="pill pill-${esc(t.difficulty)}">${esc(t.difficulty)}</span><span class="pill pill-warn">tracé indicatif</span>`}
+      <span class="pill">${esc(t.type)}</span>
       ${t.bivouac ? `<span class="pill pill-bivouac">⛺ 2 jours · 1 nuit</span>` : ""}
-      ${t.sac?.level ? `<span class="pill pill-sac" title="${t.sac.estimated ? "Cotation estimée (pente)" : "Cotation OSM"} · ${SAC_LABEL[t.sac.level] || ""}">${t.sac.level}${t.sac.estimated ? " (est.)" : ""}</span>` : ""}
-      <span class="detail-location"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> ${t.location}</span>
+      ${t.sac?.level ? `<span class="pill pill-sac" title="${t.sac.estimated ? "Cotation estimée (pente)" : "Cotation OSM"} · ${SAC_LABEL[t.sac.level] || ""}">${esc(t.sac.level)}${t.sac.estimated ? " (est.)" : ""}</span>` : ""}
+      <span class="detail-location"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> ${esc(t.location)}</span>
     </div>
 
     <div class="detail-media">
@@ -659,10 +660,10 @@ export function renderDetail(id) {
     </div>
 
     <div class="detail-statsbar">
-      <div class="bigstat"><div class="bigstat-v">${t.distance}<small> km</small></div><div class="bigstat-l">Distance</div></div>
+      <div class="bigstat"><div class="bigstat-v">${esc(t.distance)}<small> km</small></div><div class="bigstat-l">Distance</div></div>
       <div class="bigstat"><div class="bigstat-v" id="stat-gain">${gain ? Math.round(gain).toLocaleString("fr-FR") + '<small> m</small>' : "…"}</div><div class="bigstat-l">Dénivelé positif</div></div>
       <div class="bigstat"><div class="bigstat-v" id="stat-amax">${amax ? Math.round(amax).toLocaleString("fr-FR") + '<small> m</small>' : "…"}</div><div class="bigstat-l">Altitude max</div></div>
-      <div class="bigstat"><div class="bigstat-v">${t.duration}</div><div class="bigstat-l">Durée</div></div>
+      <div class="bigstat"><div class="bigstat-v">${esc(t.duration)}</div><div class="bigstat-l">Durée</div></div>
     </div>
 
     <div class="detail-actions">
@@ -695,14 +696,14 @@ export function renderDetail(id) {
       ${t.eau !== "—" ? `
       <h3 class="section-title">Infos terrain</h3>
       <div class="terrain-list">
-        <div class="terrain-item"><span class="terrain-icon">💧</span><div><strong>Eau</strong><br>${t.eau}</div></div>
-        <div class="terrain-item"><span class="terrain-icon">⛺</span><div><strong>Bivouac</strong><br>${t.bivouacSpot}${bivouacNightHtml(t)}</div></div>
-        <div class="terrain-item"><span class="terrain-icon">🗓</span><div><strong>Période conseillée</strong><br>${t.periode}</div></div>
+        <div class="terrain-item"><span class="terrain-icon">💧</span><div><strong>Eau</strong><br>${esc(t.eau)}</div></div>
+        <div class="terrain-item"><span class="terrain-icon">⛺</span><div><strong>Bivouac</strong><br>${esc(t.bivouacSpot)}${bivouacNightHtml(t)}</div></div>
+        <div class="terrain-item"><span class="terrain-icon">🗓</span><div><strong>Période conseillée</strong><br>${esc(t.periode)}</div></div>
       </div>` : ""}
       ${poisSectionHtml(t)}
       ${outingsSectionHtml(t)}
       <h3 class="section-title">Description</h3>
-      <p class="detail-description">${t.description}</p>
+      <p class="detail-description">${esc(t.description)}</p>
       ${!t.osm && !t.imported ? `
       <h3 class="section-title">Tracés GPX officiels du secteur</h3>
       <p class="muted">Le tracé de cette fiche est indicatif. Pour naviguer sur le terrain,
@@ -714,7 +715,7 @@ export function renderDetail(id) {
       <div class="notes-status" id="notes-status"></div>
     </div>
 
-    <div class="tab-content hidden" id="tab-meteo" data-spot="${t.location}">
+    <div class="tab-content hidden" id="tab-meteo" data-spot="${esc(t.location)}">
       <p class="muted">Chargement des prévisions…</p>
     </div>
 
@@ -838,8 +839,8 @@ export function renderDetail(id) {
           .map(
             (x) => `
         <button class="osm-item" data-id="${x.c.id}">
-          <strong>${x.c.name}</strong>
-          <span>${x.c.distance} km · à ${x.d.toFixed(1)} km</span>
+          <strong>${esc(x.c.name)}</strong>
+          <span>${esc(x.c.distance)} km · à ${x.d.toFixed(1)} km</span>
         </button>`
           )
           .join("")

@@ -1,4 +1,5 @@
 // Sancho Rossi — rendu des cartes d'itinéraires, favoris, sélection, GPX import/export
+import { esc } from "./escape.js";
 import { state, getTrail, trackOf, trackDistanceKm, sampleTrack } from "./state.js";
 import { ensureElevation } from "./api.js";
 import { photoStyle } from "./photos.js";
@@ -26,18 +27,18 @@ export function cardHTML(t) {
         ? `<span class="card-badge badge-gpx">${t.custom ? "Mon circuit" : "GPX importé"}</span>`
         : t.osm
         ? `<span class="card-badge badge-gpx">Balisé officiel</span>`
-        : `<span class="card-badge badge-${t.difficulty}">${t.difficulty}</span>`}
+        : `<span class="card-badge badge-${esc(t.difficulty)}">${esc(t.difficulty)}</span>`}
       ${t.bivouac ? `<span class="card-badge badge-bivouac">⛺ 2 j</span>` : ""}
     </div>
     <div class="card-body">
-      <h3 class="card-title">${t.name}</h3>
-      <div class="card-location">${t.location}</div>
+      <h3 class="card-title">${esc(t.name)}</h3>
+      <div class="card-location">${esc(t.location)}</div>
       <div class="card-meta">
-        <span>${t.distance} km</span>
+        <span>${esc(t.distance)} km</span>
         <span class="dot">•</span>
         <span>${gain ? `${Math.round(gain)} m D+` : "D+ à calculer"}</span>
         <span class="dot">•</span>
-        <span>${t.duration}</span>
+        <span>${esc(t.duration)}</span>
       </div>
     </div>
   </article>`;
