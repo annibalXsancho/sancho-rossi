@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sancho Rossi — tests</title>
+  <style>
+    body { background: #050505; color: #eee; font: 15px/1.6 system-ui, sans-serif; margin: 2rem auto; max-width: 46rem; padding: 0 1rem; }
+    li { color: #999; } li.ko { color: #000; background: #fff; }
+  </style>
+</head>
+<body>
+  <h1 id="summary">Tests en cours…</h1>
+  <ul id="list"></ul>
+  <script type="module">
+    const summary = document.getElementById("summary");
+    try {
+      // Ajouter ici chaque nouveau fichier de tests (node --test les trouve seul).
+      await import("./metrics.test.js");
+      await import("./partage.test.js");
+      const { done, results } = await import("./harness.js");
+      await done();
+      const failed = results.filter((r) => !r.ok).length;
+      summary.textContent = failed
+        ? `ÉCHEC : ${failed} sur ${results.length}`
+        : `Tout passe : ${results.length} tests`;
+      for (const r of results) {
+        const li = document.createElement("li");
+        li.textContent = r.ok ? `✓ ${r.name}` : `✗ ${r.name} — ${r.error}`;
+        li.className = r.ok ? "" : "ko";
+        document.getElementById("list").append(li);
+      }
+    } catch (err) {
+      summary.textContent = `ÉCHEC au chargement : ${err.message}`;
+    }
+  </script>
+</body>
+</html>
