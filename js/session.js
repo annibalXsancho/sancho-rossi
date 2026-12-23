@@ -9,6 +9,7 @@ import { switchTab, getBeforeSettings } from "./ui.js";
 import { getDetailId, renderDetail, fullMapState, openFullMap, selfBack } from "./detail.js";
 import { departState, openDepart } from "./depart.js";
 import { selectTrail } from "./trails.js";
+import { openCompassView, isCompassOpen } from "./compassview.js";
 
 const KEY = "sr-session";
 const VIEWS = ["carte", "itineraires", "securite", "reglages"];
@@ -21,6 +22,7 @@ function snapshot() {
   const panel = $("#results-panel");
   return {
     view: state.view,
+    compass: isCompassOpen(),
     before: getBeforeSettings(),
     detail: id && {
       id,
@@ -119,5 +121,6 @@ export function restoreSession() {
       $("#panel-edge-toggle")?.classList.toggle("collapsed", s.sheet.collapsed);
     } else panel.classList.toggle("sheet-collapsed", s.sheet.low);
   }
+  if (s?.compass) openCompassView();
   restoreScroll(s?.scroll);
 }

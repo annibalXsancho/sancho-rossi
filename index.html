@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=710" />
+  <link rel="stylesheet" href="css/style.css?v=800" />
   <script type="importmap">
     {
       "imports": {
@@ -33,7 +33,7 @@
         "./js/mapillary.js": "./js/mapillary.js?v=502",
         "./js/weather.js": "./js/weather.js?v=700",
         "./js/hikeweather.js": "./js/hikeweather.js?v=700",
-        "./js/map.js": "./js/map.js?v=720",
+        "./js/map.js": "./js/map.js?v=800",
         "./js/compass.js": "./js/compass.js?v=501",
         "./js/filters.js": "./js/filters.js?v=700",
         "./js/trails.js": "./js/trails.js?v=700",
@@ -54,7 +54,7 @@
         "./js/meteomap.js": "./js/meteomap.js?v=592",
         "./js/loops.js": "./js/loops.js?v=710",
         "./js/geosearch.js": "./js/geosearch.js?v=700",
-        "./js/nav.js": "./js/nav.js?v=700",
+        "./js/nav.js": "./js/nav.js?v=800",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
         "./js/navview.js": "./js/navview.js?v=701",
         "./js/security.js": "./js/security.js?v=702",
@@ -79,7 +79,9 @@
         "./js/trains.js": "./js/trains.js?v=582",
         "./js/ready.js": "./js/ready.js?v=700",
         "./js/icons.js": "./js/icons.js?v=700",
-        "./js/session.js": "./js/session.js?v=720"
+        "./js/compassview.js": "./js/compassview.js?v=800",
+        "./js/overlay.js": "./js/overlay.js?v=800",
+        "./js/session.js": "./js/session.js?v=800"
       }
     }
   </script>
@@ -208,7 +210,7 @@
         </button>
         <!-- Boussole : affichée en continu, suit l'orientation physique réelle du téléphone
              (js/compass.js) ; le clic remet le nord de la carte si elle est pivotée. -->
-        <button class="map-ctl" id="btn-compass" title="Boussole — cliquer pour remettre le nord de la carte" aria-label="Boussole">
+        <button class="map-ctl" id="btn-compass" title="Boussole" aria-label="Boussole">
           <span class="compass-ring hidden"><span class="compass-ring-tick"></span></span>
           <svg class="compass-needle" viewBox="0 0 24 24" fill="none"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" opacity="0.5"/></svg>
         </button>
@@ -254,7 +256,7 @@
           <button id="nav-recenter" class="nav-fab hidden" title="Recentrer sur ma position" aria-label="Recentrer sur ma position">
             <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21 3 3.6 10.3c-.9.4-.8 1.7.1 2l6.7 2.2 2.2 6.7c.3.9 1.6 1 2 .1L21 3Z"/></svg>
           </button>
-          <button id="nav-heading" class="nav-fab nav-fab-compass" title="Orientation : cap de marche / nord en haut" aria-label="Orientation de la carte" aria-pressed="true">
+          <button id="nav-heading" class="nav-fab nav-fab-compass" title="Boussole" aria-label="Boussole" aria-pressed="true">
             <svg class="nav-compass-needle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor" stroke="none"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" stroke="none" opacity="0.5"/></svg>
             <span class="compass-device-bar hidden" title="Orientation réelle du téléphone"></span>
           </button>
@@ -1039,7 +1041,7 @@
   <section id="compass-view" class="compass-view hidden" aria-label="Boussole">
     <button id="compass-view-close" class="fullmap-close" title="Fermer" aria-label="Fermer">✕</button>
     <div class="compass-view-heading">
-      <span id="compass-view-deg">—</span><span id="compass-view-card" class="compass-view-card"></span>
+      <span id="compass-view-deg" class="is-empty">Cap indisponible</span><span id="compass-view-card" class="compass-view-card"></span>
     </div>
     <div class="compass-dial">
       <svg viewBox="0 0 240 240" class="compass-dial-svg">
@@ -1060,8 +1062,17 @@
         </g>
       </svg>
     </div>
-    <p class="compass-view-pos" id="compass-view-pos">Position inconnue pour l'instant.</p>
-    <button id="compass-view-share" class="btn btn-primary compass-view-share"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><path d="M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 15.9a5.5 5.5 0 0 0 0-7.8"/><path d="M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 18.7a9.5 9.5 0 0 0 0-13.4"/></svg> Partager ma position</button>
+    <div class="compass-view-coords" id="compass-view-coords">Position inconnue</div>
+    <dl class="compass-view-facts">
+      <div><dt>Altitude</dt><dd id="compass-view-alt">—</dd></div>
+      <div><dt>Précision</dt><dd id="compass-view-acc">—</dd></div>
+      <div><dt>Âge du point</dt><dd id="compass-view-age">—</dd></div>
+    </dl>
+    <div class="compass-view-actions">
+      <button type="button" id="compass-view-copy" class="btn">Copier</button>
+      <button id="compass-view-share" class="btn btn-primary compass-view-share"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><path d="M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 15.9a5.5 5.5 0 0 0 0-7.8"/><path d="M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 18.7a9.5 9.5 0 0 0 0-13.4"/></svg> Partager ma position</button>
+      <button type="button" id="compass-view-orient" class="btn btn-ghost hidden"></button>
+    </div>
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>

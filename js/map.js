@@ -15,7 +15,8 @@ import { loops, setStart as setLoopStart } from "./loops.js";
 import { renderList } from "./trails.js";
 import { renderDetail } from "./detail.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
-import { savePos, shareSosPosition } from "./security.js";
+import { savePos } from "./security.js";
+import { openCompassView, initCompassView } from "./compassview.js";
 
 // ---------- Description des calques (source unique) ----------
 // Une entrée décrit tout ce qu'un calque a besoin d'exposer : URL modèle, sous-domaines,
@@ -1373,8 +1374,8 @@ function initScale() {
 // suit l'orientation PHYSIQUE réelle du téléphone (capteur, compass.js — repli sur le
 // bearing carte si le capteur est indisponible). Un anneau pointillé apparaît AUTOUR du
 // bouton seulement quand la carte est pivotée, avec un repère rouge qui indique où est
-// le nord de la carte sur cet anneau. Le clic : remet le nord si la carte est pivotée ;
-// sinon (déjà au nord) ouvre la vue boussole plein écran avec partage de position.
+// le nord de la carte sur cet anneau. Le toucher ouvre la boussole plein écran
+// (compassview.js), qui propose de remettre la carte au nord quand elle est pivotée.
 let mapNeedleDeg = 0;
 let mapSensorHeading = null;
 
@@ -1403,70 +1404,15 @@ function initCompass() {
   map.on("rotate", () => { paintNeedle(); paintRing(); });
   map.on("rotateend", () => { paintNeedle(); paintRing(); });
   btn.addEventListener("click", () => {
-    if (Math.abs(map.getBearing()) > 0.5) {
-      map.easeTo({ bearing: 0, pitch: 0, duration: 300 });
-    } else {
-      startCompass(onMapHeading); // geste utilisateur : couvre la permission iOS
-      openCompassView();
-    }
+    startCompass(onMapHeading); // geste utilisateur : couvre la permission iOS
+    openCompassView({ orientation: {
+      label: () => (Math.abs(map.getBearing()) > 0.5 ? "Remettre la carte au nord" : ""),
+      toggle: () => map.jumpTo({ bearing: 0, pitch: 0 }),
+    } });
   });
   startCompass(onMapHeading); // marche directement sur Android, sans geste requis
   paintNeedle();
   paintRing();
-}
-
-// ---------- Vue boussole plein écran ----------
-// Cadran fixe (N en haut) + aiguille rotative au cap capteur, position actuelle et
-// partage (réutilise le flux SOS de security.js — même message, mêmes canaux).
-let viewSensorHeading = null;
-let viewNeedleDeg = 0;
-
-const CARDINALS_FR = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
-const cardinalFr = (deg) => CARDINALS_FR[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
-
-function onCompassViewHeading(h) {
-  viewSensorHeading = h;
-  requestAnimationFrame(paintCompassView);
-}
-
-function paintCompassView() {
-  if (viewSensorHeading == null) return;
-  const needle = document.getElementById("compass-view-needle");
-  if (needle) {
-    viewNeedleDeg = shortestRotate(viewNeedleDeg, viewSensorHeading);
-    needle.style.transform = `rotate(${viewNeedleDeg}deg)`;
-  }
-  const deg = Math.round(viewSensorHeading);
-  document.getElementById("compass-view-deg").textContent = `${deg}°`;
-  document.getElementById("compass-view-card").textContent = cardinalFr(viewSensorHeading);
-}
-
-function renderCompassViewPos() {
-  const el = document.getElementById("compass-view-pos");
-  if (!el) return;
-  if (!state.lastPos) { el.textContent = "Position inconnue pour l'instant."; return; }
-  const p = state.lastPos;
-  el.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${p.acc} m`;
-}
-
-function openCompassView() {
-  const view = document.getElementById("compass-view");
-  if (!view) return;
-  view.classList.remove("hidden");
-  renderCompassViewPos();
-  startCompass(onCompassViewHeading);
-}
-
-function closeCompassView() {
-  document.getElementById("compass-view")?.classList.add("hidden");
-  stopCompass(onCompassViewHeading);
-}
-
-function initCompassView() {
-  document.getElementById("compass-view-close")?.addEventListener("click", closeCompassView);
-  document.getElementById("compass-view-share")?.addEventListener("click", () => {
-    shareSosPosition();
-  });
 }
 
 // ---------- Relief 3D (S-V2-CARTE-C) ----------
