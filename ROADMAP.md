@@ -126,15 +126,18 @@ L'interface est un objectif produit à part entière : **extrêmement intuitive,
 
 ## V4 — Montée en gamme *(arrêtée le 23/12/2026 : appli gratuite, simple, peu de friction, niveau pro)*
 
-- [x] **S-V4-SECURITE — Textes externes échappés + CSP.** *(23/12/2026)* Un lien de partage piégé pouvait lire le token de synchro.
-- [ ] **S-V4-UI-CARTE — Identité v3 et écran carte.** *(codé le 23/12/2026, à valider sur téléphone avec les vraies cartes)*
-- [ ] **S-V4-UI-FICHE** — Fiche : chiffres clés, profil, alertes utiles, « Préparer le départ ».
-- [ ] **S-V4-DEPART** — Contrôle avant départ sur un écran (hors-ligne, météo, nuit, contact, veille).
-- [ ] **S-V4-UI-NAV** — Navigation : deux gros chiffres, prochaine eau, urgence.
-- [ ] **S-V4-ONGLETS** — Sécurité sort des Réglages : Carte / Mes randos / Sécurité.
-- [ ] **S-V4-TESTS** — Tests automatiques (calculs, partage, GPX, synchro) lancés par GitHub.
-- [ ] **S-V4-JOURNAL** — Trace réellement parcourue, temps, D+, puis durées calibrées sur l'allure.
-- [ ] **S-V4-EAU** — Points d'eau le long du tracé.
+- [x] **S-V4-SECURITE — Textes externes échappés + CSP.** *(23/12/2026)*
+- [x] **S-V4-TERRAIN — Veille honnête, pack vérifié, écart au tracé, SOS à un geste.** *(codé, à valider sur téléphone)*
+- [x] **S-V4-MESURES — Distances, durées DIN 33466, cotation, altitudes, tests automatiques.** *(codé)*
+- [x] **S-V4-DONNEES — Aucune perte de tracés, synchro par fusion, démarrage en réseau faible.** *(codé, à valider avec le vrai GitHub)*
+- [x] **S-V4-UI — Carte / Mes randos / Sécurité, fiche, « Avant de partir », navigation.** *(codé, à valider sur téléphone)*
+- [ ] **S-V4-ESSAI** — Essai réel sur iPhone avec les vraies cartes : SMS, partage, boussole, wake-lock, hors-ligne.
+- [ ] **S-V4-ALERTE** — Alerte différée qui survive à un téléphone éteint (envoi programmé ntfy, à étudier).
+- [ ] **S-V4-RELIEF** — Altitudes Terrarium fines, courbes de niveau, pentes fortes, hors-ligne.
+- [ ] **S-V4-DEMITOUR** — Heure limite de demi-tour.
+- [ ] **S-V4-JOURNAL** — Trace réellement parcourue, puis durées calibrées sur l'allure.
+
+> Après la mise à jour : ouvrir l'appli à jour sur **tous** les appareils avant de synchroniser. Toute modification d'un fichier de la coquille exige d'incrémenter `SHELL_CACHE` dans sw.js.
 
 ## Sprints v1 — ARCHIVE *(depuis le 19/07/2026, le plan actif est la section V2 ci-dessus — ne plus prendre de sprint ici ; les non-cochés sont absorbés par la v2 ou reversés au backlog, mapping en tête de V2)*
 

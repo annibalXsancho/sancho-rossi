@@ -89,6 +89,8 @@ async function sendOnce(w, flag, title, body, priority) {
     saveWatch();
     // Levée pendant l'envoi : l'alerte est partie après le « tout va bien », on le redit.
     if (!w.armed) ntfyPush("✓ Veille levée — Sancho Rossi", "Retour confirmé : ignorez le message précédent.");
+    // Après « Plus tard », l'écran ne revient pas : l'envoi se signale une fois, sans rien couvrir.
+    else if (flag === "alertSent" && w.snoozed) toast("Alerte envoyée à vos proches. Levez la veille dans Sécurité si tout va bien.", { type: "info" });
   } else {
     renderWatchStatus();
   }
