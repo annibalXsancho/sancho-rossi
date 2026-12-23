@@ -9,6 +9,7 @@ import { state, getTrail, outingsFor, upcomingOutings, estDurationH, gainOf } fr
 import { loadOutings, putOuting, delOuting, delPackMeta } from "./storage.js";
 import { cumulativeKm, hikeHours, fmtDuration } from "./metrics.js";
 import { touchOutings, tombstone } from "./sync.js";
+import { delRecords } from "./recstore.js";
 import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
 import { getVigilance } from "./vigie.js";
@@ -55,6 +56,7 @@ export function deleteOuting(id) {
   state.outings = state.outings.filter((o) => o.id !== id);
   delOuting(id).catch((err) => console.warn("Suppression de la sortie non persistée :", err));
   delPackMeta(`vigie:${id}`).catch(() => {});
+  delRecords(id).catch(() => {});
   tombstone("outings", id);
   touchOutings();
   renderOutingsBlock();

@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=710" />
+  <link rel="stylesheet" href="css/style.css?v=801" />
   <script type="importmap">
     {
       "imports": {
@@ -54,14 +54,14 @@
         "./js/meteomap.js": "./js/meteomap.js?v=592",
         "./js/loops.js": "./js/loops.js?v=710",
         "./js/geosearch.js": "./js/geosearch.js?v=700",
-        "./js/nav.js": "./js/nav.js?v=800",
+        "./js/nav.js": "./js/nav.js?v=801",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
         "./js/navview.js": "./js/navview.js?v=800",
         "./js/security.js": "./js/security.js?v=702",
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=700",
         "./js/vigie.js": "./js/vigie.js?v=502",
-        "./js/ui.js": "./js/ui.js?v=720",
+        "./js/ui.js": "./js/ui.js?v=801",
         "./js/offline.js": "./js/offline.js?v=700",
         "./js/packdialog.js": "./js/packdialog.js?v=502",
         "./js/zoneselect.js": "./js/zoneselect.js?v=501",
@@ -70,7 +70,7 @@
         "./js/fiche3d.js": "./js/fiche3d.js?v=710",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=700",
-        "./js/outings.js": "./js/outings.js?v=800",
+        "./js/outings.js": "./js/outings.js?v=801",
         "./js/importgpx.js": "./js/importgpx.js?v=501",
         "./js/dem.js": "./js/dem.js?v=575",
         "./js/sun.js": "./js/sun.js?v=575",
@@ -80,6 +80,9 @@
         "./js/ready.js": "./js/ready.js?v=700",
         "./js/icons.js": "./js/icons.js?v=700",
         "./js/sortie.js": "./js/sortie.js?v=800",
+        "./js/recorder.js": "./js/recorder.js?v=801",
+        "./js/recstore.js": "./js/recstore.js?v=801",
+        "./js/rectrace.js": "./js/rectrace.js?v=801",
         "./js/session.js": "./js/session.js?v=720"
       }
     }
@@ -242,6 +245,7 @@
             <span>Hors tracé, <span id="nav-offdist"></span> m · retour vers <span id="nav-offdir"></span></span>
           </div>
           <div id="nav-night" class="nav-night hidden" role="alert"></div>
+          <div id="nav-paused" class="nav-paused hidden" role="status">Trace en pause : le chemin n'est pas enregistré</div>
         </div>
 
         <!-- Contrôles flottants : marquer · recentrer (si on a lâché le suivi) · orientation -->
@@ -271,6 +275,7 @@
           </div>
           <div class="nav-actions">
             <button type="button" id="nav-stop" class="nav-action">Terminer</button>
+            <button type="button" id="nav-pause" class="nav-action nav-pause" aria-pressed="false">Pause</button>
             <button type="button" id="nav-sos" class="nav-action sos-btn">Urgence · 112</button>
           </div>
           <div class="nav-sheet-body">
@@ -280,6 +285,7 @@
               <div class="nav-stat"><span id="nav-speed">—</span><label>km/h</label></div>
               <div class="nav-stat"><span id="nav-daylight">—</span><label>avant la nuit</label></div>
               <div class="nav-stat"><span id="nav-remain-time">—</span><label>durée restante</label></div>
+              <div class="nav-stat"><span id="nav-recorded">—</span><label>trace enregistrée</label></div>
             </div>
             <div class="nav-profile" id="nav-profile"></div>
             <button id="nav-mode" class="btn btn-ghost nav-eco-btn">

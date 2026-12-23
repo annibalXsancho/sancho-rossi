@@ -26,6 +26,7 @@ import { addFieldMark, updateFieldMark, removeFieldMark, trailMarks } from "./fi
 import { daylightRemainingMin } from "./astro.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { beginOuting, finishOuting } from "./outings.js";
+import { startRecording, recordFix, stopRecording, setRecPaused, recPaused, recStats } from "./recorder.js";
 
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
@@ -115,7 +116,7 @@ function persistNav() {
   if (!nav.active) return;
   localStorage.setItem("sr-nav", JSON.stringify({
     id: nav.trail.id, startedAt: nav.startedAt, primal: nav.primal, match: nav.match,
-    outingId: nav.outingId,
+    outingId: nav.outingId, paused: recPaused(),
   }));
 }
 
@@ -502,6 +503,7 @@ function primalNow() {
 function onPrimalFix(pos) {
   if (!nav.primal) return;
   savePos(pos); // dernière position connue + signe de vie pour la veille ntfy
+  recordFix(pos);
   const { latitude: lat, longitude: lon, accuracy } = pos.coords;
   const acc = accuracy != null ? Math.round(accuracy) : null;
   nav.lastFixTs = Date.now();
@@ -551,6 +553,7 @@ function renderPrimal(m, acc) {
 function primalStatus(acc) {
   const parts = [];
   if (nav.lastFixTs) parts.push(`point à ${hhmm(nav.lastFixTs)}${acc != null ? ` ±${acc} m` : ""}`);
+  if (recPaused()) parts.push("trace en pause");
   if (nav.primalNextAt) parts.push(`prochain vers ${hhmm(nav.primalNextAt)}`);
   parts.push(`${nav.fixCount} point${nav.fixCount > 1 ? "s" : ""} depuis ${hhmm(nav.primalSince)}`);
   const drain = battDrain();
@@ -819,6 +822,8 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
   nav.startedAt = resume?.startedAt || Date.now();
   startCompass(onNavHeading); // tap utilisateur (btn-follow) ou reprise auto — repli propre si refusé
   nav.outingId = beginOuting(t, { outingId: resume?.outingId, retour }).id;
+  startRecording(nav.outingId, { paused: !!resume?.paused })?.then(paintRec);
+  paintRec();
 
   const line = t.mainline || trackOf(t);
   nav.line = line;
@@ -898,6 +903,7 @@ function onNavError(err) {
 function onNavFix(pos) {
   if (nav.primal) return; // le suivi continu est coupé en primal ; un fix en vol l'ignore
   savePos(pos); // alimente la dernière position connue (volet Sécurité)
+  recordFix(pos, paintRec); // tous les relevés, sans la temporisation d'affichage
   nav.lastFixTs = Date.now();
   const { latitude: lat, longitude: lon, altitude, speed, accuracy, heading } = pos.coords;
   nav.lastPos = { lat, lon };
@@ -1013,6 +1019,7 @@ export function setPrimal(on) {
 export function stopNavigation() {
   localStorage.removeItem("sr-nav");
   stopWatch();
+  stopRecording();
   stopCompass(onNavHeading);
   navSensorHeading = null;
   document.querySelector("#nav-heading .compass-device-bar")?.classList.add("hidden");
@@ -1040,6 +1047,25 @@ export function stopNavigation() {
   // Retour à une carte plate, nord en haut, après le suivi incliné.
   map.easeTo({ bearing: 0, pitch: 0, duration: 400 });
   setTimeout(() => map.resize(), 60);
+}
+
+// ---------- Enregistrement : pause et état affiché ----------
+function paintRec() {
+  const paused = recPaused();
+  const btn = document.getElementById("nav-pause");
+  if (btn) {
+    btn.innerHTML = `${icon(paused ? "play" : "pause")}<span>${paused ? "Reprendre" : "Pause"}</span>`;
+    btn.setAttribute("aria-pressed", String(paused));
+  }
+  document.getElementById("nav-paused")?.classList.toggle("hidden", !paused);
+  const el = document.getElementById("nav-recorded");
+  if (el) el.textContent = `${fmtKm(recStats().km)} km`;
+}
+
+function togglePause() {
+  setRecPaused(!recPaused());
+  persistNav();
+  paintRec();
 }
 
 // Geste utilisateur « Terminer » : une session ne se perd pas sur un tap involontaire.
@@ -1135,6 +1161,7 @@ export function initNav() {
   if (navInited) return;
   navInited = true;
   document.getElementById("nav-stop").addEventListener("click", confirmStop);
+  document.getElementById("nav-pause").addEventListener("click", togglePause);
   document.getElementById("primal-stop").addEventListener("click", confirmStop);
   document.getElementById("nav-mode").addEventListener("click", () => setPrimal(true));
   document.getElementById("primal-full").addEventListener("click", () => setPrimal(false));

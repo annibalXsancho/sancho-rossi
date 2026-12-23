@@ -12,6 +12,7 @@ import { listPacks, deletePack, deleteAllPacks, storageEstimate, listPending, de
 import { toast } from "./toast.js";
 import { initSync, renderSyncStatus, scheduleSync } from "./sync.js";
 import { renderOutingsBlock } from "./outings.js";
+import { clearRecords } from "./recstore.js";
 import { forgetSession } from "./session.js";
 
 // Surface approximative d'une bbox, en km² (équirectangulaire — largement suffisant pour
@@ -287,6 +288,7 @@ export function initUi() {
     forgetSession();
     await deleteAllPacks();   // buckets Cache Storage sr-pack-*
     await clearAll();         // stores IndexedDB (dont manifeste/POI/météo des packs)
+    await clearRecords().catch(() => {}); // traces parcourues et photos de sortie
     caches?.delete("sr-tiles-v1");
     location.reload();
   });

@@ -1,5 +1,5 @@
 // Sancho Rossi — service worker : coquille hors-ligne + cache des tuiles carto
-const SHELL_CACHE = "sr-shell-v105";
+const SHELL_CACHE = "sr-shell-v106";
 // Bibliothèques CDN à part : une mise à jour de la coquille ne doit pas les jeter.
 const CDN_CACHE = "sr-cdn-v1";
 const TILES_CACHE = "sr-tiles-v1";
@@ -80,6 +80,9 @@ const SHELL_FILES = [
   "js/icons.js",
   "js/ready.js",
   "js/depart.js",
+  "js/rectrace.js",
+  "js/recstore.js",
+  "js/recorder.js",
   "js/sortie.js",
   "manifest.json",
   "assets/logo-t.png",
