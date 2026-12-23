@@ -1700,7 +1700,7 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
    planificateur, la date de la course du soleil) garde son propre habillage sans avoir
    à le redéclarer en plus fort. */
 :where(select, input[type="text"], input[type="search"], input[type="number"],
-input[type="date"], input[type="time"], input[type="tel"], input[type="email"], textarea) {
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="tel"], input[type="email"], textarea) {
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -4984,3 +4984,54 @@ body.primal-active .nav-fabs { display: none; }
   .map-settings .ic { width: 22px; height: 22px; }
   .loops-active .map-settings, .nav-active .map-settings, .zone-selecting .map-settings { display: none; }
 }
+
+/* ============ Fiche : l'essentiel, puis le détail ============ */
+.detail-page { max-width: var(--content-w); padding: calc(var(--sp-3) + var(--safe-t)) var(--sp-4) 0; }
+.detail-topbar { justify-content: space-between; margin-bottom: var(--sp-3); }
+.detail-topbar .breadcrumb { flex: 1; min-width: 0; }
+.detail-menu {
+  position: absolute; z-index: 20; right: max(var(--sp-4), calc((100% - var(--content-w)) / 2 + var(--sp-4)));
+  top: calc(var(--sp-3) + var(--safe-t) + 56px);
+  min-width: 240px; padding: var(--sp-2);
+  background: var(--surface-2); border-radius: var(--radius-lg); box-shadow: var(--elev-3);
+}
+.detail-menu.hidden { display: none; }
+.menu-item {
+  display: flex; align-items: center; gap: var(--sp-3); width: 100%; min-height: 48px;
+  padding: 0 var(--sp-3); font: inherit; font-size: var(--fs-md); font-weight: 600; text-align: left;
+  color: var(--text); background: none; border: none; border-radius: var(--radius); cursor: pointer;
+}
+.menu-item:hover { background: var(--surface-3); }
+.menu-item-danger { color: var(--text-soft); }
+.menu-item .ic { width: 20px; height: 20px; }
+#detail-content #mini-map { height: clamp(200px, 30vh, 340px); }
+.fiche-head { margin: var(--sp-4) 0 var(--sp-3); }
+.fiche-head .detail-title { font-size: 26px; font-weight: 600; letter-spacing: -0.03em; }
+.fiche-sub { margin: 4px 0 0; font-size: var(--fs-base); color: var(--text-soft); }
+.fiche-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); margin-bottom: var(--sp-3); }
+.fiche-stat span { display: block; font-size: clamp(16px, 5.2vw, 22px); font-weight: 600; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fiche-stat label { font-size: var(--fs-sm); color: var(--text-soft); }
+#detail-content .side-profile { min-height: 110px; }
+.st-list { margin: var(--sp-3) 0 var(--sp-4); }
+.st-depart { display: flex; align-items: center; justify-content: space-between; gap: var(--sp-3); font-size: var(--fs-base); color: var(--text-soft); }
+.st-line { display: flex; align-items: center; gap: var(--sp-3); min-height: 60px; padding: var(--sp-2) 0; box-shadow: inset 0 -1px 0 var(--hairline); }
+.st-ic { display: flex; flex: none; color: var(--text-soft); }
+.st-ic .ic { width: 22px; height: 22px; }
+.st-text { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.st-title { font-size: var(--fs-md); font-weight: 600; }
+.st-sub { font-size: var(--fs-base); color: var(--text-soft); }
+/* À régler : inversion du pictogramme et fond posé — pas de couleur. */
+.st-todo { margin: 6px -8px; padding: var(--sp-2) var(--sp-2); border-radius: 18px; background: var(--surface-2); box-shadow: none; }
+.st-todo .st-ic { width: 34px; height: 34px; align-items: center; justify-content: center; border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); }
+.st-todo .st-ic .ic { width: 18px; height: 18px; }
+.st-unknown .st-title { color: var(--text-soft); }
+.st-btn { flex: none; min-height: 48px; border-radius: var(--radius-full); background: var(--surface-3); }
+.fiche-cta {
+  position: sticky; bottom: 0; z-index: 5; margin: var(--sp-4) calc(-1 * var(--sp-4)) 0;
+  padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + var(--safe-b));
+  background: linear-gradient(to top, var(--bg) 65%, transparent);
+}
+.fiche-cta .btn { width: 100%; min-height: 56px; font-size: 16px; border-radius: var(--radius-full); }
+.fiche-cta .btn { display: flex; align-items: center; justify-content: center; }
+.st-depart input { min-height: 48px; color-scheme: dark light; }
+@media (max-width: 700px) { .detail-topbar .breadcrumb { visibility: hidden; } }

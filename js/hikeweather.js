@@ -121,7 +121,8 @@ function neededDays(depart, totalH) {
 
 async function fetchHourly(samples, days) {
   const key = samples.map((s) => `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`).join(";") + `|${days}`;
-  if (fetchCache.has(key)) return fetchCache.get(key);
+  // Au-delà de 3 h, une prévision gardée en mémoire est redemandée.
+  if (fetchCache.has(key) && Date.now() - fetchCache.get(key).at < 3 * 3600000) return fetchCache.get(key);
   const hasEle = samples.every((s) => s.ele != null);
   const url =
     `https://api.open-meteo.com/v1/forecast` +
@@ -135,8 +136,10 @@ async function fetchHourly(samples, days) {
     if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
     let data = await res.json();
     if (!Array.isArray(data)) data = [data];
+    data.at = Date.now();
     return data;
   })();
+  p.at = Date.now();
   // Promesse en cache pour dédupliquer les appels concurrents ; retirée si elle échoue
   // (sinon une panne réseau passagère condamnerait la clé pour toute la session).
   fetchCache.set(key, p);
@@ -156,6 +159,45 @@ function weatherAt(wdata, i, eta) {
     proba: hourly.precipitation_probability?.[idx] ?? null,
     wind: Math.round(hourly.wind_speed_10m[idx] ?? 0),
     ...wmoInfo(hourly.weather_code[idx]),
+  };
+}
+
+/** Change l'heure de départ partagée (fiche, départ, bandeau météo, conditions). */
+export function setDepartShared(value) {
+  departShared = value || defaultDepart();
+  document.dispatchEvent(new CustomEvent("sr:depart-set"));
+}
+
+/**
+ * Résumé de la prévision le long du tracé pour un départ donné. null si aucune donnée
+ * (ni réseau ni pack), `outside` si le départ dépasse la fenêtre de prévision.
+ */
+export async function forecastFor(trail, depart) {
+  const track = trail.mainline || trackOf(trail);
+  const eles = trail.eles?.length > 1 ? trail.eles : state.elev[trail.id]?.eles || null;
+  const tl = buildTimeline(track, eles, trail.distance);
+  let samples = buildSamples(tl, 6), wdata, at, offline = false;
+  try {
+    wdata = await fetchHourly(samples, neededDays(depart, tl.totalH));
+    at = wdata.at;
+  } catch {
+    const snap = await getPackMeta(`hw:${trail.id}`).catch(() => null);
+    if (!snap) return null;
+    ({ samples, wdata, at } = snap);
+    offline = true;
+  }
+  const etas = samples.map((s) => new Date(depart.getTime() + s.h * 3600000));
+  const w = etas.map((eta, i) => weatherAt(wdata, i, eta));
+  if (w.some((x) => !x)) return { at, offline, outside: true };
+  const temps = w.map((x) => x.temp), probas = w.map((x) => x.proba).filter((x) => x != null);
+  const storm = w.findIndex((x, i) => [95, 96, 99].includes(wdata[i].hourly.weather_code[Math.round((etas[i] - new Date(wdata[i].hourly.time[0])) / 3600000)]));
+  return {
+    at, offline,
+    tMin: Math.min(...temps), tMax: Math.max(...temps),
+    probaMax: probas.length ? Math.max(...probas) : null,
+    rain: w.reduce((a, x) => a + x.rain, 0),
+    windMax: Math.max(...w.map((x) => x.wind)),
+    stormAt: storm >= 0 ? etas[storm] : null,
   };
 }
 
@@ -261,6 +303,15 @@ export function createRouteWeather(container, trail, { eles = null, track = null
     document.dispatchEvent(new CustomEvent("sr:depart-changed"));
   });
 
+  // Heure changée ailleurs (fiche, « Avant de partir ») : le bandeau suit.
+  const onSet = () => {
+    departEl.value = departShared;
+    if (!st || (!st.snapshotAt && neededDays(departDate(), tl.totalH) > st.days)) load();
+    else paint();
+    document.dispatchEvent(new CustomEvent("sr:depart-changed"));
+  };
+  document.addEventListener("sr:depart-set", onSet);
+
   load();
 
   return {
@@ -276,6 +327,7 @@ export function createRouteWeather(container, trail, { eles = null, track = null
     },
     destroy() {
       destroyed = true;
+      document.removeEventListener("sr:depart-set", onSet);
       container.innerHTML = "";
     },
   };

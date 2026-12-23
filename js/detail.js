@@ -16,7 +16,8 @@ import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, renameImported } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { hasPack, buildPack, packInfo, packWarning } from "./offline.js";
-import { createRouteWeather } from "./hikeweather.js";
+import { createRouteWeather, getDepartShared, setDepartShared } from "./hikeweather.js";
+import { statusLine, lightLine, weatherLine, waterLine, offlineLine } from "./ready.js";
 import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
@@ -27,6 +28,13 @@ import { shareTrail } from "./share.js";
 import { trailMarks, removeFieldMark } from "./fieldmarks.js";
 
 import { toast } from "./toast.js";
+
+// Écran « Avant de partir » (lot suivant) : en attendant, la navigation démarre.
+async function prepareDeparture(id) {
+  const { initNav, startNavigation } = await import("./nav.js");
+  initNav();
+  startNavigation(id);
+}
 
 const detailPanel = document.getElementById("detail-panel");
 const detailContent = document.getElementById("detail-content");
@@ -610,7 +618,7 @@ export function renderDetail(id) {
   const faved = state.favorites.has(id);
   const seq = ++renderSeq;
   const gain = t.elevationGain ?? state.elev[id]?.gain;
-  const amax = t.altMax ?? state.elev[id]?.max;
+  const amax = t.altMax ?? state.elev[id]?.max ?? (t.eles?.length > 1 ? Math.max(...t.eles) : null);
   // Entrée dans l'historique à l'ouverture : le bouton retour referme la fiche
   if (detailPanel.classList.contains("hidden")) history.pushState({ srDetail: true }, "");
   destroyMiniMap();
@@ -631,56 +639,51 @@ export function renderDetail(id) {
     })
   );
 
+  const level = t.sac?.level
+    ? `${t.sac.level}${t.sac.estimated ? " (estimé)" : ""}, ${(SAC_LABEL[t.sac.level] || "").toLowerCase()}`
+    : t.osm || t.imported ? "" : `${t.difficulty}, tracé indicatif`;
+  const stat = (v, label, sid = "") => `<div class="fiche-stat"><span${sid ? ` id="${sid}"` : ""}>${v}</span><label>${label}</label></div>`;
+  const meters = (v) => (v != null ? `${Math.round(v).toLocaleString("fr-FR")} m` : "inconnu");
+  const menuItem = (bid, ic, label, extra = "") => `<button type="button" class="menu-item ${extra}" id="${bid}">${icon(ic)}<span>${label}</span></button>`;
+
   detailContent.innerHTML = `
-    <div class="detail-title-row">
+    <div class="detail-menu hidden" id="detail-menu">
+      ${menuItem("btn-detail-fav", faved ? "heartFull" : "heart", faved ? "Enregistré" : "Sauvegarder")}
+      ${menuItem("btn-itinerary", "map", "Voir sur la carte")}
+      ${menuItem("btn-plan-outing", "calendar", outingsFor(id).length ? "Sortie planifiée" : "Planifier une sortie")}
+      ${menuItem("btn-safety", "lifebuoy", "Plan de marche")}
+      ${menuItem("btn-gpx", "download", "Exporter en GPX")}
+      ${menuItem("btn-share-link", "share", "Partager le lien")}
+      ${t.imported ? menuItem("btn-rename", "pencil", "Renommer") + menuItem("btn-delete-gpx", "trash", "Supprimer", "menu-item-danger") : ""}
+    </div>
+
+    <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
+      <div id="mini-map"></div>
+      <span class="mini-map-expand" aria-hidden="true">${icon("expand")}</span>
+    </div>
+
+    <div class="fiche-head">
       <h1 class="detail-title" id="detail-title">${escapeHtml(t.name)}</h1>
-      ${t.imported ? `<button class="detail-rename" id="btn-rename" title="Renommer" aria-label="Renommer l'itinéraire">${icon("pencil")}</button>` : ""}
-    </div>
-    <div class="detail-subline">
-      ${t.imported ? `<span class="pill pill-gpx">${t.custom ? "Circuit personnel" : "GPX importé"}</span>`
-        : t.osm ? `<span class="pill pill-gpx">Tracé balisé officiel · OSM</span>`
-        : `<span class="pill pill-${esc(t.difficulty)}">${esc(t.difficulty)}</span><span class="pill pill-warn">tracé indicatif</span>`}
-      <span class="pill">${esc(t.type)}</span>
-      ${t.bivouac ? `<span class="pill pill-bivouac">${icon("tent")} 2 jours · 1 nuit</span>` : ""}
-      ${t.sac?.level ? `<span class="pill pill-sac" title="${t.sac.estimated ? "Cotation estimée (pente)" : "Cotation OSM"} · ${SAC_LABEL[t.sac.level] || ""}">${esc(t.sac.level)}${t.sac.estimated ? " (est.)" : ""}</span>` : ""}
-      <span class="detail-location"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> ${esc(t.location)}</span>
+      <p class="fiche-sub">${[t.location, level, t.type, t.bivouac ? "2 jours, 1 nuit" : ""].filter(Boolean).map((x) => esc(x)).join(" · ")}</p>
     </div>
 
-    <div class="detail-media">
-      <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
-        <div id="mini-map"></div>
-        <span class="mini-map-expand" aria-hidden="true">${icon("expand")}</span>
-      </div>
-      <div class="detail-side">
-        <div class="side-profile" id="side-profile">
-          <p class="muted">Profil d'altitude réel — chargement…</p>
-        </div>
-        <div id="route-wx"></div>
-        <div id="route-cond"></div>
-      </div>
+    <div class="fiche-stats">
+      ${stat(t.distance ? `${esc(t.distance.toLocaleString("fr-FR"))} km` : "inconnu", "Distance")}
+      ${stat(meters(gain), "Montée", "stat-gain")}
+      ${stat(t.duration && t.duration !== "—" ? esc(t.duration) : "inconnu", "Durée", "stat-duration")}
+      ${stat(meters(amax), "Point haut", "stat-amax")}
     </div>
 
-    <div class="detail-statsbar">
-      <div class="bigstat"><div class="bigstat-v">${esc(t.distance)}<small> km</small></div><div class="bigstat-l">Distance</div></div>
-      <div class="bigstat"><div class="bigstat-v" id="stat-gain">${gain ? Math.round(gain).toLocaleString("fr-FR") + '<small> m</small>' : "…"}</div><div class="bigstat-l">Dénivelé positif</div></div>
-      <div class="bigstat"><div class="bigstat-v" id="stat-amax">${amax ? Math.round(amax).toLocaleString("fr-FR") + '<small> m</small>' : "…"}</div><div class="bigstat-l">Altitude max</div></div>
-      <div class="bigstat"><div class="bigstat-v">${esc(t.duration)}</div><div class="bigstat-l">Durée</div></div>
-    </div>
+    <div class="side-profile" id="side-profile"><div class="sk" style="height:110px"></div></div>
 
-    <div class="detail-actions">
-      <button class="btn btn-primary btn-lg" id="btn-follow">${icon("play")} Suivre ce tracé</button>
-      <div class="action-row">
-        <button class="btn ${faved ? "faved" : ""}" id="btn-detail-fav">${faved ? "Enregistré" : "Sauvegarder"}</button>
-        <button class="btn" id="btn-itinerary"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5-5 2v12l5-2 6 2 5-2V5l-5 2z"/><path d="M9 5v12M15 7v12"/></svg> Voir sur la carte</button>
-        <button class="btn ${hasPack(id) && !packInfo(id).incomplete ? "faved" : ""}" id="btn-offline">${packLabel(id)}</button>
-        <button class="btn ${outingsFor(id).length ? "faved" : ""}" id="btn-plan-outing">${outingsFor(id).length ? "Sortie planifiée" : "Réserver une sortie"}</button>
-      </div>
-      <div class="action-row action-row-minor">
-        <button class="btn-ghost" id="btn-gpx">GPX</button>
-        <button class="btn-ghost" id="btn-share-link">Partager le lien</button>
-        <button class="btn-ghost" id="btn-safety"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg> Plan de marche</button>
-        ${t.imported ? `<button class="btn-ghost btn-ghost-danger" id="btn-delete-gpx">Supprimer</button>` : ""}
-      </div>
+    <div class="st-list">
+      <label class="st-depart">Départ prévu
+        <input type="datetime-local" id="fiche-depart" value="${getDepartShared()}" />
+      </label>
+      <div id="st-light"></div>
+      <div id="st-weather">${statusLine({ ic: "cloud", level: "unknown", title: "Météo", sub: "Chargement…" })}</div>
+      <div id="st-water"></div>
+      <div id="st-offline"></div>
     </div>
 
     <div class="tab-bar">
@@ -716,8 +719,10 @@ export function renderDetail(id) {
       <div class="notes-status" id="notes-status"></div>
     </div>
 
-    <div class="tab-content hidden" id="tab-meteo" data-spot="${esc(t.location)}">
-      <p class="muted">Chargement des prévisions…</p>
+    <div class="tab-content hidden" id="tab-meteo-wrap">
+      <div id="route-wx"></div>
+      <div id="route-cond"></div>
+      <div id="tab-meteo" data-spot="${esc(t.location)}"><p class="muted">Chargement des prévisions…</p></div>
     </div>
 
     <div class="tab-content hidden" id="tab-3d">
@@ -749,7 +754,8 @@ export function renderDetail(id) {
         <p class="sun-hint muted" id="sun-hint">Touchez un point du relief pour connaître son ensoleillement.</p>
         <div class="info-block sun-panel hidden" id="sun-panel"></div>
       </div>
-    </div>`;
+    </div>
+    <div class="fiche-cta"><button type="button" class="btn btn-primary" id="btn-prepare">Préparer le départ</button></div>`;
 
   detailPanel.classList.remove("hidden");
   detailPanel.scrollTop = 0;
@@ -806,8 +812,9 @@ export function renderDetail(id) {
       });
       const e = state.elev[id];
       if (e) {
-        document.getElementById("stat-gain").innerHTML = `${e.gain.toLocaleString("fr-FR")}<small> m</small>`;
-        document.getElementById("stat-amax").innerHTML = `${e.max.toLocaleString("fr-FR")}<small> m</small>`;
+        document.getElementById("stat-gain").textContent = meters(t.elevationGain ?? e.gain);
+        document.getElementById("stat-amax").textContent = meters(t.altMax ?? e.max ?? amax);
+        paintReady(t, seq); // le dénivelé connu, la marge de lumière devient calculable
       }
     })
     .catch(() => {
@@ -823,8 +830,6 @@ export function renderDetail(id) {
       routeCond = createRouteConditions(document.getElementById("route-cond"), t, {
         eles: null, track: t.mainline || trackOf(t), totalKm: t.distance,
       });
-      document.getElementById("stat-gain").textContent = gain ? Math.round(gain) : "—";
-      document.getElementById("stat-amax").textContent = amax ? Math.round(amax) : "—";
     });
 
   // Tracés officiels proches (fiches de la sélection bivouac uniquement)
@@ -885,8 +890,19 @@ export function renderDetail(id) {
     })
     .catch(() => {});
 
-  document.getElementById("btn-detail-fav").addEventListener("click", () => toggleFavorite(id));
-  document.getElementById("btn-offline").addEventListener("click", () => downloadPack(t, id));
+  document.getElementById("detail-menu").addEventListener("click", (e) => {
+    if (e.target.closest(".menu-item")) e.currentTarget.classList.add("hidden");
+  }, true); // en capture : un bouton peut remplacer son contenu au clic
+  document.getElementById("btn-detail-fav").addEventListener("click", (e) => {
+    toggleFavorite(id);
+    const on = state.favorites.has(id);
+    e.currentTarget.innerHTML = `${icon(on ? "heartFull" : "heart")}<span>${on ? "Enregistré" : "Sauvegarder"}</span>`;
+  });
+  document.getElementById("fiche-depart").addEventListener("change", (e) => {
+    setDepartShared(e.target.value);
+    paintReady(t, seq);
+  });
+  paintReady(t, seq);
   document.getElementById("btn-plan-outing").addEventListener("click", () => {
     const existing = outingsFor(id)[0] || null;
     openOutingForm(t, { existing }).then((rec) => { if (rec || existing) renderDetail(id); });
@@ -901,11 +917,7 @@ export function renderDetail(id) {
     // Sur la carte uniquement : la fiche ne doit pas se rouvrir par-dessus
     setTimeout(() => selectTrail(id, { openDetail: false }), 100);
   });
-  document.getElementById("btn-follow").addEventListener("click", async () => {
-    const { initNav, startNavigation } = await import("./nav.js");
-    initNav();
-    startNavigation(id);
-  });
+  document.getElementById("btn-prepare").addEventListener("click", () => prepareDeparture(id));
   document.getElementById("btn-safety").addEventListener("click", () => {
     closeDetail();
     switchTab("securite"); // le plan de marche vit dans l'onglet Sécurité
@@ -924,9 +936,9 @@ export function renderDetail(id) {
       tabs.forEach((x) => x.classList.remove("active"));
       tab.classList.add("active");
       detailContent.querySelectorAll(".tab-content").forEach((c) => c.classList.add("hidden"));
-      const target = document.getElementById(`tab-${tab.dataset.tab}`);
-      target.classList.remove("hidden");
-      if (tab.dataset.tab === "meteo") loadWeatherTab(t, target);
+      const name = tab.dataset.tab;
+      document.getElementById(name === "meteo" ? "tab-meteo-wrap" : `tab-${name}`).classList.remove("hidden");
+      if (name === "meteo") loadWeatherTab(t, document.getElementById("tab-meteo"));
     });
   });
 
@@ -1260,9 +1272,19 @@ function bindSunMode(view, trail, fly) {
   });
 }
 
-function packLabel(id) {
-  if (!hasPack(id)) return "Télécharger hors-ligne";
-  return packInfo(id).incomplete ? "Pack incomplet — reprendre" : "Hors-ligne prêt";
+// Lignes d'état de la fiche. Re-peintes au changement d'heure de départ, à l'arrivée
+// du dénivelé et après un téléchargement ; le jeton écarte une réponse d'une autre fiche.
+async function paintReady(t, seq = renderSeq) {
+  const put = (id, html) => {
+    const el = document.getElementById(id);
+    if (el && seq === renderSeq) el.innerHTML = html;
+  };
+  const depart = new Date(getDepartShared());
+  put("st-light", lightLine(t, depart));
+  put("st-offline", offlineLine(t, "btn-offline"));
+  document.getElementById("btn-offline")?.addEventListener("click", () => downloadPack(t, t.id));
+  put("st-water", await waterLine(t));
+  put("st-weather", await weatherLine(t, depart));
 }
 
 // Téléchargement d'un pack « pour le terrain » depuis la fiche. La fiche peut se
@@ -1291,13 +1313,12 @@ async function downloadPack(t, id) {
       else if (p.phase === "poi") setBtn("Points d'intérêt…");
       else if (p.phase === "weather") setBtn("Météo…");
     });
-    const b = document.getElementById("btn-offline");
     const warning = packWarning(entry);
-    if (b) { b.disabled = false; b.textContent = packLabel(entry.id); b.classList.toggle("faved", !warning); }
+    // Un tracé OSM est recopié en local à cette occasion : on relit la copie.
+    if (isDetailOpen()) paintReady(getTrail(entry.id) || t);
     if (warning) toast(`${warning} Touchez le bouton pour reprendre.`, { type: "error" });
   } catch (err) {
-    const b = document.getElementById("btn-offline");
-    if (b) { b.disabled = false; b.textContent = packLabel(id); }
+    paintReady(t);
     toast(`Téléchargement incomplet : ${err.message}`, { type: "error" });
   }
 }
@@ -1319,6 +1340,8 @@ export function closeDetail(fromPopstate = false) {
 export function initDetail() {
   // closeDetail passé tel quel (l'event truthy évite le history.back), comme l'original
   document.getElementById("detail-close").addEventListener("click", closeDetail);
+  document.getElementById("detail-more").addEventListener("click", () =>
+    document.getElementById("detail-menu")?.classList.toggle("hidden"));
   document.getElementById("fullmap-close").addEventListener("click", () => closeFullMap());
 
   // ---------- Contrôles de la vue plein écran ----------

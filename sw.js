@@ -1,5 +1,5 @@
 // Sancho Rossi — service worker : coquille hors-ligne + cache des tuiles carto
-const SHELL_CACHE = "sr-shell-v88";
+const SHELL_CACHE = "sr-shell-v91";
 const TILES_CACHE = "sr-tiles-v1";
 const MAX_TILES = 1500;
 
@@ -74,6 +74,7 @@ const SHELL_FILES = [
   "js/transit.js",
   "js/trains.js",
   "js/icons.js",
+  "js/ready.js",
   "manifest.json",
   "assets/logo-t.png",
   "assets/icon-512.png",

@@ -254,6 +254,9 @@ async function fetchBboxPoi({ s, w, n, e }) {
   return poi;
 }
 
+/** POI enregistrés avec le pack d'un tracé ([] sans pack). */
+export const packPois = (id) => getPackMeta(`poi:${id}`).then((p) => p || []).catch(() => []);
+
 // Groupe de marqueurs des POI d'un pack, affiché hors-ligne pendant la navigation
 // (nav.js le pose sur la carte principale).
 export async function packPoiLayer(id) {
