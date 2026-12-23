@@ -38,7 +38,7 @@ Outil de randonnée personnel (mono-utilisateur, pas de social) : découvrir et 
 Sobre et professionnel, inspiration OpenAI : **noir, blanc, nuances de gris, avec de la texture**. Le thème noir et rouge de la v2 est abandonné.
 - **Fond noir travaillé** (#050505) : grain (`assets/grain.svg`) et courbes de niveau (`assets/contours.svg`) sur les surfaces pleines, jamais par-dessus la carte.
 - **Aucune couleur d'accent** : action primaire = aplat blanc en pilule, texte noir (`--accent` / `--on-accent`) ; alerte = inversion. Pas de rouge, pas de vert.
-- **Cartes en niveaux de gris** (`basePaint` dans map.js), bouton « carte en couleur » ; satellite, météo et sentiers balisés gardent leurs couleurs. Tracé blanc liseré noir.
+- **Cartes en couleur** *(choix du propriétaire, 23/12/2026)* : fonds d'origine partout (carte, fiche, plein écran, 3D, navigation), quel que soit le thème — ni désaturation, ni inversion, ni bouton gris. Tracé magenta liseré blanc (`TRACK_COLOR`, même teinte que `--trail` pour la position) : seule couleur propre à l'appli, réservée à la carte.
 - **Police Inter.** Hiérarchie par nuances et ombres, jamais d'encadré autour d'un contrôle.
 - **Une action principale par écran**, recherche visible en haut de la carte, onglets nommés.
 - Maquette de référence (4 écrans) : https://claude.ai/artifact/9z1B66stq6nnNB8QqrjLjA

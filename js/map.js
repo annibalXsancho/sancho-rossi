@@ -315,7 +315,7 @@ const NAME_FIELD = ["coalesce", ["get", "name:fr"], ["get", "name:latin"], ["get
 
 // Blanc sur halo noir — un écart de LUMINANCE, pas de teinte : le seul contraste qui tienne
 // à la fois sur le satellite sombre, sur la neige et sur le calcaire en plein soleil. Même
-// raisonnement que le liseré du tracé (TRACK_CASING).
+// raisonnement que le liseré du tracé.
 const NAME_HALO = "rgba(9, 9, 11, 0.9)";
 
 // Table des couches d'étiquettes, DE LA MOINS À LA PLUS IMPORTANTE. Sous MapLibre, quand
@@ -381,31 +381,6 @@ function nameLayerSpec(l, prefix = "noms") {
   };
 }
 
-// Fonds cartographiques en niveaux de gris (identité v3). En thème sombre le plan est
-// INVERSÉ (brightness-min > max) pour un fond noir ; les reliefs sont seulement
-// assombris, l'inversion retournerait leur ombrage. Satellite, météo et sentiers
-// balisés gardent leurs couleurs : elles portent l'information.
-//
-// Réglage du plan inversé. MapLibre calcule, par pixel gris g (0–1) :
-//   sortie = min + (max − min) × ((g − 0,5) × 1/(1 − contraste) + 0,5), bornée à [0, 1].
-// Gris relevés sur une tuile OSM France : forêt 0,49, tiret de sentier 0,34, sol nu 0,93,
-// eau 0,79. Avec 0,75 / 0,03 / 0,25 : sol #000, eau #1d, forêt #65, sentier #8b, soit un
-// contraste sentier/forêt de 1,7:1 (1,6:1 avec l'ancien 0,86 / 0,02) sur une forêt plus
-// sombre. Aller plus loin écrête l'eau et le bâti : en gris seul, le plafond est là.
-let mapInColor = localStorage.getItem("sr-mapcolor") === "1";
-function basePaint(name) {
-  if (!["plan", "topo", "terrainhd"].includes(name)) return {};
-  const dark = document.documentElement.dataset.theme !== "light";
-  let sat = -1, min = 0, max = 1, contrast = 0;
-  if (mapInColor) sat = 0;
-  else if (dark && name === "plan") { min = 0.75; max = 0.03; contrast = 0.25; }
-  else if (dark) max = 0.75;
-  return {
-    "raster-saturation": sat, "raster-brightness-min": min,
-    "raster-brightness-max": max, "raster-contrast": contrast,
-  };
-}
-
 function buildStyle() {
   const sources = {};
   const layers = [];
@@ -448,7 +423,7 @@ function buildStyle() {
       type: "raster",
       source: `src-${name}`,
       layout: { visibility: "none" },
-      paint: { "raster-opacity": (layersConfig[name]?.op ?? def.op) / 100, ...basePaint(name) },
+      paint: { "raster-opacity": (layersConfig[name]?.op ?? def.op) / 100 },
     });
   }
   // `glyphs` est obligatoire dès qu'une couche symbole existe : sans lui, MapLibre lève
@@ -575,13 +550,12 @@ export function setMarkerVisible(marker, on) {
 }
 
 // ---------- Tracé à liseré (S-V2-TRACE) ----------
-// Retour terrain : « l'actuel est très peu visible ». Un trait plat de 4 px disparaît dans
-// les courbes de niveau orange du topo (qui rend lui-même les routes de rando en rouge),
-// dans les verts du satellite et en plein soleil. Rendu façon AllTrails/Komoot : un liseré
-// sombre porte le contraste sur TOUS les fonds (clair comme sombre — c'est un écart de
-// luminance, pas de teinte) et le cœur vif porte l'identification.
-export const TRACK_COLOR = "#ffffff";
-export const TRACK_CASING = "rgba(0, 0, 0, 0.85)";
+// Les fonds sont EN COULEUR (choix du propriétaire) : un cœur magenta, teinte absente des
+// fonds et des sentiers balisés (rouge, bleu, jaune), tranche sur le beige et le vert clair ;
+// le liseré blanc le détache de la forêt du satellite et du fond sombre.
+// Même teinte que `--trail` (style.css), portée par les repères de position.
+export const TRACK_COLOR = "#e0007a";
+export const TRACK_CASING = "#ffffff";
 
 let trackSeq = 0;
 
@@ -724,12 +698,6 @@ const rasterSpec = (name) => {
   };
 };
 
-// Mêmes gris sur les cartes de fiche (mini-carte, plein écran, 3D).
-export function paintFicheBase(m, id, name) {
-  const paint = { "raster-saturation": 0, "raster-brightness-min": 0, "raster-brightness-max": 1, "raster-contrast": 0, ...basePaint(name) };
-  for (const [k, v] of Object.entries(paint)) m.setPaintProperty(id, k, v);
-}
-
 export function createFicheMap(container, { inert = false, attribution = false, layer = "topo", maxPitch, stack = false } = {}) {
   const base = TILE_TEMPLATES[layer] ? layer : "topo";
   const sources = {};
@@ -746,7 +714,6 @@ export function createFicheMap(container, { inert = false, attribution = false, 
         id: `fb-${n}`,
         type: "raster",
         source: `fb-${n}`,
-        paint: basePaint(n),
         layout: { visibility: n === base ? "visible" : "none" },
       });
     }
@@ -771,7 +738,7 @@ export function createFicheMap(container, { inert = false, attribution = false, 
     // de fiche remplace le fond à chaud (satellite ↔ topo) sans toucher au reste du
     // style — tracé et marqueurs restent en place.
     sources.base = rasterSpec(base);
-    layers.push({ id: "base", type: "raster", source: "base", paint: basePaint(base) });
+    layers.push({ id: "base", type: "raster", source: "base" });
   }
   const m = new maplibregl.Map({
     container,
@@ -872,22 +839,6 @@ function paintLayer(name) {
     map.setPaintProperty(`lyr-${name}`, "raster-opacity", (cfg.op / 100) * dimFactor);
   });
 }
-
-function repaintBases() {
-  whenMapReady(() => {
-    for (const name of ["plan", "topo", "terrainhd"])
-      for (const [k, v] of Object.entries(basePaint(name))) map.setPaintProperty(`lyr-${name}`, k, v);
-  });
-}
-const colorBtn = document.getElementById("btn-map-color");
-colorBtn?.setAttribute("aria-pressed", String(mapInColor));
-colorBtn?.addEventListener("click", () => {
-  mapInColor = !mapInColor;
-  localStorage.setItem("sr-mapcolor", mapInColor ? "1" : "0");
-  colorBtn.setAttribute("aria-pressed", String(mapInColor));
-  repaintBases();
-});
-new MutationObserver(repaintBases).observe(document.documentElement, { attributeFilter: ["data-theme"] });
 
 export function setLayersDim(factor) {
   dimFactor = factor;
@@ -1704,11 +1655,11 @@ export function initMap() {
       map.addSource(ACCURACY_SRC, { type: "geojson", data });
       map.addLayer({
         id: "lyr-accuracy-fill", type: "fill", source: ACCURACY_SRC,
-        paint: { "fill-color": "#f5f5f5", "fill-opacity": 0.12 },
+        paint: { "fill-color": TRACK_COLOR, "fill-opacity": 0.12 },
       });
       map.addLayer({
         id: "lyr-accuracy-line", type: "line", source: ACCURACY_SRC,
-        paint: { "line-color": "#f5f5f5", "line-width": 1, "line-opacity": 0.7 },
+        paint: { "line-color": TRACK_COLOR, "line-width": 1, "line-opacity": 0.7 },
       });
     });
   }

@@ -231,7 +231,7 @@ function drawGhost(on) {
   map.addSource(GHOST_SRC, { type: "geojson", data: circlePolygon(cLat, cLon, rKm * 1000) });
   map.addLayer({
     id: GHOST_LYR, type: "line", source: GHOST_SRC,
-    paint: { "line-color": "#ffffff", "line-width": 1.5, "line-opacity": 0.6, "line-dasharray": [4, 5] },
+    paint: { "line-color": "#1a1a1a", "line-width": 1.5, "line-opacity": 0.7, "line-dasharray": [4, 5] },
   });
 }
 
