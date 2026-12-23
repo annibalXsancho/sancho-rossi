@@ -380,6 +380,21 @@ function nameLayerSpec(l, prefix = "noms") {
   };
 }
 
+// Fonds cartographiques en niveaux de gris (identité v3). En thème sombre le plan est
+// INVERSÉ (brightness-min > max) pour un vrai fond noir ; les reliefs sont seulement
+// assombris, l'inversion retournerait leur ombrage. Satellite, météo et sentiers
+// balisés gardent leurs couleurs : elles portent l'information.
+let mapInColor = localStorage.getItem("sr-mapcolor") === "1";
+function basePaint(name) {
+  if (!["plan", "topo", "terrainhd"].includes(name)) return {};
+  const dark = document.documentElement.dataset.theme !== "light";
+  let sat = -1, min = 0, max = 1;
+  if (mapInColor) sat = 0;
+  else if (dark && name === "plan") { min = 0.86; max = 0.02; }
+  else if (dark) max = 0.45;
+  return { "raster-saturation": sat, "raster-brightness-min": min, "raster-brightness-max": max };
+}
+
 function buildStyle() {
   const sources = {};
   const layers = [];
@@ -422,7 +437,7 @@ function buildStyle() {
       type: "raster",
       source: `src-${name}`,
       layout: { visibility: "none" },
-      paint: { "raster-opacity": (layersConfig[name]?.op ?? def.op) / 100 },
+      paint: { "raster-opacity": (layersConfig[name]?.op ?? def.op) / 100, ...basePaint(name) },
     });
   }
   // `glyphs` est obligatoire dès qu'une couche symbole existe : sans lui, MapLibre lève
@@ -554,8 +569,8 @@ export function setMarkerVisible(marker, on) {
 // dans les verts du satellite et en plein soleil. Rendu façon AllTrails/Komoot : un liseré
 // sombre porte le contraste sur TOUS les fonds (clair comme sombre — c'est un écart de
 // luminance, pas de teinte) et le cœur vif porte l'identification.
-export const TRACK_COLOR = "#ff2d20";
-export const TRACK_CASING = "rgba(9, 9, 11, 0.62)";
+export const TRACK_COLOR = "#ffffff";
+export const TRACK_CASING = "rgba(0, 0, 0, 0.85)";
 
 let trackSeq = 0;
 
@@ -698,6 +713,12 @@ const rasterSpec = (name) => {
   };
 };
 
+// Mêmes gris sur les cartes de fiche (mini-carte, plein écran, 3D).
+export function paintFicheBase(m, id, name) {
+  const paint = { "raster-saturation": 0, "raster-brightness-min": 0, "raster-brightness-max": 1, ...basePaint(name) };
+  for (const [k, v] of Object.entries(paint)) m.setPaintProperty(id, k, v);
+}
+
 export function createFicheMap(container, { inert = false, attribution = false, layer = "topo", maxPitch, stack = false } = {}) {
   const base = TILE_TEMPLATES[layer] ? layer : "topo";
   const sources = {};
@@ -714,6 +735,7 @@ export function createFicheMap(container, { inert = false, attribution = false, 
         id: `fb-${n}`,
         type: "raster",
         source: `fb-${n}`,
+        paint: basePaint(n),
         layout: { visibility: n === base ? "visible" : "none" },
       });
     }
@@ -738,7 +760,7 @@ export function createFicheMap(container, { inert = false, attribution = false, 
     // de fiche remplace le fond à chaud (satellite ↔ topo) sans toucher au reste du
     // style — tracé et marqueurs restent en place.
     sources.base = rasterSpec(base);
-    layers.push({ id: "base", type: "raster", source: "base" });
+    layers.push({ id: "base", type: "raster", source: "base", paint: basePaint(base) });
   }
   const m = new maplibregl.Map({
     container,
@@ -839,6 +861,22 @@ function paintLayer(name) {
     map.setPaintProperty(`lyr-${name}`, "raster-opacity", (cfg.op / 100) * dimFactor);
   });
 }
+
+function repaintBases() {
+  whenMapReady(() => {
+    for (const name of ["plan", "topo", "terrainhd"])
+      for (const [k, v] of Object.entries(basePaint(name))) map.setPaintProperty(`lyr-${name}`, k, v);
+  });
+}
+const colorBtn = document.getElementById("btn-map-color");
+colorBtn?.setAttribute("aria-pressed", String(mapInColor));
+colorBtn?.addEventListener("click", () => {
+  mapInColor = !mapInColor;
+  localStorage.setItem("sr-mapcolor", mapInColor ? "1" : "0");
+  colorBtn.setAttribute("aria-pressed", String(mapInColor));
+  repaintBases();
+});
+new MutationObserver(repaintBases).observe(document.documentElement, { attributeFilter: ["data-theme"] });
 
 export function setLayersDim(factor) {
   dimFactor = factor;

@@ -34,13 +34,14 @@ Outil de randonnée personnel (mono-utilisateur, pas de social) : découvrir et 
 - **Wikipédia geosearch** : photos de lieux — utiliser `thumbnail.source` tel quel, **jamais d'upscale 640px** (ERR_BLOCKED_BY_ORB). File d'attente 350 ms.
 - **RainViewer** : radar pluie (URL horodatée via weather-maps.json).
 
-## Identité graphique & UX — v2 (choix utilisateur, révisée le 17/07/2026, ne pas dévier)
-L'exigence esthétique fait partie du produit : interface **belle, fluide, moderne, épurée** — rien d'archaïque, rien qui « sente le prototype », un niveau de finition **au-dessus d'AllTrails**. *(La v1 « athlète » — angles 2px, encadrés 1px, capitales espacées partout — a été abandonnée sur demande utilisateur : trop de boîtes, pas assez travaillée.)*
-- Thème **noir** par défaut (#0b0b0c) en **nuances de noir** : la hiérarchie passe par la **valeur des surfaces et les ombres douces** (`--shadow-soft`), **jamais par des bordures** — plus aucun encadré 1px autour des contrôles. Accent **rouge vif #ff2d20** unique ; le **plein rouge est réservé à l'action primaire** (un seul par écran). Le vert AllTrails est banni.
-- **Angles adoucis** : tokens `--radius` 10px (contrôles) / `--radius-lg` 16px (cartes, panneaux) / `--radius-full` (chips, pills, recherche). Espacement sur l'échelle `--sp-1..5`.
-- **Boutons en 3 poids** : plein (primaire), **tonal** `--surface-2/3` (secondaire), texte `.btn-ghost` (tertiaire). Micro-interactions tactiles : soulèvement au survol, tassement au clic (`prefers-reduced-motion` respecté).
-- **Capitales espacées réservées aux micro-étiquettes** (eyebrows, légendes de stats, titres de section, menu header) — boutons, chips et onglets en casse normale. Surfaces translucides `color-mix` + `backdrop-blur` conservées.
-- Bandeaux d'info de fiche/planificateur : toujours via la primitive **`.info-block`** (+ `.eyebrow`), jamais de présentation ad hoc.
+## Identité graphique & UX — v3 (choix utilisateur, 23/12/2026, ne pas dévier)
+Sobre et professionnel, inspiration OpenAI : **noir, blanc, nuances de gris, avec de la texture**. Le thème noir et rouge de la v2 est abandonné.
+- **Fond noir travaillé** (#050505) : grain (`assets/grain.svg`) et courbes de niveau (`assets/contours.svg`) sur les surfaces pleines, jamais par-dessus la carte.
+- **Aucune couleur d'accent** : action primaire = aplat blanc en pilule, texte noir (`--accent` / `--on-accent`) ; alerte = inversion. Pas de rouge, pas de vert.
+- **Cartes en niveaux de gris** (`basePaint` dans map.js), bouton « carte en couleur » ; satellite, météo et sentiers balisés gardent leurs couleurs. Tracé blanc liseré noir.
+- **Police Inter.** Hiérarchie par nuances et ombres, jamais d'encadré autour d'un contrôle.
+- **Une action principale par écran**, recherche visible en haut de la carte, onglets nommés.
+- Maquette de référence (4 écrans) : https://claude.ai/artifact/9z1B66stq6nnNB8QqrjLjA
 - **Intuitif d'abord** : toute action courante en 1–2 gestes, sans mode d'emploi. Si une fonction a besoin d'être expliquée, c'est le design qui est faux.
 - **Fluide** : transitions/micro-animations discrètes (150–250 ms, ease-out), jamais de saut de layout, états de chargement élégants (squelettes, pas de spinners bruts).
 - Épuré : chaque écran montre peu ; le secondaire est accessible, pas affiché. En cas de doute, retirer.
@@ -48,7 +49,8 @@ L'exigence esthétique fait partie du produit : interface **belle, fluide, moder
 
 ### Primitives à réutiliser *(posées en S-UI-V3, 01/09/2026 — ne pas réinventer)*
 - **Une seule colonne de contenu** : tout ce qui se centre dans une vue (titre, chapô, `.settings-group`, `.cards-grid`) se cale sur `--content-w`. Ne jamais reposer un `max-width` au jugé — c'est ainsi que le titre et les blocs s'étaient désalignés.
-- **Le rouge est rare** : un seul plein rouge par écran (l'action primaire), plus l'état actif et l'alerte. Jamais sur un curseur (`accent-color` peint la piste entière), jamais en barre de titre de section, jamais sur un badge à zéro.
+- **L'aplat blanc est rare** : un seul par écran (l'action primaire), plus l'état actif et l'alerte.
+- **Textes externes** (OSM, lien de partage, GPX, synchro, saisie) : toujours `esc()` de `js/escape.js` avant tout `innerHTML`.
 - **Aucun encadré 1px autour d'un contrôle.** Un séparateur INTERNE de liste est permis : filet `--hairline` posé en `box-shadow: inset`, jamais en `border`.
 - **Jetons** : `--elev-1/2/3` (posé / flottant / modal), `--fs-micro|sm|base|md|lg`, `--ease` + `--dur-1|2`, `--safe-t`/`--safe-b` (encoches). Aucune ombre ni taille de texte écrite à la main.
 - **Champs et curseurs** : les primitives `:where(select, input…)` et `input[type=range]` habillent tout par défaut, à specificité **zéro** — un composant qui a son propre habillage (recherche de carte, planificateur) le garde sans avoir à surenchérir. *(Piège : en sélecteurs d'éléments, elles gagnaient par ordre et un champ replié à `width: 0` conservait son rembourrage.)*
