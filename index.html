@@ -15,10 +15,12 @@
   <link rel="manifest" href="manifest.json" />
   <link rel="icon" type="image/png" href="assets/icon-512.png" />
   <link rel="apple-touch-icon" href="assets/icon-512.png" />
-  <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
+  <!-- Ordre des couches : MapLibre, puis l'habillage historique, puis les composants communs. -->
+  <style>@import url("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css") layer(vendor); @layer vendor, legacy, ui;</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=902" />
+  <link rel="stylesheet" href="css/style.css?v=903" />
+  <link rel="stylesheet" href="css/ui.css?v=903" />
   <script type="importmap">
     {
       "imports": {
@@ -33,13 +35,13 @@
         "./js/mapillary.js": "./js/mapillary.js?v=502",
         "./js/weather.js": "./js/weather.js?v=902",
         "./js/hikeweather.js": "./js/hikeweather.js?v=902",
-        "./js/map.js": "./js/map.js?v=902",
+        "./js/map.js": "./js/map.js?v=903",
         "./js/compass.js": "./js/compass.js?v=902",
         "./js/filters.js": "./js/filters.js?v=902",
         "./js/trails.js": "./js/trails.js?v=902",
         "./js/gpx.js": "./js/gpx.js?v=900",
         "./js/sharecodec.js": "./js/sharecodec.js?v=700",
-        "./js/detail.js": "./js/detail.js?v=902",
+        "./js/detail.js": "./js/detail.js?v=903",
         "./js/share.js": "./js/share.js?v=902",
         "./js/catalog.js": "./js/catalog.js?v=902",
         "./js/depart.js": "./js/depart.js?v=902",
@@ -52,11 +54,11 @@
         "./js/fieldmarks.js": "./js/fieldmarks.js?v=700",
         "./js/places.js": "./js/places.js?v=902",
         "./js/meteomap.js": "./js/meteomap.js?v=902",
-        "./js/loops.js": "./js/loops.js?v=902",
+        "./js/loops.js": "./js/loops.js?v=903",
         "./js/geosearch.js": "./js/geosearch.js?v=902",
         "./js/nav.js": "./js/nav.js?v=902",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
-        "./js/navview.js": "./js/navview.js?v=902",
+        "./js/navview.js": "./js/navview.js?v=903",
         "./js/security.js": "./js/security.js?v=902",
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=902",
@@ -179,7 +181,7 @@
            bouge pas sous le doigt. Les suggestions s'ouvrent vers le haut. -->
       <div class="map-search map-search-dock" id="map-search">
         <div id="search-suggest" class="search-suggest hidden" role="listbox"></div>
-        <input id="search-input" type="search" placeholder="Rechercher un lieu, un massif…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+        <input id="search-input" type="search" placeholder="Rechercher un lieu…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
         <button class="search-toggle" id="search-toggle" title="Rechercher un lieu" aria-label="Rechercher un lieu" aria-expanded="false">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
         </button>
@@ -231,6 +233,7 @@
              calque ne se fait plus ici mais dans map.js. Seul l'indice POI reste statique,
              map.js le récupérant par son id. -->
         <div class="layers-panel hidden" id="layers-panel">
+          <div class="layers-head"><span>Calques</span><button type="button" class="layers-close" aria-label="Fermer les calques">✕</button></div>
           <div class="lp-groups" id="lp-groups"></div>
           <p class="muted poi-hint" id="poi-hint"></p>
         </div>
@@ -298,7 +301,7 @@
             <div class="nav-profile" id="nav-profile"></div>
             <button id="nav-mode" class="btn btn-ghost nav-eco-btn">
               <svg class="primal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.4" cy="5.6" r="3" fill="currentColor" stroke="none"/><path d="M4.5 4.4 5.6 2.4 7 3.6 8.2 1.9 9.4 3.7 10.7 3z" fill="currentColor" stroke="none"/><path d="M5.2 9h4.6l1 5.4H4.6z" fill="currentColor" stroke="none"/><path d="M6.2 14.6 5.2 20.2" stroke-width="2.4"/><path d="M9 14.6l1.4 5.6" stroke-width="2.4"/><path d="M10 10.9 11.6 12.3" stroke-width="2.2"/><path d="M10.8 12 16.9 3.7a2.4 2.4 0 0 1 3.2 3.1L12.1 13.2Z" fill="currentColor" stroke="none"/></svg>
-              Primal mode
+              Mode primal
             </button>
           </div>
         </div>
@@ -390,12 +393,13 @@
       <div id="loops-bar" class="builder-bar loops-bar hidden">
         <div class="builder-head">
           <span>Générer une boucle</span>
+          <button type="button" class="plan-close" id="loops-cancel" aria-label="Fermer">✕</button>
         </div>
         <p id="loops-start" class="loops-start muted">Départ : non défini</p>
         <div class="loops-controls">
           <input id="loops-target" type="number" min="2" step="1" value="12" title="Distance de marche visée" />
           <span class="loops-unit">km de marche</span>
-          <button class="btn btn-primary" id="loops-generate">Génère</button>
+          <button class="btn btn-primary" id="loops-generate">Générer</button>
         </div>
         <p id="loops-status" class="loops-status muted hidden"></p>
         <div id="loops-result" class="loops-result hidden">
@@ -404,9 +408,6 @@
             <button class="btn" id="loops-another">↻ Autre proposition</button>
             <button class="btn btn-primary" id="loops-save">⏎ Enregistrer</button>
           </div>
-        </div>
-        <div class="builder-foot">
-          <button class="btn" id="loops-cancel">Fermer</button>
         </div>
       </div>
 
@@ -633,7 +634,7 @@
         <div class="settings-row">
           Favoris, notes, contacts et tracés GPX importés
           <span>
-            <button class="btn" id="btn-export-data">Exporter (JSON)</button>
+            <button class="btn" id="btn-export-data">Exporter</button>
             <button class="btn" id="btn-import-data">Importer</button>
             <input id="data-file-input" type="file" accept=".json" hidden />
           </span>
@@ -835,7 +836,7 @@
       <div id="primal-gps" class="primal-gps hidden">Signal GPS perdu</div>
       <button type="button" id="primal-sos" class="nav-action sos-btn">Urgence · 112</button>
       <div class="primal-actions">
-        <button id="primal-full" class="primal-btn">Advanced mode</button>
+        <button id="primal-full" class="primal-btn">Mode avancé</button>
         <button id="primal-stop" class="primal-btn primal-btn-danger">Terminer</button>
       </div>
     </div>
@@ -989,6 +990,7 @@
       <!-- Sélecteur de calques de la vue plein écran : fonds en aperçus + surcouches.
            Distinct de celui de la carte principale — il ne pilote que cette instance. -->
       <div class="layers-panel hidden" id="fm-layers-panel">
+        <div class="layers-head"><span>Calques</span><button type="button" class="layers-close" aria-label="Fermer les calques">✕</button></div>
         <div class="layers-title">Fond de carte</div>
         <div class="layer-cards">
           <div class="layer-card" data-fmbase="plan">
@@ -1055,7 +1057,7 @@
     </div>
     <div class="compass-dial">
       <svg viewBox="0 0 240 240" class="compass-dial-svg">
-        <circle cx="120" cy="120" r="104" fill="none" stroke="var(--border)" stroke-width="1.5" />
+        <circle cx="120" cy="120" r="104" fill="none" stroke="var(--surface-4)" stroke-width="1.5" />
         <g stroke="var(--text-soft)" stroke-width="1.5">
           <line x1="120" y1="16" x2="120" y2="28" />
           <line x1="224" y1="120" x2="212" y2="120" />

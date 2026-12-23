@@ -1572,6 +1572,7 @@ export function initMap() {
   document.getElementById("layers-toggle").addEventListener("click", () =>
     layersPanel.classList.toggle("hidden")
   );
+  layersPanel.querySelector(".layers-close").addEventListener("click", () => layersPanel.classList.add("hidden"));
 
   // Cartes-aperçu (fonds) : le clic sur la vignette bascule le calque ; le curseur règle
   // l'opacité (isolé du clic pour ne pas re-basculer la carte). Sur-agrandissement inchangé.

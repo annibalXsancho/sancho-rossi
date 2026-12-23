@@ -24,9 +24,9 @@ sommets, import de photos et de plans, textes épurés.
 
 ## À faire, dans l'ordre
 1. **Retours du propriétaire après essai iPhone** : SMS, partage, boussole, wake-lock, mode avion.
-2. **Harmonisation de la mise en page** (demandée, pas faite) : échelle d'espaces et de tailles unique,
-   composants (bouton, ligne, champ, feuille), `css/style.css` à réécrire par étapes avec `@layer`
-   (ancien fichier d'abord dans `@layer legacy`), grain retiré des cartes de contenu.
+2. **Harmonisation de la mise en page** : première étape faite (23/12/2026, `css/ui.css`) — échelle,
+   composants, fonds de menus, un volet à la fois. Reste : vider `css/style.css` (couche `legacy`)
+   écran par écran, en commençant par ce que `ui.css` remplace déjà.
 3. Parcours « sortie » : onglet Sorties, un seul écran de préparation, doublons Sécurité retirés.
 4. Heure limite de demi-tour, retour sur ses pas, refuges/échappatoires hors-ligne,
    durées calibrées sur l'allure réelle.
@@ -34,7 +34,7 @@ sommets, import de photos et de plans, textes épurés.
 ## Défauts connus
 - Heure d'arrivée calculée de deux façons (fiche / météo à l'heure de passage) : unifier.
 - Urgence non rouverte après rafraîchissement ; boussole masquée quand la feuille de navigation est dépliée.
-- Filtres : « Excellent » (bilan) seul sur sa ligne ; « Advanced mode » en anglais.
+- Filtres : « Excellent » (bilan) seul sur sa ligne .
 - « Sancho Rossinante v2.0.0 » dans les réglages.
 - Photos, plans et traces : ni synchronisés ni dans l'export — risque de perte si le téléphone est perdu.
 
