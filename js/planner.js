@@ -28,7 +28,7 @@ import { createRouteWeather } from "./hikeweather.js";
 import { createRouteConditions } from "./conditions.js";
 import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M, trackLocator } from "./annotations.js";
 import {
-  computeGain, computeLoss, naismithHours, fmtDuration, sacRating, SAC_LABEL,
+  computeGain, computeLoss, hikeHours, fmtDuration, sacRating, SAC_LABEL,
 } from "./metrics.js";
 
 const REROUTE_DEBOUNCE_MS = 250; // coalesce les éditions rapprochées (glisser, réordonner)
@@ -271,7 +271,8 @@ function locatedAnnots() {
 function hoursToKm(km, index) {
   const r = planner.routed;
   if (km == null || !r?.eles || index == null) return null;
-  return naismithHours(km, computeGain(r.eles.slice(0, index + 1)) || 0);
+  const eles = r.eles.slice(0, index + 1);
+  return hikeHours(km, computeGain(eles), computeLoss(eles));
 }
 
 function profileMarkers() {
@@ -575,7 +576,7 @@ function renderMetrics() {
   const gain = r.eles ? computeGain(r.eles) : null;
   const loss = r.eles ? computeLoss(r.eles) : null;
   const dist = Math.round(r.distance * 10) / 10;
-  const hours = naismithHours(dist, gain || 0);
+  const hours = hikeHours(dist, gain, r.eles ? computeLoss(r.eles) : null);
   const stats = metricsHtml(dist, hours, gain, loss);
   el("plan-metrics").innerHTML = stats;
   el("plan-peek").innerHTML = stats;
@@ -773,7 +774,7 @@ function savePlan() {
   const loss = r.eles ? computeLoss(r.eles) : null;
   const altMax = r.eles ? Math.round(Math.max(...r.eles)) : null;
   const dist = Math.round(r.distance * 10) / 10;
-  const hours = naismithHours(dist, gain || 0);
+  const hours = hikeHours(dist, gain, loss);
   const sac = sacRating({ ways: r.ways, eles: r.eles, track: r.track });
   const track = r.track;
   const pois = plannerPois();

@@ -12,7 +12,7 @@ import { toast } from "./toast.js";
 import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, annotKind, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { touchPrefs, tombstoneTrace } from "./sync.js";
-import { computeGain, computeLoss, naismithHours, fmtDuration, sacRating } from "./metrics.js";
+import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
 import { emptyState } from "./icons.js";
 
 // ---------- Rendu des cartes d'itinéraires ----------
@@ -360,7 +360,7 @@ export async function enrichTrail(trail, ways = null) {
       const cached = state.elev[trail.id];
       gain = cached?.gain ?? null;
       altMax = cached?.max ?? null;
-      loss = null; // ensureElevation ne calcule pas le D− ; pas persisté avant ce sprint non plus
+      loss = cached?.eles ? computeLoss(cached.eles) : null;
       sacEles = sampled;
       sacTrack = sampleTrack(trail.mainline || track);
     } catch {
@@ -372,7 +372,7 @@ export async function enrichTrail(trail, ways = null) {
     }
   }
 
-  const hours = naismithHours(trail.distance, gain || 0);
+  const hours = hikeHours(trail.distance, gain, loss);
   const sac = sacRating({ ways: ways || [], eles: sacEles, track: sacTrack });
 
   return {

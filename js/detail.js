@@ -1,6 +1,6 @@
 // Sancho Rossi — fiche itinéraire (page plein écran, façon AllTrails) + vue 3D + profil
 import { esc } from "./escape.js";
-import { state, catalogTrails, getTrail, trackOf, sampleTrack, haversineKm, saveNote, outingsFor } from "./state.js";
+import { state, catalogTrails, getTrail, trackOf, sampleTrack, haversineKm, saveNote, outingsFor, estDurationH } from "./state.js";
 import { ensureElevation } from "./api.js";
 import { createProfile } from "./profile.js";
 import { loadWeatherTab } from "./weather.js";
@@ -19,7 +19,7 @@ import { createRouteWeather } from "./hikeweather.js";
 import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
-import { SAC_LABEL, computeLoss, naismithHours, cumulativeKm } from "./metrics.js";
+import { SAC_LABEL, computeLoss, cumulativeKm } from "./metrics.js";
 import { openOutingForm, outingsSectionHtml } from "./outings.js";
 import { touchPrefs } from "./sync.js";
 import { shareTrail } from "./share.js";
@@ -1113,10 +1113,7 @@ function bindSunMode(view, trail, fly) {
 
   // Durée de marche estimée : c'est elle, et non la durée du survol (25–70 s), qui règle
   // la course du soleil — on veut voir le vrai soleil d'une vraie journée de marche.
-  const hikeHours = () => {
-    const gain = trail.elevationGain ?? state.elev[trail.id]?.gain ?? 0;
-    return Math.max(0.5, naismithHours(trail.distance || 0, gain) || 1);
-  };
+  const hikeHours = () => Math.max(0.5, estDurationH(trail) || 1);
 
   // Le curseur horaire EST l'heure de départ : pas de contrôle supplémentaire à
   // comprendre, juste la conséquence affichée en clair sous lui.

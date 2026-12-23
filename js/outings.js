@@ -6,7 +6,7 @@
 // sorties datées sans charger les tracés (potentiellement lourds).
 import { state, getTrail, outingsFor, upcomingOutings } from "./state.js";
 import { loadOutings, putOuting, delOuting, delPackMeta } from "./storage.js";
-import { cumulativeKm, naismithHours, fmtDuration } from "./metrics.js";
+import { cumulativeKm, hikeHours, fmtDuration } from "./metrics.js";
 import { touchOutings } from "./sync.js";
 import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
@@ -62,7 +62,7 @@ export function deleteOuting(id) {
 export function buildGCalUrl(outing, trail) {
   const start = new Date(`${outing.date}T${outing.time || "08:00"}:00`);
   if (isNaN(start.getTime())) return null;
-  const hours = naismithHours(trail.distance || 0, trail.elevationGain || 0);
+  const hours = hikeHours(trail.distance || 0, trail.elevationGain, trail.elevationLoss);
   const end = new Date(start.getTime() + Math.max(hours, 1) * 3600000);
   const fmt = (d) => d.toISOString().replace(/[-:]|\.\d{3}/g, "");
   const details = [

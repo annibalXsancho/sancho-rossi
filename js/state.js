@@ -2,6 +2,8 @@
 // Seul module autorisé en import top-level par les autres (ne dépend que de modules purs).
 import { haversineKm, trackDistanceKm, chainedDistanceKm, orderSegments, sampleTrack } from "./geo.js";
 
+import { hikeHours, computeLoss } from "./metrics.js";
+
 export { haversineKm, trackDistanceKm, chainedDistanceKm, orderSegments, sampleTrack };
 
 // Graine retirée en S-V2-EXPLORER-A : carte propre, tout via chargement à la demande
@@ -86,11 +88,19 @@ export function gainOf(t) {
   return t.elevationGain ?? state.elev[t.id]?.gain ?? null;
 }
 
-// Durée de marche estimée en heures — Naismith/Tobler simplifié, cohérent avec loops.js
-// (dist/4,5 + D+/600). Sert au filtre « durée max » et au tri par durée.
+// Dénivelé négatif connu (méta, cache d'élévation, ou recalculé depuis son profil).
+export function lossOf(t) {
+  if (t.elevationLoss != null) return t.elevationLoss;
+  const cached = state.elev[t.id];
+  if (cached?.loss != null) return cached.loss;
+  const eles = t.eles?.length > 1 ? t.eles : cached?.eles;
+  return eles?.length > 1 ? computeLoss(eles) : null;
+}
+
+// Durée de marche estimée en heures (DIN 33466, cf. metrics.js) — filtre « durée max »,
+// tri par durée et survol solaire.
 export function estDurationH(t) {
-  const g = gainOf(t) ?? 0;
-  return t.distance / 4.5 + g / 600;
+  return hikeHours(t.distance || 0, gainOf(t), lossOf(t));
 }
 
 export function normalizeOsmTrail(t) {

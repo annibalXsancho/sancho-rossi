@@ -2,6 +2,7 @@
 import { state, trackOf, sampleTrack } from "./state.js";
 import { putMeta } from "./storage.js";
 import { fetchRetry } from "./net.js";
+import { computeGain, computeLoss } from "./metrics.js";
 
 // Interrogation Overpass avec miroir de secours en cas de saturation (429).
 // Chaque miroir est retenté une fois (backoff sur 429/5xx) avant de basculer sur le suivant.
@@ -42,14 +43,9 @@ export async function ensureElevation(trail) {
   if (!res.ok) throw new Error(`Elevation ${res.status}`);
   const eles = (await res.json()).elevation;
 
-  // D+ avec seuil de 4 m pour lisser le bruit du modèle de terrain
-  let gain = 0;
-  let ref = eles[0];
-  for (const e of eles) {
-    if (e - ref > 4) { gain += e - ref; ref = e; }
-    else if (ref - e > 4) ref = e;
-  }
-  state.elev[trail.id] = { eles, gain: Math.round(gain), max: Math.round(Math.max(...eles)) };
+  state.elev[trail.id] = {
+    eles, gain: computeGain(eles), loss: computeLoss(eles), max: Math.round(Math.max(...eles)),
+  };
   putMeta("elev", state.elev);
   return eles;
 }

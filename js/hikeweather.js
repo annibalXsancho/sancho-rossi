@@ -3,7 +3,7 @@
 // La météo d'une rando n'est pas celle de « maintenant au parking » : au km 12 on
 // sera à 11 h 40, peut-être 900 m plus haut, et c'est CETTE heure-là et CETTE
 // altitude-là qu'il faut regarder. Le module croise donc trois choses qui existent
-// déjà dans l'app : la distance cumulée (metrics.js), la durée Naismith segment par
+// déjà dans l'app : la distance cumulée (metrics.js), la durée de marche segment par
 // segment (même hystérésis de 4 m que computeGain, sinon le bruit d'altitude gonfle
 // le temps de montée) et l'appel Open-Meteo `hourly` multi-points (pattern S9).
 //
@@ -17,12 +17,11 @@
 // planificateur le temps de la session. Hors-ligne : repli sur le snapshot daté du
 // pack (`hw:<id>`, écrit par offline.js), même contrat que la météo S5.
 import { state, trackOf, sampleTrack } from "./state.js";
-import { cumulativeKm } from "./metrics.js";
+import { cumulativeKm, cumulativeHours } from "./metrics.js";
 import { wmoInfo } from "./weather.js";
 import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
 
-const HYST_M = 4;          // hystérésis du D+ — DOIT rester alignée sur metrics.js
 const MAX_FORECAST_D = 16; // horizon Open-Meteo
 const SNAPSHOT_DAYS = 7;   // horizon embarqué dans un pack offline
 
@@ -51,9 +50,8 @@ export function defaultDepart() {
 
 // ---------- Timeline de marche ----------
 // Distance cumulée (recalée sur la distance annoncée, comme profile.js : le cumul d'un
-// échantillon coupe les virages) + heures Naismith cumulées : dist/4,5 toujours, la
-// montée seulement quand elle dépasse l'hystérésis — cohérent avec computeGain, donc
-// le total colle à la durée affichée sur la fiche.
+// échantillon coupe les virages) + heures cumulées (cumulativeHours, metrics.js) : le
+// total colle à la durée affichée sur la fiche.
 export function buildTimeline(track, eles, totalKm) {
   let pts = eles && track.length === eles.length ? track
     : eles ? sampleTrack(track, eles.length) : track;
@@ -64,16 +62,7 @@ export function buildTimeline(track, eles, totalKm) {
   const scale = totalKm > 0 ? totalKm / raw : 1;
   const kms = cum.map((c) => c * scale);
 
-  const hours = [0];
-  let ref = eles ? eles[0] : 0;
-  for (let i = 1; i < pts.length; i++) {
-    let dh = (kms[i] - kms[i - 1]) / 4.5;
-    if (eles) {
-      if (eles[i] - ref > HYST_M) { dh += (eles[i] - ref) / 600; ref = eles[i]; }
-      else if (ref - eles[i] > HYST_M) ref = eles[i];
-    }
-    hours.push(hours[i - 1] + dh);
-  }
+  const hours = cumulativeHours(kms, eles);
 
   // Version décimée [[km, h]…] : sert à l'interpolation du survol et part telle
   // quelle dans le snapshot offline (pas besoin des eles pour rejouer les heures).

@@ -25,8 +25,45 @@ export function computeLoss(eles) {
   return Math.round(loss);
 }
 
-export function naismithHours(distKm, gainM) {
-  return distKm / 4.5 + gainM / 600; // Naismith/Tobler : ~4,5 km/h + 600 m/h de montée
+// ---------- Durée de marche : norme DIN 33466 (source unique) ----------
+// 4 km/h à plat, 300 m/h en montée, 500 m/h en descente ; on prend le plus grand des
+// temps horizontal et vertical, plus la moitié du plus petit. Pauses non comprises.
+const FLAT_KMH = 4, UP_MH = 300, DOWN_MH = 500;
+const din = (horiz, vert) => Math.max(horiz, vert) + Math.min(horiz, vert) / 2;
+
+// D− inconnu : on le suppose égal au D+ (boucle ou aller-retour), jamais nul.
+export function hikeHours(distKm, gainM, lossM) {
+  const gain = gainM ?? 0;
+  return din(distKm / FLAT_KMH, gain / UP_MH + (lossM ?? gain) / DOWN_MH);
+}
+// Ancien nom, encore importé par nav.js.
+export const naismithHours = hikeHours;
+
+// Heures cumulées à chaque point (kms = distances cumulées) : même règle appliquée aux
+// cumuls, donc le dernier terme égale la durée totale affichée.
+export function cumulativeHours(kms, eles = null) {
+  const hours = [0];
+  let ref = eles ? eles[0] : 0, up = 0, down = 0;
+  for (let i = 1; i < kms.length; i++) {
+    if (eles) {
+      const d = eles[i] - ref;
+      if (d > HYST_M) { up += d; ref = eles[i]; }
+      else if (d < -HYST_M) { down -= d; ref = eles[i]; }
+    }
+    hours.push(din((kms[i] - kms[0]) / FLAT_KMH, up / UP_MH + down / DOWN_MH));
+  }
+  return hours;
+}
+
+// Les durées enregistrées avec l'ancienne formule (optimiste) sont recalculées au
+// chargement. `eles` : altitudes du tracé si on en a, pour mesurer le D− manquant.
+export function refreshDuration(t, eles = t.eles) {
+  const known = t.duration && t.duration !== "—";
+  if (!(t.distance > 0) || (t.elevationGain == null && !known)) return;
+  const usable = eles?.length > 1 ? eles : null;
+  const gain = t.elevationGain ?? (usable ? computeGain(usable) : 0);
+  const loss = t.elevationLoss ?? (usable ? computeLoss(usable) : null);
+  t.duration = fmtDuration(hikeHours(t.distance, gain, loss));
 }
 
 export function fmtDuration(h) {

@@ -11,7 +11,7 @@ import { renderAll, selectTrail } from "./trails.js";
 import { closeDetail } from "./detail.js";
 import { saveTraces } from "./storage.js";
 import { brouterRoute } from "./brouter.js";
-import { computeGain, naismithHours, fmtDuration } from "./metrics.js";
+import { computeGain, computeLoss, hikeHours, fmtDuration } from "./metrics.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 
@@ -267,7 +267,7 @@ function renderResult() {
   const gain = r.eles ? computeGain(r.eles) : null;
   const altMax = r.eles ? Math.round(Math.max(...r.eles)) : null;
   const dist = Math.round(r.distance * 10) / 10;
-  const hours = naismithHours(dist, gain || 0);
+  const hours = hikeHours(dist, gain, r.eles ? computeLoss(r.eles) : null);
   const fr = (v) => v.toLocaleString("fr-FR");
   el("loops-metrics").innerHTML =
     `<div class="loops-metric big"><span>${fr(dist)}</span><label>km de marche</label></div>` +
@@ -338,7 +338,8 @@ function saveLoop() {
   const gain = r.eles ? computeGain(r.eles) : null;
   const altMax = r.eles ? Math.round(Math.max(...r.eles)) : null;
   const dist = Math.round(r.distance * 10) / 10;
-  const hours = naismithHours(dist, gain || 0);
+  const loss = r.eles ? computeLoss(r.eles) : null;
+  const hours = hikeHours(dist, gain, loss);
   const track = r.track;
   const trail = {
     id: `boucle-${Date.now()}`,
@@ -355,6 +356,7 @@ function saveLoop() {
     bivouac: false,
     distance: dist,
     elevationGain: gain,
+    elevationLoss: loss,
     altMax,
     duration: fmtDuration(hours),
     center: track[Math.floor(track.length / 2)],
