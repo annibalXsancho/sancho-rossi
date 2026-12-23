@@ -28,6 +28,7 @@ import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { beginOuting, finishOuting } from "./outings.js";
 import { openBilan } from "./bilan.js";
 import { startRecording, recordFix, stopRecording, setRecPaused, recPaused, recStats } from "./recorder.js";
+import { openCompassView } from "./compassview.js";
 
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
@@ -1170,7 +1171,11 @@ export function initNav() {
   document.getElementById("primal-full").addEventListener("click", () => setPrimal(false));
   document.getElementById("primal-info").addEventListener("click", () => showPrimalInfo());
   document.getElementById("nav-recenter").addEventListener("click", recenter);
-  document.getElementById("nav-heading").addEventListener("click", toggleHeading);
+  // La boussole s'ouvre en grand ; l'orientation de la carte se change depuis cet écran.
+  document.getElementById("nav-heading").addEventListener("click", () => openCompassView({ orientation: {
+    label: () => (nav.headingUp ? "Carte : nord en haut" : "Carte : sens de la marche"),
+    toggle: toggleHeading,
+  } }));
   document.getElementById("nav-layers")?.addEventListener("click", () =>
     document.getElementById("layers-panel")?.classList.toggle("hidden"));
   document.addEventListener("visibilitychange", onVisibility);

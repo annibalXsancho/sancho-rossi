@@ -15,7 +15,8 @@ import { loops, setStart as setLoopStart } from "./loops.js";
 import { renderList } from "./trails.js";
 import { renderDetail } from "./detail.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
-import { savePos, shareSosPosition } from "./security.js";
+import { savePos } from "./security.js";
+import { openCompassView, initCompassView } from "./compassview.js";
 
 // ---------- Description des calques (source unique) ----------
 // Une entrée décrit tout ce qu'un calque a besoin d'exposer : URL modèle, sous-domaines,
@@ -220,6 +221,10 @@ export const LAYER_ICONS = {
   water: '<path d="M12 3.2c3.6 4 5.6 6.8 5.6 9.4a5.6 5.6 0 0 1-11.2 0C6.4 10 8.4 7.2 12 3.2Z"/>',
   hut: '<path d="m3.2 11.2 8.8-7 8.8 7"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5V14h3.6v5.5"/>',
   rescue: '<circle cx="12" cy="12" r="8.8"/><path d="M12 7.6v8.8M7.6 12h8.8"/>',
+  train: '<rect x="6" y="3" width="12" height="13" rx="3.500"/><path d="M6 10h12M9 13h.01M15 13h.01M8.500 16 6 21M15.500 16l2.500 5M8 19h8"/>',
+  bus: '<rect x="5" y="3.500" width="14" height="14" rx="3"/><path d="M5 11h14M8 17.500V20M16 17.500V20M8.500 14.200h.01M15.500 14.200h.01"/>',
+  view: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
+  peak: '<path d="M3 19.500 10 6l4 7.500 2.200-3.500L21 19.500z"/>',
 };
 
 // Groupes du sélecteur, ordonnés, nommés par INTENTION (ce que l'utilisateur cherche) et
@@ -237,7 +242,7 @@ export const LAYER_GROUPS = [
   { id: "meteo", label: "Météo", kind: "overlay", exclusive: true,
     items: ["temp", "pluie", "rafales", "nuages", "rain"] },
   { id: "transports", label: "Transports", kind: "overlay", items: [] },
-  { id: "lieux", label: "Lieux", kind: "poi", items: ["water", "huts", "rescue"] },
+  { id: "lieux", label: "Lieux", kind: "poi", items: ["water", "huts", "rescue", "train", "bus", "view", "peak"] },
 ];
 
 // Libellés des couches de points d'intérêt DANS LE PANNEAU. Séparé de POI_DEFS, dont
@@ -246,6 +251,10 @@ export const POI_META = {
   water: { label: "Eau potable et sources", icon: "water" },
   huts: { label: "Refuges et abris", icon: "hut" },
   rescue: { label: "Secours et bornes SOS", icon: "rescue" },
+  train: { label: "Gares", icon: "train" },
+  bus: { label: "Arrêts de bus", icon: "bus" },
+  view: { label: "Panoramas", icon: "view" },
+  peak: { label: "Sommets et cols", icon: "peak" },
 };
 
 // ---------- Zooms ----------
@@ -981,7 +990,7 @@ export function buildLayersPanel(host) {
   });
 }
 
-// ---- Couches de points d'intérêt (Overpass) : eau, refuges, secours ----
+// ---- Couches de points d'intérêt (Overpass) ----
 export const POI_DEFS = {
   water: {
     icon: "drop",
@@ -1000,7 +1009,37 @@ export const POI_DEFS = {
     label: (t) => t.name || (t.emergency === "phone" ? "Borne SOS" : "Secours en montagne"),
     query: (b) => `nwr["emergency"="mountain_rescue"](${b});node["emergency"="phone"](${b});`,
   },
+  train: {
+    icon: "train",
+    label: (t) => t.name || "Gare",
+    query: (b) => `nwr["railway"~"^(station|halt)$"]["station"!="subway"](${b});`,
+  },
+  bus: {
+    icon: "bus",
+    minZoom: 12, // un arrêt tous les 300 m : illisible plus loin
+    label: (t) => t.name || "Arrêt de bus",
+    query: (b) => `node["highway"="bus_stop"](${b});nwr["amenity"="bus_station"](${b});`,
+  },
+  view: {
+    icon: "view",
+    label: (t) => t.name || "Panorama",
+    query: (b) => `node["tourism"="viewpoint"](${b});`,
+  },
+  peak: {
+    icon: "peak",
+    label: (t) => [t.name || "Col", t.ele && `${Math.round(parseFloat(t.ele))} m`].filter(Boolean).join(" · "),
+    query: (b) => `node["natural"~"^(peak|saddle)$"]["name"](${b});node["mountain_pass"="yes"]["name"](${b});`,
+  },
 };
+
+// Une gare ou un arrêt donne un premier aperçu des passages (stopboard.js).
+export function poiPopupHTML(kind, name, lat, lon, details = "") {
+  const board = kind === "train" || kind === "bus"
+    ? `<div class="stop-board"><button type="button" class="btn stop-board-btn" data-stop="${kind}" data-lat="${lat}" data-lon="${lon}">Prochains départs</button></div>`
+    : "";
+  return `<div class="popup-title">${icon(POI_DEFS[kind].icon)} ${esc(name)}</div>${details}${board}
+     <div class="popup-meta"><a href="https://maps.google.com/?q=${lat},${lon}" target="_blank" rel="noopener">Itinéraire vers ce point</a></div>`;
+}
 
 // MapLibre n'a pas de LayerGroup : un groupe de marqueurs DOM est simplement une liste
 // qu'on pose et retire d'un bloc. Même contrat que L.layerGroup pour les appelants.
@@ -1034,19 +1073,13 @@ Object.keys(POI_DEFS).forEach((k) => {
   poiState[k] = { on: false, group: markerGroup(), loading: false };
 });
 
-function poiPopupHTML(def, tags, lat, lon) {
-  return `<div class="popup-title">${icon(def.icon)} ${esc(def.label(tags))}</div>
-     <div class="popup-meta">${tags.ele ? `${esc(tags.ele)} m · ` : ""}${esc(tags.operator)}
-     ${tags.opening_hours ? `<br>${esc(tags.opening_hours)}` : ""}</div>
-     <div class="popup-meta"><a href="https://maps.google.com/?q=${lat},${lon}" target="_blank">Itinéraire vers ce point</a></div>`;
-}
-
 async function refreshPoi(kind) {
   const poiHint = document.getElementById("poi-hint");
   const st = poiState[kind];
   const def = POI_DEFS[kind];
   if (!st.on || st.loading) return;
-  if (mapZoom() < 10) {
+  if (mapZoom() < (def.minZoom || 10)) {
+    st.group.clear();
     poiHint.textContent = "Zoomez sur un massif : les points se chargent pour la zone affichée.";
     return;
   }
@@ -1065,7 +1098,9 @@ async function refreshPoi(kind) {
       const tags = el.tags || {};
       const marker = domMarker(lat, lon, { element: makeIcon("poi-marker", icon(def.icon), 22) })
         .setPopup(new maplibregl.Popup({ className: "map-popup", offset: 14 })
-          .setHTML(poiPopupHTML(def, tags, lat, lon)));
+          .setHTML(poiPopupHTML(kind, def.label(tags), lat, lon,
+            `<div class="popup-meta">${tags.ele && kind !== "peak" ? `${esc(tags.ele)} m · ` : ""}${esc(tags.operator)}
+             ${tags.opening_hours ? `<br>${esc(tags.opening_hours)}` : ""}</div>`)));
       // Planificateur ouvert : un point d'intérêt cliqué devient un point de passage
       // (ou un repère nommé d'après le POI, si le mode annotation est armé)
       marker.getElement().addEventListener("click", (ev) => {
@@ -1373,8 +1408,8 @@ function initScale() {
 // suit l'orientation PHYSIQUE réelle du téléphone (capteur, compass.js — repli sur le
 // bearing carte si le capteur est indisponible). Un anneau pointillé apparaît AUTOUR du
 // bouton seulement quand la carte est pivotée, avec un repère rouge qui indique où est
-// le nord de la carte sur cet anneau. Le clic : remet le nord si la carte est pivotée ;
-// sinon (déjà au nord) ouvre la vue boussole plein écran avec partage de position.
+// le nord de la carte sur cet anneau. Le toucher ouvre la boussole plein écran
+// (compassview.js), qui propose de remettre la carte au nord quand elle est pivotée.
 let mapNeedleDeg = 0;
 let mapSensorHeading = null;
 
@@ -1403,70 +1438,15 @@ function initCompass() {
   map.on("rotate", () => { paintNeedle(); paintRing(); });
   map.on("rotateend", () => { paintNeedle(); paintRing(); });
   btn.addEventListener("click", () => {
-    if (Math.abs(map.getBearing()) > 0.5) {
-      map.easeTo({ bearing: 0, pitch: 0, duration: 300 });
-    } else {
-      startCompass(onMapHeading); // geste utilisateur : couvre la permission iOS
-      openCompassView();
-    }
+    startCompass(onMapHeading); // geste utilisateur : couvre la permission iOS
+    openCompassView({ orientation: {
+      label: () => (Math.abs(map.getBearing()) > 0.5 ? "Remettre la carte au nord" : ""),
+      toggle: () => map.jumpTo({ bearing: 0, pitch: 0 }),
+    } });
   });
   startCompass(onMapHeading); // marche directement sur Android, sans geste requis
   paintNeedle();
   paintRing();
-}
-
-// ---------- Vue boussole plein écran ----------
-// Cadran fixe (N en haut) + aiguille rotative au cap capteur, position actuelle et
-// partage (réutilise le flux SOS de security.js — même message, mêmes canaux).
-let viewSensorHeading = null;
-let viewNeedleDeg = 0;
-
-const CARDINALS_FR = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
-const cardinalFr = (deg) => CARDINALS_FR[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
-
-function onCompassViewHeading(h) {
-  viewSensorHeading = h;
-  requestAnimationFrame(paintCompassView);
-}
-
-function paintCompassView() {
-  if (viewSensorHeading == null) return;
-  const needle = document.getElementById("compass-view-needle");
-  if (needle) {
-    viewNeedleDeg = shortestRotate(viewNeedleDeg, viewSensorHeading);
-    needle.style.transform = `rotate(${viewNeedleDeg}deg)`;
-  }
-  const deg = Math.round(viewSensorHeading);
-  document.getElementById("compass-view-deg").textContent = `${deg}°`;
-  document.getElementById("compass-view-card").textContent = cardinalFr(viewSensorHeading);
-}
-
-function renderCompassViewPos() {
-  const el = document.getElementById("compass-view-pos");
-  if (!el) return;
-  if (!state.lastPos) { el.textContent = "Position inconnue pour l'instant."; return; }
-  const p = state.lastPos;
-  el.textContent = `${p.lat.toFixed(5)}, ${p.lon.toFixed(5)} · ±${p.acc} m`;
-}
-
-function openCompassView() {
-  const view = document.getElementById("compass-view");
-  if (!view) return;
-  view.classList.remove("hidden");
-  renderCompassViewPos();
-  startCompass(onCompassViewHeading);
-}
-
-function closeCompassView() {
-  document.getElementById("compass-view")?.classList.add("hidden");
-  stopCompass(onCompassViewHeading);
-}
-
-function initCompassView() {
-  document.getElementById("compass-view-close")?.addEventListener("click", closeCompassView);
-  document.getElementById("compass-view-share")?.addEventListener("click", () => {
-    shareSosPosition();
-  });
 }
 
 // ---------- Relief 3D (S-V2-CARTE-C) ----------

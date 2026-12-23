@@ -7,11 +7,10 @@
 // les réponses opaques de l'ère Leaflet interdisaient. Elles restent dans le Cache Storage
 // (bucket "sr-pack-<id>", servi par sw.js à l'URL) ; seules les métadonnées vont en IndexedDB.
 import { icon } from "./icons.js";
-import { esc } from "./escape.js";
 import { trackOf, getTrail } from "./state.js";
 import { fetchRetry } from "./net.js";
 import { ensureElevation, overpassFetch } from "./api.js";
-import { TILE_TEMPLATES, POI_DEFS, domMarker, makeIcon, markerGroup } from "./map.js";
+import { TILE_TEMPLATES, POI_DEFS, poiPopupHTML, domMarker, makeIcon, markerGroup } from "./map.js";
 import { ensureSavedCopy } from "./trails.js";
 import { saveWeatherSnapshot } from "./weather.js";
 import { saveHikeWeatherSnapshot } from "./hikeweather.js";
@@ -192,7 +191,7 @@ export function packWarning(p) {
   if (!p?.incomplete) return null;
   const miss = [];
   if (p.failedTiles) miss.push(`${p.failedTiles.toLocaleString("fr-FR")} tuile${p.failedTiles > 1 ? "s" : ""} de carte`);
-  if (p.poiFailed) miss.push("les points d'eau, refuges et secours");
+  if (p.poiFailed) miss.push("les points d'intérêt");
   return `Pack incomplet : il manque ${miss.join(" et ")}.`;
 }
 
@@ -217,6 +216,10 @@ function classifyPoi(tags) {
   if (tags.amenity === "drinking_water" || tags.natural === "spring") return "water";
   if (tags.tourism === "alpine_hut" || tags.tourism === "wilderness_hut" || tags.amenity === "shelter") return "huts";
   if (tags.emergency === "mountain_rescue" || tags.emergency === "phone") return "rescue";
+  if (tags.railway === "station" || tags.railway === "halt") return "train";
+  if (tags.highway === "bus_stop" || tags.amenity === "bus_station") return "bus";
+  if (tags.tourism === "viewpoint") return "view";
+  if (tags.natural === "peak" || tags.natural === "saddle" || tags.mountain_pass === "yes") return "peak";
   return null;
 }
 
@@ -232,11 +235,12 @@ function bboxOfTrack(track) {
 const fetchCorridorPoi = (track) => fetchBboxPoi(bboxOfTrack(track));
 
 async function fetchBboxPoi({ s, w, n, e }) {
-  const bbox = `${s},${w},${n},${e}`;
-  const query =
-    `[out:json][timeout:25];(` +
-    `${POI_DEFS.water.query(bbox)}${POI_DEFS.huts.query(bbox)}${POI_DEFS.rescue.query(bbox)}` +
-    `);out center 400;`;
+  // Marge d'environ 500 m : la gare ou l'arrêt du départ est souvent juste hors du tracé.
+  const bbox = `${s - 0.005},${w - 0.007},${n + 0.005},${e + 0.007}`;
+  // Une limite par famille : les arrêts d'une vallée ne doivent pas évincer l'eau et les refuges.
+  const group = (kinds, max) => `(${kinds.map((k) => POI_DEFS[k].query(bbox)).join("")});out center ${max};`;
+  const query = `[out:json][timeout:25];` +
+    group(["water", "huts", "rescue"], 400) + group(["train", "bus"], 250) + group(["view", "peak"], 250);
   const data = await overpassFetch(query);
   // Overpass répond 200 avec une liste tronquée quand la requête expire côté serveur.
   if (/error/i.test(data.remark || "")) throw new Error(data.remark);
@@ -268,7 +272,7 @@ export async function packPoiLayer(id) {
     group.add(
       domMarker(p.lat, p.lon, { element: makeIcon("poi-marker", pic, 22) })
         .setPopup(new maplibregl.Popup({ className: "map-popup", offset: 14 })
-          .setHTML(`<div class="popup-title">${pic} ${esc(p.name)}</div>`))
+          .setHTML(poiPopupHTML(p.kind, p.name, p.lat, p.lon)))
     );
   }
   return group;
