@@ -14,7 +14,7 @@ import {
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, renameImported } from "./trails.js";
 import { switchTab } from "./ui.js";
-import { hasPack, buildPack } from "./offline.js";
+import { hasPack, buildPack, packInfo, packWarning } from "./offline.js";
 import { createRouteWeather } from "./hikeweather.js";
 import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
@@ -671,7 +671,7 @@ export function renderDetail(id) {
       <div class="action-row">
         <button class="btn ${faved ? "faved" : ""}" id="btn-detail-fav">${faved ? "♥ Enregistré" : "♡ Sauvegarder"}</button>
         <button class="btn" id="btn-itinerary"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5-5 2v12l5-2 6 2 5-2V5l-5 2z"/><path d="M9 5v12M15 7v12"/></svg> Voir sur la carte</button>
-        <button class="btn ${hasPack(id) ? "faved" : ""}" id="btn-offline">${hasPack(id) ? "✓ Hors-ligne" : "⤓ Terrain"}</button>
+        <button class="btn ${hasPack(id) && !packInfo(id).incomplete ? "faved" : ""}" id="btn-offline">${packLabel(id)}</button>
         <button class="btn ${outingsFor(id).length ? "faved" : ""}" id="btn-plan-outing">${outingsFor(id).length ? "📅 Sortie planifiée" : "📅 Réserver une sortie"}</button>
       </div>
       <div class="action-row action-row-minor">
@@ -1266,13 +1266,19 @@ function bindSunMode(view, trail, fly) {
   });
 }
 
+function packLabel(id) {
+  if (!hasPack(id)) return "⤓ Terrain";
+  return packInfo(id).incomplete ? "Pack incomplet — reprendre" : "✓ Hors-ligne";
+}
+
 // Téléchargement d'un pack « pour le terrain » depuis la fiche. La fiche peut se
 // re-rendre pendant l'opération (auto-save d'un OSM → renderAll) : on re-cible donc
 // toujours le bouton par son id pour refléter la progression sur l'élément visible.
 async function downloadPack(t, id) {
-  if (hasPack(id)) { closeDetail(); switchTab("reglages"); return; }
-  const { askPackOptions } = await import("./packdialog.js");
-  const depth = await askPackOptions(t);
+  const pack = packInfo(id);
+  if (pack && !pack.incomplete) { closeDetail(); switchTab("reglages"); return; }
+  // Reprise : mêmes calques que la première fois, rien à redemander.
+  const depth = pack || await (await import("./packdialog.js")).askPackOptions(t);
   if (!depth) return;
 
   const setBtn = (text) => {
@@ -1281,16 +1287,18 @@ async function downloadPack(t, id) {
   };
   setBtn("⏳ Préparation…");
   try {
-    await buildPack(t, depth, (p) => {
+    const entry = await buildPack(t, depth, (p) => {
       if (p.phase === "tiles") setBtn(`⏳ Carte ${Math.round((p.done / p.total) * 100) || 0} %`);
       else if (p.phase === "poi") setBtn("⏳ Points d'intérêt…");
       else if (p.phase === "weather") setBtn("⏳ Météo…");
     });
     const b = document.getElementById("btn-offline");
-    if (b) { b.disabled = false; b.textContent = "✓ Hors-ligne"; b.classList.add("faved"); }
+    const warning = packWarning(entry);
+    if (b) { b.disabled = false; b.textContent = packLabel(entry.id); b.classList.toggle("faved", !warning); }
+    if (warning) toast(`${warning} Touchez le bouton pour reprendre.`, { type: "error" });
   } catch (err) {
     const b = document.getElementById("btn-offline");
-    if (b) { b.disabled = false; b.textContent = "⤓ Terrain"; }
+    if (b) { b.disabled = false; b.textContent = packLabel(id); }
     toast(`Téléchargement incomplet : ${err.message}`, { type: "error" });
   }
 }

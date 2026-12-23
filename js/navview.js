@@ -7,7 +7,7 @@ import { initNav, startNavigation, stopNavigation, setPrimal, navSession } from 
 import { switchTab } from "./ui.js";
 import { layersConfig, applyLayer, LAYER_META } from "./map.js";
 import { renderDetail } from "./detail.js";
-import { hasPack } from "./offline.js";
+import { hasPack, packInfo } from "./offline.js";
 import { renameImported, deleteImported } from "./trails.js";
 import { openPlannerForEdit } from "./planner.js";
 import { toast } from "./toast.js";
@@ -126,7 +126,7 @@ function renderTrails() {
       `${esc(t.distance)} km`,
       g != null ? `${Math.round(g)} m D+` : null,
       t.duration && t.duration !== "—" ? esc(t.duration) : null,
-      hasPack(t.id) ? "✓ hors-ligne" : null,
+      hasPack(t.id) ? (packInfo(t.id).incomplete ? "pack incomplet" : "✓ hors-ligne") : null,
     ].filter(Boolean).join(" · ");
     return `
       <div class="itin-item" data-id="${t.id}">

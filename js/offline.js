@@ -7,7 +7,8 @@
 // les réponses opaques de l'ère Leaflet interdisaient. Elles restent dans le Cache Storage
 // (bucket "sr-pack-<id>", servi par sw.js à l'URL) ; seules les métadonnées vont en IndexedDB.
 import { esc } from "./escape.js";
-import { trackOf } from "./state.js";
+import { trackOf, getTrail } from "./state.js";
+import { fetchRetry } from "./net.js";
 import { ensureElevation, overpassFetch } from "./api.js";
 import { TILE_TEMPLATES, POI_DEFS, domMarker, makeIcon, markerGroup } from "./map.js";
 import { ensureSavedCopy } from "./trails.js";
@@ -183,6 +184,21 @@ export async function initOffline() {
 }
 
 export const hasPack = (id) => !!manifest[id];
+export const packInfo = (id) => manifest[id] || null;
+
+// Message d'un pack à trous, ou null s'il est complet.
+export function packWarning(p) {
+  if (!p?.incomplete) return null;
+  const miss = [];
+  if (p.failedTiles) miss.push(`${p.failedTiles.toLocaleString("fr-FR")} tuile${p.failedTiles > 1 ? "s" : ""} de carte`);
+  if (p.poiFailed) miss.push("les points d'eau, refuges et secours");
+  return `Pack incomplet : il manque ${miss.join(" et ")}.`;
+}
+
+// Stockage persistant : sans lui, le navigateur peut vider les packs s'il manque de place.
+function requestPersist() {
+  navigator.storage?.persist?.().catch(() => {});
+}
 export const listPacks = () => Object.values(manifest).sort((a, b) => b.createdAt - a.createdAt);
 export const listPending = () => Object.values(pending).sort((a, b) => b.createdAt - a.createdAt);
 
@@ -220,7 +236,10 @@ async function fetchBboxPoi({ s, w, n, e }) {
     `[out:json][timeout:25];(` +
     `${POI_DEFS.water.query(bbox)}${POI_DEFS.huts.query(bbox)}${POI_DEFS.rescue.query(bbox)}` +
     `);out center 400;`;
-  const elements = (await overpassFetch(query)).elements || [];
+  const data = await overpassFetch(query);
+  // Overpass répond 200 avec une liste tronquée quand la requête expire côté serveur.
+  if (/error/i.test(data.remark || "")) throw new Error(data.remark);
+  const elements = data.elements || [];
   const poi = [];
   for (const el of elements) {
     const lat = el.lat ?? el.center?.lat;
@@ -258,7 +277,7 @@ export async function packPoiLayer(id) {
 async function downloadTiles(id, tiles, onProgress, { resume = false, shouldStop = null } = {}) {
   const cache = await caches.open(packCacheName(id));
   const total = tiles.length;
-  let done = 0, i = 0, quotaHit = false, stopped = false, bytes = 0, measured = 0;
+  let done = 0, i = 0, quotaHit = false, stopped = false, bytes = 0, measured = 0, failed = 0;
   async function worker() {
     while (i < tiles.length && !quotaHit && !stopped) {
       if (shouldStop?.()) { stopped = true; break; }
@@ -274,20 +293,22 @@ async function downloadTiles(id, tiles, onProgress, { resume = false, shouldStop
           // Mode `cors` (et non plus `no-cors`) : sous MapLibre chaque tuile devient une
           // texture WebGL, qui refuse une réponse opaque. Les 7 calques embarqués répondent
           // tous `Access-Control-Allow-Origin: *` → réponse lisible, décodable hors-ligne.
-          const res = await fetch(url, { mode: "cors" });
+          const res = await fetchRetry(url, { mode: "cors", retries: 1, timeout: 20000 });
           if (res.ok) {
             // Content-Length est un en-tête de réponse sûr (toujours lisible, même cross-
             // origin) : on somme le poids réel plutôt que de le deviner (calibration exacte).
             const len = Number(res.headers.get("content-length"));
             if (Number.isFinite(len) && len > 0) { bytes += len; measured++; }
             await cache.put(key, res);
+          } else if (res.status !== 404) {
+            failed++; // 404 = tuile qui n'existe pas : la redemander ne servirait à rien
           }
         }
       } catch (err) {
         // Quota dépassé : inutile de marteler, tout le reste échouera aussi. On arrête net
         // et on remonte une erreur lisible (le pack partiel est supprimé par l'appelant).
         if (err?.name === "QuotaExceededError") { quotaHit = true; break; }
-        /* tuile isolée en échec : sans gravité, le fond restera partiel ici */
+        failed++; // trou dans la carte : compté, le pack sera marqué incomplet
       }
       done++;
       if (done % 12 === 0 || done === total) onProgress?.(done, total);
@@ -295,7 +316,7 @@ async function downloadTiles(id, tiles, onProgress, { resume = false, shouldStop
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
   if (quotaHit) throw new Error("le stockage de l'appareil est plein. Supprimez un pack ou choisissez moins de calques détaillés.");
-  return { bytes, measured, stopped };
+  return { bytes, measured, stopped, failed };
 }
 
 // Place restante, en Mo — ou null si le navigateur ne donne pas de lecture exploitable.
@@ -325,9 +346,12 @@ async function assertRoomFor(tiles) {
 }
 
 // Télécharge un pack complet. `depth` = { deepLayers, deepMax } (voir normalizeDepth).
-// onProgress reçoit ({phase} | {phase:"tiles",done,total}).
-export async function buildPack(trail, depth = {}, onProgress) {
+// onProgress reçoit ({phase} | {phase:"tiles",done,total}). Les tuiles déjà en cache ne sont
+// jamais redemandées : relancer un pack incomplet ne télécharge que les trous.
+// Renvoie l'entrée manifeste, ou null si `shouldStop()` a interrompu.
+export async function buildPack(trail, depth = {}, onProgress, { shouldStop = null } = {}) {
   const { deepLayers, deepMax } = normalizeDepth(depth);
+  requestPersist();
   onProgress?.({ phase: "prepare" });
   const local = await ensureSavedCopy(trail);   // copie locale complète (auto-save si OSM)
   await ensureElevation(local).catch(() => null); // profil garanti hors-ligne
@@ -337,28 +361,31 @@ export async function buildPack(trail, depth = {}, onProgress) {
   if (tiles.length > TILE_CAP) {
     throw new Error(`Corridor de ${tiles.length} tuiles : tracé trop long pour un pack unique.`);
   }
-  await assertRoomFor(tiles.length);
+  const previous = manifest[local.id]; // reprise d'un pack incomplet
+  if (!previous) await assertRoomFor(tiles.length);
 
   const before = (await storageEstimate())?.usedMB;
   onProgress?.({ phase: "tiles", done: 0, total: tiles.length });
   let dl;
   try {
-    dl = await downloadTiles(local.id, tiles, (done, total) => onProgress?.({ phase: "tiles", done, total }));
+    dl = await downloadTiles(local.id, tiles, (done, total) => onProgress?.({ phase: "tiles", done, total }),
+      { resume: true, shouldStop });
   } catch (err) {
     // Pack inutilisable : on ne laisse pas un demi-corridor occuper la place ni se faire
     // passer pour un pack valide (il n'entre jamais au manifeste).
-    await caches.delete(packCacheName(local.id)).catch(() => {});
+    if (!previous) await caches.delete(packCacheName(local.id)).catch(() => {});
     throw err;
   }
+  if (dl.stopped) return null;
   const after = (await storageEstimate())?.usedMB;
   // Calibration : mesure EXACTE (somme des Content-Length) dès que l'échantillon suffit,
   // sinon repli sur le delta de storage.estimate comme avant le passage en mode `cors`.
   if (dl.measured >= 200) calibrateTileKb(dl.bytes, dl.measured);
-  else if (before != null && after != null) calibrateTileKb((after - before) * 1048576, tiles.length);
+  else if (!previous && !dl.failed && before != null && after != null) calibrateTileKb((after - before) * 1048576, tiles.length);
 
   onProgress?.({ phase: "poi" });
-  let poi = [];
-  try { poi = await fetchCorridorPoi(track); await putPackMeta(`poi:${local.id}`, poi); } catch { /* POI best-effort */ }
+  let poi = [], poiFailed = false;
+  try { poi = await fetchCorridorPoi(track); await putPackMeta(`poi:${local.id}`, poi); } catch { poiFailed = true; }
 
   onProgress?.({ phase: "weather" });
   let weatherAt = null;
@@ -375,11 +402,14 @@ export async function buildPack(trail, depth = {}, onProgress) {
     tileCount: tiles.length,
     // Poids réel du corridor, désormais connu exactement (mode `cors` → Content-Length
     // lisible). Champ neuf, structured-clone, aucune migration IndexedDB.
-    sizeBytes: dl.bytes || null,
+    sizeBytes: (previous?.sizeBytes || 0) + dl.bytes || null,
     layers: PACK_LAYERS.length,
     deepLayers,
     deepMax,
     poiCount: poi.length,
+    failedTiles: dl.failed,
+    poiFailed,
+    incomplete: dl.failed > 0 || poiFailed,
     weatherAt,
     createdAt: Date.now(),
   };
@@ -399,6 +429,8 @@ export async function buildZonePack(name, bbox, depth = {}, onProgress, opts = {
   const id = opts.id || `zone-${Date.now()}`;
   const resume = !!opts.resume;
   const createdAt = opts.createdAt || Date.now();
+  const previous = manifest[id]; // reprise d'un pack incomplet : déjà au manifeste
+  requestPersist();
 
   onProgress?.({ phase: "prepare" });
   const tiles = computeZoneTiles(bbox, { deepLayers, deepMax });
@@ -408,7 +440,7 @@ export async function buildZonePack(name, bbox, depth = {}, onProgress, opts = {
   // À la reprise, une partie est déjà sur le disque : ne pas re-refuser sur la place totale.
   if (!resume) await assertRoomFor(tiles.length);
 
-  await putPending({ id, name, bbox, depth: { deepLayers, deepMax }, tileCount: tiles.length, createdAt });
+  if (!previous) await putPending({ id, name, bbox, depth: { deepLayers, deepMax }, tileCount: tiles.length, createdAt });
 
   const before = (await storageEstimate())?.usedMB;
   onProgress?.({ phase: "tiles", done: 0, total: tiles.length });
@@ -421,19 +453,22 @@ export async function buildZonePack(name, bbox, depth = {}, onProgress, opts = {
 
   const after = (await storageEstimate())?.usedMB;
   if (dl.measured >= 200) calibrateTileKb(dl.bytes, dl.measured);
-  else if (!resume && before != null && after != null) calibrateTileKb((after - before) * 1048576, tiles.length);
+  else if (!resume && !dl.failed && before != null && after != null) calibrateTileKb((after - before) * 1048576, tiles.length);
 
   onProgress?.({ phase: "poi" });
-  let poi = [];
-  try { poi = await fetchBboxPoi(bbox); await putPackMeta(`poi:${id}`, poi); } catch { /* POI best-effort */ }
+  let poi = [], poiFailed = false;
+  try { poi = await fetchBboxPoi(bbox); await putPackMeta(`poi:${id}`, poi); } catch { poiFailed = true; }
 
   manifest[id] = {
     id, name, kind: "zone", bbox,
     tileCount: tiles.length,
-    sizeBytes: dl.bytes || null,
+    sizeBytes: (previous?.sizeBytes || 0) + dl.bytes || null,
     layers: PACK_LAYERS.length,
     deepLayers, deepMax,
     poiCount: poi.length,
+    failedTiles: dl.failed,
+    poiFailed,
+    incomplete: dl.failed > 0 || poiFailed,
     createdAt,
   };
   await putPackMeta("manifest", manifest);
@@ -449,6 +484,18 @@ export async function resumeZonePack(id, onProgress, shouldStop) {
   return buildZonePack(rec.name, rec.bbox, rec.depth, onProgress, {
     id: rec.id, resume: true, createdAt: rec.createdAt, shouldStop,
   });
+}
+
+// Reprend un pack marqué incomplet (rando ou zone).
+export async function resumePack(id, onProgress, shouldStop) {
+  const p = manifest[id];
+  if (!p) throw new Error("Pack introuvable.");
+  if (p.kind === "zone") {
+    return buildZonePack(p.name, p.bbox, p, onProgress, { id, resume: true, createdAt: p.createdAt, shouldStop });
+  }
+  const trail = getTrail(id);
+  if (!trail) throw new Error("Itinéraire introuvable : supprimez ce pack.");
+  return buildPack(trail, p, onProgress, { shouldStop });
 }
 
 export async function deletePack(id) {

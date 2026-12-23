@@ -6,7 +6,7 @@
 // c'est un panneau docké repliable. La mécanique reprend celle du planificateur (S-PLAN-C).
 import { openFilters } from "./filters.js";
 import { switchTab } from "./ui.js";
-import { buildZonePack } from "./offline.js";
+import { buildZonePack, packWarning } from "./offline.js";
 import { toast } from "./toast.js";
 
 const el = (id) => document.getElementById(id);
@@ -32,6 +32,7 @@ async function startZoneDownload() {
   });
   if (err) toast(`Téléchargement incomplet : ${err.message}`, { type: "error" });
   else if (result === null) toast("Téléchargement interrompu — reprenez-le depuis Réglages.");
+  else if (result.incomplete) toast(`${packWarning(result)} Reprenez depuis Réglages.`, { type: "error" });
   else toast(`Zone « ${name} » prête hors-ligne.`, { type: "success" });
 }
 

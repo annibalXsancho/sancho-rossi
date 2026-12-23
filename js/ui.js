@@ -7,7 +7,7 @@ import { isDetailOpen, closeDetail, isFullMapOpen, closeFullMap, consumeSelfBack
 import { renderSafety, saveContacts } from "./security.js";
 import { loadWikiPhotos } from "./photos.js";
 import { saveTraces, putMeta, clearAll } from "./storage.js";
-import { listPacks, deletePack, deleteAllPacks, storageEstimate, listPending, delPending, resumeZonePack } from "./offline.js";
+import { listPacks, deletePack, deleteAllPacks, storageEstimate, listPending, delPending, resumeZonePack, resumePack, packWarning } from "./offline.js";
 import { toast } from "./toast.js";
 import { initSync, renderSyncStatus, scheduleSync } from "./sync.js";
 import { renderOutingsBlock } from "./outings.js";
@@ -89,6 +89,7 @@ export async function renderOffline() {
         });
         if (err) toast(`Reprise incomplète : ${err.message}`, { type: "error" });
         else if (result === null) toast("Toujours interrompu — la reprise reste disponible.");
+        else if (result.incomplete) toast(packWarning(result), { type: "error" });
         else toast(`Zone « ${label} » prête hors-ligne.`, { type: "success" });
         renderOffline();
       })
@@ -117,13 +118,32 @@ export async function renderOffline() {
       <div class="pack-row">
         <div class="pack-info">
           <strong>${esc(p.name)}${badge}</strong>
+          ${p.incomplete ? `<span>${esc(packWarning(p))}</span>` : ""}
           <span class="muted">${p.tileCount.toLocaleString("fr-FR")} tuiles · zoom ${p.deepMax || 15}${p.poiCount ? ` · ${p.poiCount} POI` : ""}${tail} · ${new Date(p.createdAt).toLocaleDateString("fr-FR")}</span>
         </div>
-        <button class="btn btn-danger" data-del-pack="${p.id}">Supprimer</button>
+        <div class="pack-row-actions">
+          ${p.incomplete ? `<button class="btn btn-primary" data-retry-pack="${p.id}">Reprendre</button>` : ""}
+          <button class="btn btn-danger" data-del-pack="${p.id}">Supprimer</button>
+        </div>
       </div>`;
           })
           .join("")
       : `<p class="muted">Aucun pack. Ouvrez une rando puis « ⤓ Terrain », ou téléchargez une zone depuis la carte.</p>`;
+    listEl.querySelectorAll("[data-retry-pack]").forEach((b) =>
+      b.addEventListener("click", async () => {
+        const id = b.dataset.retryPack;
+        b.disabled = true;
+        const { runZonePackJob } = await import("./zoneselect.js");
+        const { result, err } = await runZonePackJob({
+          label: listPacks().find((x) => x.id === id)?.name || "Pack",
+          job: (onProgress, shouldStop) => resumePack(id, onProgress, shouldStop),
+        });
+        if (err) toast(`Reprise incomplète : ${err.message}`, { type: "error" });
+        else if (result?.incomplete) toast(packWarning(result), { type: "error" });
+        else if (result) toast("Pack complet, prêt hors-ligne.", { type: "success" });
+        renderOffline();
+      })
+    );
     listEl.querySelectorAll("[data-del-pack]").forEach((b) =>
       b.addEventListener("click", async () => {
         b.disabled = true;
