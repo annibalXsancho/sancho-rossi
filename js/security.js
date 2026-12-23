@@ -5,6 +5,7 @@ import { state, BASE_TRAILS as TRAILS, catalogTrails, getTrail, trackOf } from "
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { touchPrefs } from "./sync.js";
+import { emergencyHtml } from "./emergency.js";
 
 // ---------- Veille : alerte si le retour n'est pas confirmé ----------
 // Elle ne se lève QUE sur un geste explicite (« Je suis rentré » / « Je vais bien ») :
@@ -374,8 +375,24 @@ export function fmtAge(ms) {
   return `${Math.floor(s / 86400)} j`;
 }
 
+// Position connue, sinon l'itinéraire en cours de navigation : de quoi choisir le pays.
+function emergencyPoints() {
+  if (state.lastPos) return [[state.lastPos.lat, state.lastPos.lon]];
+  let t = null;
+  try { t = getTrail(JSON.parse(localStorage.getItem("sr-nav"))?.id); } catch {}
+  return t ? [trackOf(t)[0]] : [];
+}
+
+// Réécrit seulement si la liste change : le panneau se redessine chaque seconde, et un
+// bouton d'appel ne doit pas disparaître sous le doigt.
+function paintNumbers(id, html) {
+  const el = document.getElementById(id);
+  if (el && el.dataset.html !== html) { el.innerHTML = html; el.dataset.html = html; }
+}
+
 function renderSosPanel() {
   const p = state.lastPos;
+  paintNumbers("sos-numbers", emergencyHtml(emergencyPoints(), { without112: true }));
   const set = (id, v) => { document.getElementById(id).textContent = v; };
   const age = document.getElementById("sos-age");
   if (!p) {
@@ -462,6 +479,11 @@ ${posLine}
 }
 
 function renderPlanPreview() {
+  const planned = getTrail(document.getElementById("plan-trail").value);
+  paintNumbers("safety-numbers", emergencyHtml([
+    ...(state.lastPos ? [[state.lastPos.lat, state.lastPos.lon]] : []),
+    ...(planned ? trackOf(planned) : []),
+  ]));
   const preview = document.getElementById("plan-preview");
   preview.value = planMessage();
   const btns = document.getElementById("plan-share-buttons");

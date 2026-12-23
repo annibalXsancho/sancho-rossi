@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=800" />
+  <link rel="stylesheet" href="css/style.css?v=801" />
   <script type="importmap">
     {
       "imports": {
@@ -39,7 +39,7 @@
         "./js/trails.js": "./js/trails.js?v=700",
         "./js/gpx.js": "./js/gpx.js?v=700",
         "./js/sharecodec.js": "./js/sharecodec.js?v=700",
-        "./js/detail.js": "./js/detail.js?v=720",
+        "./js/detail.js": "./js/detail.js?v=801",
         "./js/share.js": "./js/share.js?v=700",
         "./js/catalog.js": "./js/catalog.js?v=700",
         "./js/depart.js": "./js/depart.js?v=720",
@@ -57,7 +57,7 @@
         "./js/nav.js": "./js/nav.js?v=800",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
         "./js/navview.js": "./js/navview.js?v=701",
-        "./js/security.js": "./js/security.js?v=702",
+        "./js/security.js": "./js/security.js?v=801",
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=700",
         "./js/vigie.js": "./js/vigie.js?v=502",
@@ -81,6 +81,7 @@
         "./js/icons.js": "./js/icons.js?v=700",
         "./js/compassview.js": "./js/compassview.js?v=800",
         "./js/overlay.js": "./js/overlay.js?v=800",
+        "./js/emergency.js": "./js/emergency.js?v=801",
         "./js/session.js": "./js/session.js?v=800"
       }
     }
@@ -505,6 +506,11 @@
       connue à vos proches — par WhatsApp, SMS ou e-mail, sans compte ni serveur : tout part de votre appareil.</p>
 
       <div class="settings-group">
+        <h3>Numéros d'urgence</h3>
+        <div id="safety-numbers" class="em-list"></div>
+      </div>
+
+      <div class="settings-group">
         <h3>Mes contacts de confiance</h3>
         <div id="contacts-list"></div>
         <div class="contact-form">
@@ -872,6 +878,7 @@
       <div class="sos-actions">
         <a id="sos-call" class="sos-action sos-action-primary" href="tel:112">Appeler le 112</a>
         <button type="button" id="sos-share" class="sos-action">Partager ma position</button>
+        <div id="sos-numbers" class="em-list"></div>
         <p class="sos-hint">Le 112 utilise tout réseau mobile disponible. Sans aucun réseau, ni l'appel ni le SMS ne partent.</p>
       </div>
     </div>
