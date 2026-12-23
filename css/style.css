@@ -5047,3 +5047,27 @@ body.primal-active .nav-fabs { display: none; }
 .st-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 .st-actions .btn { display: inline-flex; align-items: center; text-decoration: none; }
 .dp-note { margin: var(--sp-2) 0 0; text-align: center; font-size: var(--fs-sm); color: var(--text-soft); }
+
+/* ============ Navigation : deux chiffres en haut, trois en bas ============ */
+.nav-top { flex-direction: column; align-items: stretch; flex-wrap: nowrap; max-width: 480px; margin: 0 auto; }
+.nav-head { flex: none; padding: var(--sp-2) var(--sp-4); background: color-mix(in srgb, var(--surface) 94%, transparent); box-shadow: var(--elev-2); }
+.nav-big { display: flex; justify-content: space-between; align-items: flex-end; gap: var(--sp-3); margin: 4px 0; }
+.nav-big > div { text-align: left; }
+.nav-big .nav-big-end { text-align: right; }
+.nav-big span { display: block; font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.nav-big label { font-size: var(--fs-sm); color: var(--text-soft); }
+.nav-gps { white-space: normal; }
+.nav-gps[data-state="lost"] { align-self: center; color: var(--on-accent); background: var(--accent); border-radius: var(--radius-full); padding: 4px 10px; font-weight: 700; }
+.nav-offtrack, .nav-night {
+  position: static; transform: none; display: flex; align-items: center; justify-content: center; gap: var(--sp-2);
+  padding: 10px 16px; border-radius: var(--radius-lg); white-space: normal; text-align: center;
+  font-size: var(--fs-md); font-weight: 700; pointer-events: auto;
+}
+.nav-offtrack { background: var(--accent); color: var(--on-accent); }
+.nav-offtrack svg { flex: none; width: 34px; height: 34px; }
+.nav-night { background: var(--accent); color: var(--on-accent); }
+.nav-offtrack.hidden, .nav-night.hidden { display: none; }
+.nav-peek { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
+.nav-peek .nav-peek-cell { text-align: left; }
+.nav-peek-cell span { font-size: 22px; white-space: nowrap; }
+.nav-peek-cell label { text-transform: none; letter-spacing: 0; }

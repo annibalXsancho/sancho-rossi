@@ -16,12 +16,12 @@ import { selectTrail } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { savePos, suspendPosWatch, resumePosWatch, offerReturned } from "./security.js";
 import { setPlannerHidden } from "./planner.js";
-import { hasPack, packPoiLayer } from "./offline.js";
+import { hasPack, packPoiLayer, packPois } from "./offline.js";
 import { toast } from "./toast.js";
 import { createProfile } from "./profile.js";
 import { ensureElevation } from "./api.js";
 import { naismithHours, fmtDuration, cumulativeKm } from "./metrics.js";
-import { ANNOT_KINDS, annotKind } from "./annotations.js";
+import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M } from "./annotations.js";
 import { addFieldMark, updateFieldMark, removeFieldMark, trailMarks } from "./fieldmarks.js";
 import { daylightRemainingMin } from "./astro.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
@@ -67,6 +67,8 @@ const nav = {
   lastUi: 0,
   marker: null,
   wakeLock: null,
+  waterKm: [],      // passages à moins de 250 m d'un point d'eau du pack (km croissants)
+  gps: { text: "", state: "search" },
   poiLayer: null,   // POI eau/refuges/secours du pack offline, visibles hors-ligne
   lastFixTs: 0,      // horodatage du dernier fix reçu (détection de perte de signal)
   staleTimer: null,
@@ -155,6 +157,8 @@ function navMetrics(lat, lon) {
     done: m.along,
     remaining: Math.max(0, nav.total - m.along),
     offM: m.offM,
+    // Cap depuis ma position vers le point du tracé le plus proche : la flèche de retour.
+    back: bearing([lat, lon], pointAt(nav.line, nav.cum, m.along)),
     heading: bearing([lat, lon], pointAt(nav.line, nav.cum, m.along + 0.03)),
   };
 }
@@ -167,12 +171,21 @@ function updateOff(m, acc) {
   const was = nav.offState.off;
   nav.offState = offStep(nav.offState, m.offM, acc);
   nav.offM = m.offM;
+  nav.offBack = m.back;
   if (nav.offState.off && !was) buzz();
   // Rappel toutes les 60 s au-delà de 100 m, indépendant de la cadence des relevés.
   const far = nav.offState.off && m.offM > OFF_REPEAT_M;
   if (far && !nav.offTimer) nav.offTimer = setInterval(buzz, OFF_REPEAT_MS);
   else if (!far) stopOffTimer();
   paintOff();
+}
+
+const CARDINALS = ["le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest"];
+
+// La flèche suit la carte à l'écran : elle pointe vers le tracé tel qu'on le voit.
+function paintOffArrow() {
+  const arrow = document.getElementById("nav-offarrow");
+  if (arrow && nav.offBack != null) arrow.style.transform = `rotate(${nav.offBack - map.getBearing()}deg)`;
 }
 
 function stopOffTimer() {
@@ -183,16 +196,76 @@ function stopOffTimer() {
 function paintOff() {
   const { off } = nav.offState;
   document.getElementById("nav-offtrack")?.classList.toggle("hidden", !off);
-  if (off) document.getElementById("nav-offdist").textContent = nav.offM;
+  if (off) {
+    document.getElementById("nav-offdist").textContent = nav.offM;
+    document.getElementById("nav-offdir").textContent = CARDINALS[Math.round(nav.offBack / 45) % 8];
+    paintOffArrow();
+  }
   document.getElementById("primal-off")?.classList.toggle("hidden", !off);
 }
 
 // État GPS partagé HUD complet (#nav-gps) + primal (#primal-gps, visible si perdu)
 function setGps(text, stateName) {
-  const el = document.getElementById("nav-gps");
-  if (el) { el.textContent = text; el.dataset.state = stateName; }
+  nav.gps = { text, state: stateName };
+  paintGps();
   const s = document.getElementById("primal-gps");
   if (s) s.classList.toggle("hidden", stateName !== "lost");
+}
+
+// L'âge du dernier point accompagne toujours l'état : un chiffre figé doit se voir.
+function paintGps() {
+  const el = document.getElementById("nav-gps");
+  if (!el) return;
+  const sec = nav.lastFixTs ? Math.round((Date.now() - nav.lastFixTs) / 1000) : null;
+  const age = sec == null ? "" : sec < 10 ? " · à l'instant" : sec < 90 ? ` · il y a ${sec} s` : ` · il y a ${Math.round(sec / 60)} min`;
+  el.textContent = nav.gps.text + age;
+  el.dataset.state = nav.gps.state;
+}
+
+// Marge avant la nuit à l'arrivée. Simple bandeau à l'écran : rien n'est promis écran éteint.
+function paintNight() {
+  const el = document.getElementById("nav-night");
+  if (!el) return;
+  let text = "";
+  if (nav.lastPos) {
+    const day = daylightRemainingMin(nav.lastPos.lat, nav.lastPos.lon, new Date());
+    const eta = nav.lastM?.etaH;
+    const margin = day == null ? null : eta != null ? day - eta * 60 : day;
+    if (margin == null) text = "Il fait nuit : frontale";
+    else if (margin < 0) text = "Arrivée après la nuit : sortez la frontale";
+    else if (margin < 60) text = eta != null
+      ? `${Math.round(margin)} min de marge avant la nuit`
+      : `Nuit dans ${Math.round(margin)} min`;
+  }
+  el.textContent = text;
+  el.classList.toggle("hidden", !text);
+}
+
+const fmtKm = (km) => km.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+// Chaque passage du tracé près d'un point d'eau (un aller-retour en compte deux).
+async function loadWater(id) {
+  const water = (await packPois(id)).filter((p) => p.kind === "water");
+  if (!nav.active || nav.trail?.id !== id) return;
+  const kms = [];
+  for (const p of water) {
+    let best = null;
+    for (let km = 0; km <= nav.total; km += 0.05) {
+      const d = haversineKm(pointAt(nav.line, nav.cum, km), [p.lat, p.lon]) * 1000;
+      if (d <= ANNOT_NEAR_M) { if (!best || d < best.d) best = { km, d }; }
+      else if (best) { kms.push(best.km); best = null; }
+    }
+    if (best) kms.push(best.km);
+  }
+  nav.waterKm = kms.sort((a, b) => a - b);
+  if (nav.lastM) paintWater(nav.lastM.done);
+}
+
+function paintWater(done) {
+  const next = nav.waterKm.find((km) => km >= done - 0.05);
+  const dist = next == null ? null : Math.max(0, next - done);
+  document.getElementById("nav-water").textContent =
+    dist == null ? "—" : dist < 1 ? `${Math.round(dist * 20) * 50} m` : `${fmtKm(dist)} km`;
 }
 
 function showGpsFix(acc) {
@@ -457,7 +530,7 @@ function onPrimalFix(pos) {
 // le plus, à chercher dans le vide) — on s'espace comme à l'arrêt.
 function onPrimalError(err) {
   if (!nav.primal) return;
-  setGps(`GPS : ${err.message}`, "lost");
+  setGps(err.code === 1 ? "Position refusée : autorisez la localisation" : "Signal GPS perdu", "lost");
   primalSchedule(nextPrimalDelay(nav.primalDelay, 0, null));
   renderPrimal(nav.lastM, null);
 }
@@ -755,8 +828,13 @@ export function startNavigation(id, { resume = null } = {}) {
   document.getElementById("nav-hud").classList.remove("hidden");
   document.getElementById("nav-title").textContent = t.name;
   document.getElementById("primal-title").textContent = t.name;
-  document.getElementById("nav-total").textContent = (t.distance || nav.total).toFixed(1);
+  document.getElementById("nav-total").textContent = fmtKm(t.distance || nav.total);
+  for (const k of ["remaining", "eta", "done", "gain", "climb", "alt", "speed", "daylight", "remain-time", "water"])
+    document.getElementById(`nav-${k}`).textContent = "—";
+  document.getElementById("nav-night").classList.add("hidden");
+  nav.waterKm = [];
   setGps("Recherche du signal GPS…", "search");
+  map.on("rotate", paintOffArrow);
   document.getElementById("nav-sheet")?.classList.add("nav-sheet-collapsed");
 
   // Repères de l'itinéraire (préparés + posés sur le terrain) + appui long détourné vers
@@ -769,6 +847,7 @@ export function startNavigation(id, { resume = null } = {}) {
   // Pack offline : les POI eau/refuges/secours enregistrés s'affichent, y compris
   // sans réseau (Overpass live indisponible en mode avion).
   if (hasPack(id)) {
+    loadWater(id).catch(() => {});
     packPoiLayer(id).then((group) => {
       if (group && nav.active && nav.trail?.id === id) { nav.poiLayer = group; group.addTo(map); }
     }).catch(() => {});
@@ -795,10 +874,10 @@ function startWatch() {
   // Chien de garde : si aucun fix n'arrive pendant STALE_MS (sans que le callback
   // d'erreur ne se déclenche sur tous les navigateurs), on signale le signal perdu.
   nav.staleTimer = setInterval(() => {
-    if (nav.lastFixTs && Date.now() - nav.lastFixTs > STALE_MS) {
-      setGps("Signal GPS perdu", "lost");
-    }
-  }, 10000);
+    if (nav.lastFixTs && Date.now() - nav.lastFixTs > STALE_MS) setGps("Signal GPS perdu", "lost");
+    else paintGps();
+    paintNight();
+  }, 5000);
 }
 
 function stopWatch() {
@@ -818,6 +897,7 @@ function onNavFix(pos) {
   nav.lastFixTs = Date.now();
   const { latitude: lat, longitude: lon, altitude, speed, accuracy, heading } = pos.coords;
   nav.lastPos = { lat, lon };
+  showGpsFix(accuracy != null ? Math.round(accuracy) : null); // avant la temporisation : l'état ne reste jamais périmé
 
   const now = Date.now();
   if (now - nav.lastUi < 2500) return;
@@ -826,7 +906,6 @@ function onNavFix(pos) {
   const m = navMetrics(lat, lon);
   nav.lastM = m;
   const acc = accuracy != null ? Math.round(accuracy) : null;
-  showGpsFix(acc);
 
   // Cap : GPS si la vitesse le rend fiable, sinon relèvement vers le prochain point du tracé.
   const rawBearing = (heading != null && !Number.isNaN(heading) && (speed || 0) > HEADING_MIN_MS)
@@ -845,8 +924,10 @@ function onNavFix(pos) {
   // Métriques de la feuille
   const remGain = nav.totalGain != null && gain != null ? Math.max(0, nav.totalGain - gain) : null;
   const etaH = remGain != null ? naismithHours(m.remaining, remGain) : null;
-  document.getElementById("nav-remaining").textContent = m.remaining.toFixed(1);
-  document.getElementById("nav-done").textContent = m.done.toFixed(1);
+  document.getElementById("nav-remaining").textContent = fmtKm(m.remaining);
+  document.getElementById("nav-done").textContent = fmtKm(m.done);
+  document.getElementById("nav-climb").textContent = remGain != null ? `${remGain} m` : "—";
+  paintWater(m.done);
   document.getElementById("nav-gain").textContent = gain != null ? `${gain} m` : "—";
   document.getElementById("nav-alt").textContent = altText;
   document.getElementById("nav-speed").textContent = speed != null ? (speed * 3.6).toFixed(1) : "—";
@@ -855,8 +936,10 @@ function onNavFix(pos) {
     daylightMin == null ? "nuit" : daylightMin >= 60 ? fmtDuration(daylightMin / 60) : `${daylightMin} min`;
   document.getElementById("nav-remain-time").textContent = etaH != null ? fmtDuration(etaH) : "—";
   document.getElementById("nav-eta").textContent = etaH != null
-    ? new Date(now + etaH * 3600e3).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
+    ? new Date(now + etaH * 3600e3).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ")
     : "—";
+  m.etaH = etaH;
+  paintNight();
   // Profil : curseur = progression (notify:false → ne rappelle pas onHover).
   nav.profile?.setCursorKm(m.done);
 
@@ -936,6 +1019,7 @@ export function stopNavigation() {
   stopOffTimer();
   nav.offState = { off: false, count: 0 };
   paintOff();
+  map.off("rotate", paintOffArrow);
   nav.marker?.remove();
   nav.marker = null;
   nav.poiLayer?.remove();

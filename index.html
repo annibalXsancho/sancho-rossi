@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=650" />
+  <link rel="stylesheet" href="css/style.css?v=660" />
   <script type="importmap">
     {
       "imports": {
@@ -54,7 +54,7 @@
         "./js/meteomap.js": "./js/meteomap.js?v=592",
         "./js/loops.js": "./js/loops.js?v=622",
         "./js/geosearch.js": "./js/geosearch.js?v=610",
-        "./js/nav.js": "./js/nav.js?v=622",
+        "./js/nav.js": "./js/nav.js?v=660",
         "./js/navgeo.js": "./js/navgeo.js?v=610",
         "./js/navview.js": "./js/navview.js?v=631",
         "./js/security.js": "./js/security.js?v=650",
@@ -211,18 +211,22 @@
       <!-- Vue de navigation (mode Avancé) — plein écran, façon Google Maps/AllTrails :
            carte suivie au cap de marche, métriques glissables, profil lié (js/nav.js). -->
       <div id="nav-hud" class="nav-hud hidden">
-        <!-- Barre haute flottante : quitter · nom (lisible mobile) · signal GPS -->
+        <!-- Haut : les deux chiffres qu'on cherche d'un coup d'œil, l'état du GPS, les alertes -->
         <div class="nav-top">
-          <button id="nav-stop" class="nav-quit" title="Terminer la navigation" aria-label="Terminer la navigation">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m6 6 12 12M18 6 6 18"/></svg>
-          </button>
           <div class="nav-head">
             <div class="nav-title" id="nav-title"></div>
-            <div id="nav-gps" class="nav-gps" data-state="search">Recherche du signal GPS…</div>
+            <div class="nav-big">
+              <div><span id="nav-remaining">—</span><label>km restants</label></div>
+              <div class="nav-big-end"><span id="nav-eta">—</span><label>arrivée est.</label></div>
+            </div>
+            <div class="nav-gps" id="nav-gps" data-state="search">Recherche du signal GPS…</div>
           </div>
+          <div id="nav-offtrack" class="nav-offtrack hidden" role="alert">
+            <svg id="nav-offarrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 19 13h-4.5v9h-5v-9H5z"/></svg>
+            <span>Hors tracé, <span id="nav-offdist"></span> m · retour vers <span id="nav-offdir"></span></span>
+          </div>
+          <div id="nav-night" class="nav-night hidden" role="alert"></div>
         </div>
-
-        <div id="nav-offtrack" class="nav-offtrack hidden">Hors tracé — <span id="nav-offdist"></span> m</div>
 
         <!-- Contrôles flottants : marquer · recentrer (si on a lâché le suivi) · orientation -->
         <div class="nav-fabs">
@@ -245,22 +249,21 @@
         <div id="nav-sheet" class="nav-sheet nav-sheet-collapsed">
           <div class="nav-sheet-grip" id="nav-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir les métriques"></div>
           <div class="nav-peek">
-            <div class="nav-peek-main"><span id="nav-remaining">—</span><small>km restants</small></div>
-            <div class="nav-peek-side">
-              <div class="nav-peek-cell"><span id="nav-eta">—</span><label>arrivée est.</label></div>
-              <div class="nav-peek-cell"><span id="nav-remain-time">—</span><label>durée restante</label></div>
-            </div>
+            <div class="nav-peek-cell"><span id="nav-climb">—</span><label>montée restante</label></div>
+            <div class="nav-peek-cell"><span id="nav-alt">—</span><label>altitude</label></div>
+            <div class="nav-peek-cell"><span id="nav-water">—</span><label>prochaine eau</label></div>
           </div>
           <div class="nav-actions">
+            <button type="button" id="nav-stop" class="nav-action">Terminer</button>
             <button type="button" id="nav-sos" class="nav-action sos-btn">Urgence · 112</button>
           </div>
           <div class="nav-sheet-body">
             <div class="nav-grid">
               <div class="nav-stat nav-stat-progress"><span><span id="nav-done">—</span><small> / </small><span id="nav-total">—</span></span><label>km parcourus</label></div>
               <div class="nav-stat"><span id="nav-gain">—</span><label>D+ réalisé</label></div>
-              <div class="nav-stat"><span id="nav-alt">—</span><label>altitude</label></div>
               <div class="nav-stat"><span id="nav-speed">—</span><label>km/h</label></div>
               <div class="nav-stat"><span id="nav-daylight">—</span><label>avant la nuit</label></div>
+              <div class="nav-stat"><span id="nav-remain-time">—</span><label>durée restante</label></div>
             </div>
             <div class="nav-profile" id="nav-profile"></div>
             <button id="nav-mode" class="btn btn-ghost nav-eco-btn">
