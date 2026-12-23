@@ -95,6 +95,20 @@
     </div>
   </div>
   <script>
+    // Démarrage en échec ou bloqué (module manquant, base qui ne répond pas) : l'écran de
+    // chargement propose de recommencer. En script classique pour survivre à tout le reste.
+    window.srBootFailed = function () {
+      var splash = document.getElementById("splash");
+      if (!splash || splash.classList.contains("splash--gone") || document.getElementById("splash-retry")) return;
+      var btn = document.createElement("button");
+      btn.id = "splash-retry";
+      btn.type = "button";
+      btn.className = "btn btn-primary";
+      btn.textContent = "Réessayer";
+      btn.onclick = function () { location.reload(); };
+      splash.appendChild(btn);
+    };
+    setTimeout(window.srBootFailed, 12000);
     document.getElementById("splash-ver").textContent = "v" + (window.SR_VERSION || "");
   </script>
   <header class="header">
