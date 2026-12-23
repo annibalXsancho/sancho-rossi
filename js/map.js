@@ -381,18 +381,28 @@ function nameLayerSpec(l, prefix = "noms") {
 }
 
 // Fonds cartographiques en niveaux de gris (identité v3). En thème sombre le plan est
-// INVERSÉ (brightness-min > max) pour un vrai fond noir ; les reliefs sont seulement
+// INVERSÉ (brightness-min > max) pour un fond noir ; les reliefs sont seulement
 // assombris, l'inversion retournerait leur ombrage. Satellite, météo et sentiers
 // balisés gardent leurs couleurs : elles portent l'information.
+//
+// Réglage du plan inversé. MapLibre calcule, par pixel gris g (0–1) :
+//   sortie = min + (max − min) × ((g − 0,5) × 1/(1 − contraste) + 0,5), bornée à [0, 1].
+// Gris relevés sur une tuile OSM France : forêt 0,49, tiret de sentier 0,34, sol nu 0,93,
+// eau 0,79. Avec 0,75 / 0,03 / 0,25 : sol #000, eau #1d, forêt #65, sentier #8b, soit un
+// contraste sentier/forêt de 1,7:1 (1,6:1 avec l'ancien 0,86 / 0,02) sur une forêt plus
+// sombre. Aller plus loin écrête l'eau et le bâti : en gris seul, le plafond est là.
 let mapInColor = localStorage.getItem("sr-mapcolor") === "1";
 function basePaint(name) {
   if (!["plan", "topo", "terrainhd"].includes(name)) return {};
   const dark = document.documentElement.dataset.theme !== "light";
-  let sat = -1, min = 0, max = 1;
+  let sat = -1, min = 0, max = 1, contrast = 0;
   if (mapInColor) sat = 0;
-  else if (dark && name === "plan") { min = 0.86; max = 0.02; }
-  else if (dark) max = 0.45;
-  return { "raster-saturation": sat, "raster-brightness-min": min, "raster-brightness-max": max };
+  else if (dark && name === "plan") { min = 0.75; max = 0.03; contrast = 0.25; }
+  else if (dark) max = 0.75;
+  return {
+    "raster-saturation": sat, "raster-brightness-min": min,
+    "raster-brightness-max": max, "raster-contrast": contrast,
+  };
 }
 
 function buildStyle() {
@@ -715,7 +725,7 @@ const rasterSpec = (name) => {
 
 // Mêmes gris sur les cartes de fiche (mini-carte, plein écran, 3D).
 export function paintFicheBase(m, id, name) {
-  const paint = { "raster-saturation": 0, "raster-brightness-min": 0, "raster-brightness-max": 1, ...basePaint(name) };
+  const paint = { "raster-saturation": 0, "raster-brightness-min": 0, "raster-brightness-max": 1, "raster-contrast": 0, ...basePaint(name) };
   for (const [k, v] of Object.entries(paint)) m.setPaintProperty(id, k, v);
 }
 
