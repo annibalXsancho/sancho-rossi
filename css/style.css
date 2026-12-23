@@ -2715,7 +2715,7 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 /* ============ Vue de navigation (S-V2-NAV) ============ */
 /* Plein écran façon Google Maps / AllTrails : la carte (suivie, inclinée au cap de marche)
    occupe tout l'écran, la chrome flotte par-dessus en surfaces douces (aucune bordure 1px). */
-.nav-hud { position: absolute; inset: 0; z-index: 1100; pointer-events: none; --nav-peek: 134px; }
+.nav-hud { position: absolute; inset: 0; z-index: 1100; pointer-events: none; --nav-peek: 200px; }
 .nav-hud.hidden { display: none; }
 
 /* ---- Barre haute flottante : quitter · nom · signal GPS ---- */
@@ -2851,6 +2851,66 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .nav-peek-cell span { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; display: block; }
 .nav-peek-cell label { font-size: 9.5px; font-weight: 600; color: var(--text-soft); text-transform: uppercase; letter-spacing: 0.06em; }
 
+.nav-actions { display: flex; gap: var(--sp-2); padding-bottom: var(--sp-3); }
+.nav-action {
+  flex: 1;
+  min-height: 56px;
+  font: inherit;
+  font-size: var(--fs-md);
+  font-weight: 700;
+  color: var(--text);
+  background: var(--surface-3);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.nav-action.sos-btn { color: var(--on-accent); background: var(--accent); }
+/* En primal la colonne centre ses enfants : le bouton doit prendre la largeur. */
+.primal-panel > .nav-action { flex: none; width: 100%; max-width: 420px; }
+
+/* ============ Urgence & fin de sortie ============ */
+.sos-panel { position: fixed; inset: 0; z-index: 3300; overflow-y: auto; background: var(--bg); color: var(--text); }
+.sos-panel.hidden { display: none; }
+.sos-body {
+  min-height: 100%;
+  max-width: 480px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-4);
+  padding: calc(var(--sp-4) + var(--safe-t)) var(--sp-4) calc(var(--sp-4) + var(--safe-b));
+}
+.sos-head { display: flex; align-items: center; justify-content: space-between; }
+.sos-head h2 { margin: 0; font-size: 32px; letter-spacing: -0.03em; }
+.sos-close { width: 56px; height: 56px; border: none; border-radius: var(--radius-full); background: var(--surface-2); color: var(--text); font-size: var(--fs-lg); cursor: pointer; }
+.sos-pos { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: var(--sp-2); }
+.sos-coords { white-space: pre-line; font-size: clamp(36px, 12vw, 52px); font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; user-select: all; }
+.sos-alt { font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sos-age { font-size: var(--fs-md); color: var(--text-soft); align-self: flex-start; }
+.sos-age.is-old { color: var(--on-accent); background: var(--accent); font-weight: 700; padding: 8px 14px; border-radius: var(--radius); }
+.sos-actions { display: flex; flex-direction: column; gap: var(--sp-2); }
+.sos-action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 56px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  text-decoration: none;
+  color: var(--text);
+  background: var(--surface-3);
+  border: none;
+  border-radius: var(--radius-full);
+  cursor: pointer;
+}
+.sos-action-primary { color: var(--on-accent); background: var(--accent); }
+.sos-hint { margin: 0; font-size: var(--fs-sm); color: var(--text-soft); text-align: center; }
+.returned-title { font-size: var(--fs-lg); font-weight: 700; padding-top: var(--sp-3); }
+.returned-text { margin: var(--sp-2) 0 var(--sp-3); color: var(--text-soft); font-size: var(--fs-base); }
+#returned-later { margin-top: var(--sp-2); }
+
 .nav-sheet-body { padding-top: var(--sp-1); }
 .nav-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .nav-stat { text-align: center; background: var(--surface-2); border-radius: var(--radius); padding: 9px 4px; }
@@ -2916,6 +2976,7 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 /* Chrome d'exploration masquée pendant la navigation (carte plein écran). `.header` porte
    la barre du haut (desktop) ET la barre d'onglets du bas (mobile, repositionnée) → la
    masquer libère toute la hauteur d'écran, comme une vraie vue de navigation. */
+.nav-active .plan-panel, .nav-active .plan-loop-fab, .nav-active .builder-bar, .nav-active .meteo-bar,
 .nav-active .header, .nav-active #tab-nav,
 .nav-active .map-search-dock, .nav-active .results-panel, .nav-active .panel-edge-toggle,
 .nav-active .map-osm-btn, .nav-active .layers-control > .map-ctl,

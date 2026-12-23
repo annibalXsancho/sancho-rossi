@@ -241,6 +241,7 @@ export function savePos(pos) {
     lat: pos.coords.latitude,
     lon: pos.coords.longitude,
     acc: Math.round(pos.coords.accuracy),
+    alt: pos.coords.altitude != null ? Math.round(pos.coords.altitude) : null,
     ts: Date.now(),
   };
   localStorage.setItem("sr-lastpos", JSON.stringify(state.lastPos));
@@ -277,29 +278,26 @@ function renderSosStatus() {
   }
 }
 
-// Position la plus fraîche possible pour un SOS : un fix tout neuf si le GPS répond
-// vite, sinon la dernière connue plutôt que rien.
+// Un relevé neuf, sans jamais bloquer l'appelant : sinon la dernière position connue.
 function freshPosition() {
   return new Promise((resolve) => {
     if (!navigator.geolocation) { resolve(state.lastPos); return; }
     let done = false;
-    const finish = (v) => { if (!done) { done = true; resolve(v); } };
+    const finish = () => { if (!done) { done = true; resolve(state.lastPos); } };
     navigator.geolocation.getCurrentPosition(
-      (pos) => {
-        savePos(pos);
-        finish(state.lastPos);
-      },
-      () => finish(state.lastPos),
+      (pos) => { savePos(pos); finish(); },
+      finish,
       { enableHighAccuracy: true, timeout: 8000 }
     );
-    setTimeout(() => finish(state.lastPos), 8500);
+    setTimeout(finish, 8500);
   });
 }
 
 function sosMessage(p) {
+  if (!p) return "🆘 J'ai besoin d'aide. Position GPS inconnue pour l'instant.";
   const d = new Date(p.ts);
   return `🆘 Ma position : https://maps.google.com/?q=${p.lat.toFixed(5)},${p.lon.toFixed(5)} ` +
-    `(±${p.acc} m, ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })})`;
+    `(±${p.acc} m${p.alt != null ? `, altitude ${p.alt} m` : ""}, relevée le ${d.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})`;
 }
 
 // Sans destinataire présélectionné (geste spontané, pas un contact enregistré) —
@@ -328,28 +326,85 @@ export async function drainSosQueue() {
   if (sent) toast(`Position${sent > 1 ? "s" : ""} envoyée${sent > 1 ? "s" : ""} (réseau rétabli).`, { type: "success" });
 }
 
+// Le composeur SMS s'ouvre DANS le geste, avec la position déjà connue (son heure est
+// écrite dans le message) : attendre le GPS, parfois des dizaines de secondes en fond de
+// vallée, c'est laisser croire que le bouton ne marche pas. Le relevé neuf part ensuite
+// sur ntfy.
 export async function shareSosPosition() {
-  const p = await freshPosition();
-  if (!p) { toast("Aucune position disponible.", { type: "error" }); return; }
-  const msg = sosMessage(p);
+  const known = state.lastPos;
+  const msg = sosMessage(known);
 
   location.href = smsHref(msg);
   navigator.clipboard?.writeText(msg).catch(() => {});
 
-  if (!navigator.onLine) {
-    sosQueue.push({ lat: p.lat, lon: p.lon, acc: p.acc, ts: p.ts });
+  const p = await freshPosition();
+  if (!p) return;
+  const queue = () => {
+    sosQueue.push({ lat: p.lat, lon: p.lon, acc: p.acc, alt: p.alt, ts: p.ts });
     saveSosQueue();
-    toast("Composeur SMS ouvert, position copiée — sera aussi envoyée sur ntfy au retour du réseau.", { type: "info" });
+  };
+  if (!navigator.onLine) {
+    queue();
+    toast("Composeur SMS demandé, position copiée. Envoi ntfy en attente du réseau, appli ouverte.", { type: "info" });
     return;
   }
-  const res = await ntfyPush("🆘 Position partagée — Sancho Rossi", msg, "high");
+  const res = await ntfyPush("🆘 Position partagée — Sancho Rossi", sosMessage(p), "high");
   if (res?.ok) {
-    toast("Composeur SMS ouvert, position copiée et envoyée sur votre canal ntfy.", { type: "success" });
+    toast("Position copiée et envoyée sur votre canal ntfy. Vérifiez que le SMS est bien parti.", { type: "success" });
   } else {
-    sosQueue.push({ lat: p.lat, lon: p.lon, acc: p.acc, ts: p.ts });
-    saveSosQueue();
-    toast("Composeur SMS ouvert, position copiée — ntfy réessaiera au retour du réseau.", { type: "info" });
+    queue();
+    toast("Position copiée. Envoi ntfy en échec, nouvel essai tant que l'appli reste ouverte.", { type: "info" });
   }
+}
+
+// ---------- Panneau d'urgence ----------
+let sosTimer = null;
+
+export function fmtAge(ms) {
+  const s = Math.max(0, Math.round(ms / 1000));
+  if (s < 60) return `${s} s`;
+  if (s < 3600) return `${Math.floor(s / 60)} min`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ${String(Math.floor((s % 3600) / 60)).padStart(2, "0")}`;
+  return `${Math.floor(s / 86400)} j`;
+}
+
+function renderSosPanel() {
+  const p = state.lastPos;
+  const set = (id, v) => { document.getElementById(id).textContent = v; };
+  const age = document.getElementById("sos-age");
+  if (!p) {
+    set("sos-coords", "inconnue");
+    set("sos-alt", "Altitude inconnue");
+    age.textContent = "Recherche du signal GPS…";
+    age.classList.remove("is-old");
+    return;
+  }
+  set("sos-coords", `${p.lat.toFixed(5)}\n${p.lon.toFixed(5)}`);
+  set("sos-alt", p.alt != null ? `Altitude ${p.alt.toLocaleString("fr-FR")} m` : "Altitude inconnue");
+  const old = Date.now() - p.ts > 120000;
+  age.textContent = `${old ? "Point ancien" : "Point relevé"} il y a ${fmtAge(Date.now() - p.ts)} · ±${p.acc} m`;
+  age.classList.toggle("is-old", old);
+}
+
+export function openSosPanel() {
+  document.getElementById("sos-panel").classList.remove("hidden");
+  renderSosPanel();
+  clearInterval(sosTimer);
+  sosTimer = setInterval(renderSosPanel, 1000);
+  freshPosition().then(renderSosPanel);
+}
+
+function closeSosPanel() {
+  clearInterval(sosTimer);
+  document.getElementById("sos-panel").classList.add("hidden");
+}
+
+// ---------- Fin de sortie ----------
+export function offerReturned() {
+  if (!watch?.armed) return;
+  document.getElementById("returned-text").textContent =
+    `La veille reste armée pour « ${watch.trailName} » tant que vous ne confirmez pas votre retour.`;
+  document.getElementById("returned-sheet").classList.remove("hidden");
 }
 
 // Plan de marche
@@ -444,6 +499,19 @@ export function initSecurity() {
   window.addEventListener("online", () => { checkWatch(); drainSosQueue(); });
 
   document.getElementById("btn-sos-position").addEventListener("click", shareSosPosition);
+  document.getElementById("nav-sos").addEventListener("click", openSosPanel);
+  document.getElementById("primal-sos").addEventListener("click", openSosPanel);
+  document.getElementById("sos-close").addEventListener("click", closeSosPanel);
+  document.getElementById("sos-share").addEventListener("click", shareSosPosition);
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSosPanel(); });
+
+  const hideReturned = () => document.getElementById("returned-sheet").classList.add("hidden");
+  document.getElementById("returned-later").addEventListener("click", hideReturned);
+  document.getElementById("returned-ok").addEventListener("click", () => {
+    disarmWatch("Retour confirmé : je suis rentré.");
+    hideReturned();
+    toast("Veille levée.", { type: "success" });
+  });
 
   document.getElementById("btn-add-contact").addEventListener("click", () => {
     const name = document.getElementById("contact-name").value.trim();

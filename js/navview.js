@@ -12,6 +12,7 @@ import { renameImported, deleteImported } from "./trails.js";
 import { openPlannerForEdit } from "./planner.js";
 import { toast } from "./toast.js";
 import { renderPlacesList } from "./places.js";
+import { offerReturned } from "./security.js";
 
 // Gestes d'ergonomie sur « Mes itinéraires » (façon apps pro) :
 //   • glisser vers la gauche  → révèle un bouton rouge poubelle → supprimer
@@ -91,6 +92,7 @@ function renderSession() {
   document.getElementById("navview-stop").addEventListener("click", () => {
     if (!confirm("Terminer la navigation en cours ?")) return;
     stopNavigation();
+    offerReturned();
     renderNavView();
   });
 }

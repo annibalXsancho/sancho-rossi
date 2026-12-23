@@ -255,6 +255,7 @@ function drawAnnots() {
     });
     planner.annotMarkers.set(a.id, m);
   }
+  applyHidden();
 }
 
 // Repères projetés sur le tracé courant : km + écart. Au-delà d'ANNOT_NEAR_M le
@@ -488,6 +489,22 @@ function redraw() {
     });
     planner.markers.set(w.id, marker);
   });
+  applyHidden();
+}
+
+// Pendant la navigation, rien du brouillon ne reste sur la carte (ses panneaux sont
+// masqués par .nav-active en CSS). Il n'est pas effacé : il revient à la fin.
+export function setPlannerHidden(on) {
+  planner.hidden = on;
+  applyHidden();
+}
+
+function applyHidden() {
+  const display = planner.hidden ? "none" : "";
+  [...planner.markers.values(), ...planner.annotMarkers.values(), planner.cursor]
+    .forEach((m) => m && (m.getElement().style.display = display));
+  planner.trackLine?.hitLayers.forEach((id) =>
+    map.getLayer(id) && map.setLayoutProperty(id, "visibility", planner.hidden ? "none" : "visible"));
 }
 
 // Survol du profil → point sur la carte principale. Même contrat que la fiche.

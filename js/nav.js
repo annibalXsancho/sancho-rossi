@@ -13,7 +13,8 @@ import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from 
 import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress } from "./map.js";
 import { selectTrail } from "./trails.js";
 import { switchTab } from "./ui.js";
-import { savePos, suspendPosWatch, resumePosWatch } from "./security.js";
+import { savePos, suspendPosWatch, resumePosWatch, offerReturned } from "./security.js";
+import { setPlannerHidden } from "./planner.js";
 import { hasPack, packPoiLayer } from "./offline.js";
 import { toast } from "./toast.js";
 import { createProfile } from "./profile.js";
@@ -749,6 +750,7 @@ export function startNavigation(id, { resume = null } = {}) {
   switchTab("carte");
   setTimeout(() => selectTrail(id, { openDetail: false }), 80);
   document.body.classList.add("nav-active");
+  setPlannerHidden(true); // le brouillon est gardé, il revient à la fin de la sortie
   document.getElementById("nav-hud").classList.remove("hidden");
   document.getElementById("nav-title").textContent = t.name;
   document.getElementById("primal-title").textContent = t.name;
@@ -943,6 +945,7 @@ export function stopNavigation() {
   releaseWakeLock();
   setPrimal(false);
   document.body.classList.remove("nav-active");
+  setPlannerHidden(false);
   document.getElementById("nav-hud").classList.add("hidden");
   document.getElementById("nav-recenter")?.classList.add("hidden");
   // Retour à une carte plate, nord en haut, après le suivi incliné.
@@ -952,7 +955,9 @@ export function stopNavigation() {
 
 // Geste utilisateur « Terminer » : une session ne se perd pas sur un tap involontaire.
 function confirmStop() {
-  if (confirm("Terminer la navigation ?")) stopNavigation();
+  if (!confirm("Terminer la navigation ?")) return;
+  stopNavigation();
+  offerReturned();
 }
 
 // Instantané de la session pour l'onglet Navigation (null si aucune nav en cours).

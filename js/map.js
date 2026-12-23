@@ -1737,6 +1737,8 @@ export function initMap() {
   // Clic sur la carte : point de passage si le planificateur est ouvert, départ de
   // boucle si le générateur l'est, sinon referme les calques
   map.on("click", (e) => {
+    // En navigation, un tap carte ne modifie ni brouillon ni boucle (masqués).
+    if (document.body.classList.contains("nav-active")) { layersPanel.classList.add("hidden"); return; }
     // Clic sur le canevas : le planificateur décide seul entre poser un point en bout de
     // course et INSÉRER sur le tracé (hit-test de la couche de tracé), d'où le passage de
     // l'événement entier — `e.point` sert au queryRenderedFeatures.
