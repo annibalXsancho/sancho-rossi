@@ -110,7 +110,7 @@ function onAuthError() {
   toast("Jeton GitHub invalide ou expiré — reconfigurez la synchronisation dans Réglages.", {
     type: "error",
     duration: 0,
-    action: { label: "Réglages", onClick: () => document.querySelector('[data-view="reglages"]')?.click() },
+    action: { label: "Réglages", onClick: () => document.querySelector("[data-open-settings]")?.click() },
   });
 }
 

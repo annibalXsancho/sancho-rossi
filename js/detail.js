@@ -908,7 +908,7 @@ export function renderDetail(id) {
   });
   document.getElementById("btn-safety").addEventListener("click", () => {
     closeDetail();
-    switchTab("reglages"); // la Sécurité (plan de marche) est fusionnée dans les Réglages
+    switchTab("securite"); // le plan de marche vit dans l'onglet Sécurité
     const sel = document.getElementById("plan-trail");
     sel.value = id;
     sel.dispatchEvent(new Event("change"));
@@ -1270,7 +1270,12 @@ function packLabel(id) {
 // toujours le bouton par son id pour refléter la progression sur l'élément visible.
 async function downloadPack(t, id) {
   const pack = packInfo(id);
-  if (pack && !pack.incomplete) { closeDetail(); switchTab("reglages"); return; }
+  if (pack && !pack.incomplete) {
+    closeDetail();
+    switchTab("itineraires");
+    setTimeout(() => document.getElementById("packs-list")?.scrollIntoView({ block: "center" }), 300);
+    return;
+  }
   // Reprise : mêmes calques que la première fois, rien à redemander.
   const depth = pack || await (await import("./packdialog.js")).askPackOptions(t);
   if (!depth) return;

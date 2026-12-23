@@ -4958,3 +4958,29 @@ body.primal-active .nav-fabs { display: none; }
   .switch::after { content: ""; position: absolute; inset: -14px -6px; }
 }
 .nav-active main { top: 0; }
+
+/* ---- Réglages : bouton près de la recherche (téléphone), bandeau (bureau) ---- */
+.map-settings { display: none; }
+.empty-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-2); margin-top: var(--sp-3); }
+.settings-head { display: flex; align-items: center; gap: var(--sp-3); margin-bottom: var(--sp-3); }
+.settings-head .view-title { margin: 0; }
+.icon-btn {
+  display: grid; place-items: center; flex: none;
+  width: 48px; height: 48px;
+  border: none; border-radius: var(--radius-full);
+  background: var(--surface-2); color: var(--text); cursor: pointer;
+}
+.icon-btn .ic { width: 22px; height: 22px; }
+
+@media (max-width: 700px) {
+  .map-search-dock, .map-search-dock:not(.open) { right: 68px; }
+  .map-settings {
+    display: grid; place-items: center;
+    position: absolute; top: calc(12px + var(--safe-t)); right: 10px; z-index: 1002;
+    width: 48px; height: 48px;
+    border: none; border-radius: var(--radius-full);
+    background: var(--surface); color: var(--text); box-shadow: var(--elev-2); cursor: pointer;
+  }
+  .map-settings .ic { width: 22px; height: 22px; }
+  .loops-active .map-settings, .nav-active .map-settings, .zone-selecting .map-settings { display: none; }
+}

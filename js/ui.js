@@ -30,7 +30,10 @@ function applyTheme(theme) {
 }
 
 // ---------- Navigation par onglets ----------
+let beforeSettings = "carte";
+
 export function switchTab(name) {
+  if (name === "reglages" && state.view !== "reglages") beforeSettings = state.view || "carte";
   // Un clic d'onglet doit toujours répondre : on referme la fiche qui recouvre tout
   if (isDetailOpen()) closeDetail();
   state.view = name;
@@ -49,12 +52,17 @@ export function switchTab(name) {
   // navview.js (+ nav.js, ~59 ko) n'est chargé qu'à la première ouverture de l'onglet
   // (S11 — poids au chargement) : le module est mis en cache par le navigateur, les
   // ouvertures suivantes sont instantanées.
-  if (name === "itineraires") import("./navview.js").then((m) => m.renderNavView());
-  if (name === "reglages") { renderOffline(); renderSafety(); renderSyncStatus(); }
+  if (name === "itineraires") { import("./navview.js").then((m) => m.renderNavView()); renderOffline(); }
+  if (name === "securite") renderSafety();
+  if (name === "reglages") {
+    import("./navview.js").then((m) => m.renderLayers()); // resynchronise avec le panneau carte
+    renderSyncStatus();
+    refreshTilesCount();
+  }
   scheduleSync(); // no-op si non configuré (S-V2-SYNC) — quasi tous les parcours passent par un changement d'onglet
 }
 
-// ---------- Réglages : packs offline + jauge de stockage (S5, S-V2-PACKS-ZONE) ----------
+// ---------- Mes randos : packs offline + jauge de stockage (S5, S-V2-PACKS-ZONE) ----------
 export async function renderOffline() {
   // Téléchargements de zone interrompus, reprenables (S-V2-PACKS-ZONE).
   const pendEl = document.getElementById("pending-list");
@@ -128,7 +136,7 @@ export async function renderOffline() {
       </div>`;
           })
           .join("")
-      : `<p class="muted">Aucun pack. Ouvrez une rando puis « ⤓ Terrain », ou téléchargez une zone depuis la carte.</p>`;
+      : `<p class="muted">Aucun pack. Ouvrez une rando puis « Télécharger hors-ligne », ou téléchargez une zone depuis la carte.</p>`;
     listEl.querySelectorAll("[data-retry-pack]").forEach((b) =>
       b.addEventListener("click", async () => {
         const id = b.dataset.retryPack;
@@ -200,6 +208,9 @@ export function initUi() {
     b.addEventListener("click", () => switchTab(b.dataset.view))
   );
   document.getElementById("go-home").addEventListener("click", () => switchTab("carte"));
+  document.querySelectorAll("[data-open-settings]").forEach((b) =>
+    b.addEventListener("click", () => switchTab("reglages")));
+  document.getElementById("settings-back").addEventListener("click", () => switchTab(beforeSettings));
 
   // ---------- Réglages ----------
   const baseSelect = document.getElementById("setting-baselayer");

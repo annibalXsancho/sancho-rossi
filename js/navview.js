@@ -12,6 +12,7 @@ import { renameImported, deleteImported } from "./trails.js";
 import { openPlannerForEdit } from "./planner.js";
 import { toast } from "./toast.js";
 import { renderPlacesList } from "./places.js";
+import { emptyState } from "./icons.js";
 import { offerReturned } from "./security.js";
 
 // Gestes d'ergonomie sur « Mes itinéraires » (façon apps pro) :
@@ -104,6 +105,9 @@ const ICON_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" s
 const ICON_PENCIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
 const ICON_ROUTE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5 9.5 11l5 3.5L20 6"/><circle cx="4" cy="18.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="20" cy="6" r="1.7" fill="currentColor" stroke="none"/></svg>`;
 
+// Le bouton GPX du bandeau n'existe pas sur téléphone : même sélecteur de fichier.
+const importGpx = () => document.getElementById("gpx-file-input").click();
+
 // ---------- Mes itinéraires (créés au planificateur ou importés en GPX) ----------
 function renderTrails() {
   const host = document.getElementById("navview-trails");
@@ -111,14 +115,17 @@ function renderTrails() {
   openItem = null; // le DOM va être remplacé : aucun élément « ouvert » ne survit
 
   if (!trails.length) {
-    host.innerHTML = `
-      <p class="muted">Aucun itinéraire enregistré pour l'instant. Créez le vôtre avec le
-      planificateur, ou importez une trace GPX (bouton GPX, en haut de l'écran).</p>
-      <button class="btn" id="navview-plan">Ouvrir le planificateur</button>`;
+    host.innerHTML = emptyState("signpost", "Aucune randonnée enregistrée pour l'instant.") + `
+      <div class="empty-actions">
+        <button class="btn btn-primary" id="navview-plan">Créer un itinéraire</button>
+        <button class="btn" id="navview-gpx">Importer un GPX</button>
+      </div>`;
     document.getElementById("navview-plan").addEventListener("click", () => {
       switchTab("carte");
-      document.getElementById("btn-planner")?.click();
+      const planner = document.getElementById("sheet-planner");
+      if (!planner.classList.contains("active")) planner.click();
     });
+    document.getElementById("navview-gpx").addEventListener("click", importGpx);
     return;
   }
 
@@ -149,8 +156,9 @@ function renderTrails() {
           </div>
         </div>
       </div>`;
-  }).join("");
+  }).join("") + `<div class="empty-actions"><button class="btn" id="navview-gpx">Importer un GPX</button></div>`;
 
+  document.getElementById("navview-gpx").addEventListener("click", importGpx);
   host.querySelectorAll(".navview-go").forEach((b) =>
     b.addEventListener("click", (e) => {
       e.stopPropagation();
@@ -324,7 +332,7 @@ function startInlineRename(item, trail) {
 // ---------- Calques ----------
 // Rangées générées depuis layersConfig ; libellés et bornes d'opacité repris du panneau
 // carte (source unique dans index.html). applyLayer resynchronise les deux interfaces.
-function renderLayers() {
+export function renderLayers() {
   const host = document.getElementById("navview-layers");
   host.innerHTML = Object.keys(layersConfig).map((name) => {
     const cfg = layersConfig[name];
@@ -356,5 +364,4 @@ export function renderNavView() {
   renderSession();
   renderTrails();
   renderPlacesList(); // lieux épinglés (S-V3-LIEUX) — rendu par places.js, qui les détient
-  renderLayers();
 }

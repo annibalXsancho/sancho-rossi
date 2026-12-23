@@ -31,8 +31,8 @@ async function startZoneDownload() {
       buildZonePack(name, bbox, { deepLayers, deepMax }, onProgress, { shouldStop }),
   });
   if (err) toast(`Téléchargement incomplet : ${err.message}`, { type: "error" });
-  else if (result === null) toast("Téléchargement interrompu — reprenez-le depuis Réglages.");
-  else if (result.incomplete) toast(`${packWarning(result)} Reprenez depuis Réglages.`, { type: "error" });
+  else if (result === null) toast("Téléchargement interrompu — reprenez-le depuis Mes randos.");
+  else if (result.incomplete) toast(`${packWarning(result)} Reprenez depuis Mes randos.`, { type: "error" });
   else toast(`Zone « ${name} » prête hors-ligne.`, { type: "success" });
 }
 
