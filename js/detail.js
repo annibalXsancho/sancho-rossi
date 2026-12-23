@@ -17,6 +17,7 @@ import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, r
 import { switchTab } from "./ui.js";
 import { hasPack, buildPack, packInfo, packWarning } from "./offline.js";
 import { createRouteWeather, getDepartShared, setDepartShared } from "./hikeweather.js";
+import { openDepart, closeDepart } from "./depart.js";
 import { statusLine, lightLine, weatherLine, waterLine, offlineLine } from "./ready.js";
 import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
@@ -28,13 +29,6 @@ import { shareTrail } from "./share.js";
 import { trailMarks, removeFieldMark } from "./fieldmarks.js";
 
 import { toast } from "./toast.js";
-
-// Écran « Avant de partir » (lot suivant) : en attendant, la navigation démarre.
-async function prepareDeparture(id) {
-  const { initNav, startNavigation } = await import("./nav.js");
-  initNav();
-  startNavigation(id);
-}
 
 const detailPanel = document.getElementById("detail-panel");
 const detailContent = document.getElementById("detail-content");
@@ -917,7 +911,7 @@ export function renderDetail(id) {
     // Sur la carte uniquement : la fiche ne doit pas se rouvrir par-dessus
     setTimeout(() => selectTrail(id, { openDetail: false }), 100);
   });
-  document.getElementById("btn-prepare").addEventListener("click", () => prepareDeparture(id));
+  document.getElementById("btn-prepare").addEventListener("click", () => openDepart(id));
   document.getElementById("btn-safety").addEventListener("click", () => {
     closeDetail();
     switchTab("securite"); // le plan de marche vit dans l'onglet Sécurité
@@ -1290,7 +1284,7 @@ async function paintReady(t, seq = renderSeq) {
 // Téléchargement d'un pack « pour le terrain » depuis la fiche. La fiche peut se
 // re-rendre pendant l'opération (auto-save d'un OSM → renderAll) : on re-cible donc
 // toujours le bouton par son id pour refléter la progression sur l'élément visible.
-async function downloadPack(t, id) {
+export async function downloadPack(t, id, { buttonId = "btn-offline", onDone = null } = {}) {
   const pack = packInfo(id);
   if (pack && !pack.incomplete) {
     closeDetail();
@@ -1303,7 +1297,7 @@ async function downloadPack(t, id) {
   if (!depth) return;
 
   const setBtn = (text) => {
-    const b = document.getElementById("btn-offline");
+    const b = document.getElementById(buttonId);
     if (b) { b.disabled = true; b.textContent = text; }
   };
   setBtn("Préparation…");
@@ -1316,15 +1310,18 @@ async function downloadPack(t, id) {
     const warning = packWarning(entry);
     // Un tracé OSM est recopié en local à cette occasion : on relit la copie.
     if (isDetailOpen()) paintReady(getTrail(entry.id) || t);
+    onDone?.();
     if (warning) toast(`${warning} Touchez le bouton pour reprendre.`, { type: "error" });
   } catch (err) {
     paintReady(t);
+    onDone?.();
     toast(`Téléchargement incomplet : ${err.message}`, { type: "error" });
   }
 }
 
 export function closeDetail(fromPopstate = false) {
   if (detailPanel.classList.contains("hidden")) return;
+  closeDepart();
   closeFullMap(fromPopstate); // une fiche fermée ne laisse pas sa carte plein écran orpheline
   detailPanel.classList.add("hidden");
   destroyMiniMap();

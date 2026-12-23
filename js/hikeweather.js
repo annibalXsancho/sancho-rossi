@@ -29,6 +29,8 @@ const SNAPSHOT_DAYS = 7;   // horizon embarqué dans un pack offline
 // Une seule heure de départ pour toute la session : on la règle sur la fiche, on la
 // retrouve dans le planificateur (et inversement) sans la re-saisir.
 let departShared = null;
+let departChosen = false; // vrai une fois réglée par la personne
+export const getDepartChosen = () => (departChosen ? departShared : null);
 
 // Lu par conditions.js (S-V2-VIGIE-A) pour raccrocher son bandeau à la même heure
 // de départ sans ajouter un second sélecteur de date à l'écran.
@@ -165,6 +167,7 @@ function weatherAt(wdata, i, eta) {
 /** Change l'heure de départ partagée (fiche, départ, bandeau météo, conditions). */
 export function setDepartShared(value) {
   departShared = value || defaultDepart();
+  departChosen = !!value;
   document.dispatchEvent(new CustomEvent("sr:depart-set"));
 }
 
@@ -294,6 +297,7 @@ export function createRouteWeather(container, trail, { eles = null, track = null
 
   departEl.addEventListener("change", () => {
     departShared = departEl.value || defaultDepart();
+    departChosen = !!departEl.value;
     // Fenêtre de prévision à rallonger (départ repoussé) → re-fetch ; sinon on
     // ré-indexe les mêmes données en local, zéro réseau.
     if (!st || (!st.snapshotAt && neededDays(departDate(), tl.totalH) > st.days)) load();

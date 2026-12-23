@@ -5035,3 +5035,15 @@ body.primal-active .nav-fabs { display: none; }
 .fiche-cta .btn { display: flex; align-items: center; justify-content: center; }
 .st-depart input { min-height: 48px; color-scheme: dark light; }
 @media (max-width: 700px) { .detail-topbar .breadcrumb { visibility: hidden; } }
+
+/* ============ Avant de partir ============ */
+#depart-panel { z-index: 1310; }
+.dp-name { flex: 1; min-width: 0; font-size: var(--fs-base); color: var(--text-soft); }
+.dp-title { margin: var(--sp-3) 0 0; font-size: 36px; font-weight: 600; letter-spacing: -0.04em; }
+.st-card .st-line { margin: 0; padding: 0; background: none; box-shadow: none; }
+.st-card { padding: var(--sp-2) 0 var(--sp-3); box-shadow: inset 0 -1px 0 var(--hairline); }
+.st-card-todo { margin: 6px -8px; padding: var(--sp-2); border-radius: 18px; background: var(--surface-2); box-shadow: none; }
+.st-card .st-depart input { background: var(--surface-3); }
+.st-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
+.st-actions .btn { display: inline-flex; align-items: center; text-decoration: none; }
+.dp-note { margin: var(--sp-2) 0 0; text-align: center; font-size: var(--fs-sm); color: var(--text-soft); }

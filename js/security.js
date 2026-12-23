@@ -39,7 +39,7 @@ function saveWatch() {
   renderWatchStatus();
 }
 
-function armWatch() {
+export function armWatch() {
   const t = getTrail(document.getElementById("plan-trail").value);
   const date = document.getElementById("plan-date").value;
   const retour = document.getElementById("plan-retour").value;
@@ -408,6 +408,29 @@ export function offerReturned() {
 }
 
 // Plan de marche
+export const getWatch = () => watch;
+export { ALERT_DELAY_H };
+
+export function contactHref(c, text) {
+  const msg = encodeURIComponent(text);
+  return c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
+    : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
+    : `mailto:${c.addr}?subject=${encodeURIComponent("Plan de marche — Sancho Rossi")}&body=${msg}`;
+}
+
+// Remplit le plan de marche (mêmes champs que l'onglet Sécurité) et renvoie le message.
+export function preparePlan(trailId, retour) {
+  renderSafety(); // peuple la liste des itinéraires
+  const sel = document.getElementById("plan-trail");
+  if (![...sel.options].some((o) => o.value === trailId)) sel.add(new Option(getTrail(trailId)?.name, trailId));
+  sel.value = trailId;
+  const p = (n) => String(n).padStart(2, "0");
+  document.getElementById("plan-date").value = `${retour.getFullYear()}-${p(retour.getMonth() + 1)}-${p(retour.getDate())}`;
+  document.getElementById("plan-retour").value = `${p(retour.getHours())}:${p(retour.getMinutes())}`;
+  renderPlanPreview();
+  return document.getElementById("plan-preview").value;
+}
+
 function planMessage() {
   const t = getTrail(document.getElementById("plan-trail").value);
   if (!t) return "";
@@ -435,15 +458,11 @@ function renderPlanPreview() {
   const preview = document.getElementById("plan-preview");
   preview.value = planMessage();
   const btns = document.getElementById("plan-share-buttons");
-  const msg = encodeURIComponent(preview.value);
   const canNative = !!navigator.share;
   btns.innerHTML =
     state.contacts
       .map((c) => {
-        const href =
-          c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
-          : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
-          : `mailto:${c.addr}?subject=${encodeURIComponent("Plan de marche — Sancho Rossi")}&body=${msg}`;
+        const href = contactHref(c, preview.value);
         return `<a class="btn btn-primary" href="${esc(href)}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
       })
       .join("") +
