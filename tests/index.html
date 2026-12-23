@@ -18,6 +18,7 @@
       // Ajouter ici chaque nouveau fichier de tests (node --test les trouve seul).
       await import("./metrics.test.js");
       await import("./partage.test.js");
+      await import("./sync.test.js");
       const { done, results } = await import("./harness.js");
       await done();
       const failed = results.filter((r) => !r.ok).length;

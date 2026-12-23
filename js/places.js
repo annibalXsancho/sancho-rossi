@@ -19,7 +19,7 @@ import { loadPlaces, putPlace, delPlace } from "./storage.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
-import { touchPlaces } from "./sync.js";
+import { touchPlaces, tombstone } from "./sync.js";
 
 const byId = new Map();       // id → lieu
 const markers = new Map();    // id → marqueur MapLibre des lieux ENREGISTRÉS
@@ -128,12 +128,16 @@ function refreshMarkers() {
   }
   for (const p of byId.values()) {
     const existing = markers.get(p.id);
-    if (existing) { existing.setLngLat([p.lon, p.lat]); continue; }
+    if (existing) {
+      existing.setLngLat([p.lon, p.lat]);
+      existing.getElement().title = p.name || "Lieu enregistré";
+      continue;
+    }
     const node = pinEl("place-pin saved");
     node.title = p.name || "Lieu enregistré";
     node.addEventListener("click", (e) => {
       e.stopPropagation();
-      openPlace(p);
+      openPlace(byId.get(p.id) || p); // l'objet a pu être remplacé par la synchro
     });
     markers.set(p.id, domMarker(p.lat, p.lon, { element: node, anchor: "bottom" }).addTo(map));
   }
@@ -288,6 +292,7 @@ function commitName() {
   const name = input.value.trim() || decimals(p.lat, p.lon);
   if (name === p.name) return;
   p.name = name;
+  p.updatedAt = Date.now();
   persist(p);
   const node = markers.get(p.id)?.getElement();
   if (node) node.title = name;
@@ -309,6 +314,7 @@ export function removePlace(id) {
   markers.get(id)?.remove();
   markers.delete(id);
   delPlace(id).catch((err) => console.warn("Suppression du lieu non persistée :", err));
+  tombstone("places", id);
   touchPlaces();
   renderPlacesList();
 }

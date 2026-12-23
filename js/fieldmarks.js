@@ -16,7 +16,7 @@ import { loadMarks, putMark, delMark } from "./storage.js";
 import { trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { trackOf } from "./state.js";
 import { toast } from "./toast.js";
-import { touchMarks } from "./sync.js";
+import { touchMarks, tombstone } from "./sync.js";
 
 const byTrail = new Map(); // trailId → [repères, ordre de pose]
 const byId = new Map();
@@ -94,7 +94,7 @@ export function addFieldMark(trail, { kind, lat, lon, note = "", ele = null }) {
 export function updateFieldMark(id, patch) {
   const m = byId.get(id);
   if (!m) return null;
-  Object.assign(m, patch);
+  Object.assign(m, patch, { updatedAt: Date.now() });
   persist(m);
   return m;
 }
@@ -110,6 +110,7 @@ export function removeFieldMark(id) {
     if (!list.length) byTrail.delete(m.trailId);
   }
   delMark(id).catch((err) => console.warn("Suppression du repère non persistée :", err));
+  tombstone("marks", id);
   touchMarks();
 }
 

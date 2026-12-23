@@ -1,7 +1,7 @@
 // Sancho Rossi — coquille UI : thème, navigation par onglets, réglages
 import { esc } from "./escape.js";
 import { state } from "./state.js";
-import { map, layersConfig, applyLayer, addMarker, promptGeolocation } from "./map.js";
+import { map, layersConfig, applyLayer, addMarker, markers, promptGeolocation } from "./map.js";
 import { renderAll, renderFavCount } from "./trails.js";
 import { isDetailOpen, closeDetail, isFullMapOpen, closeFullMap, consumeSelfBack } from "./detail.js";
 import { renderSafety, saveContacts } from "./security.js";
@@ -259,7 +259,11 @@ export function initUi() {
   initSync();
   // Contenu adopté depuis le coffre distant (itinéraires/repères/préférences) : le
   // déclencheur (bouton, retour réseau) n'a pas forcément la main sur trails.js/map.js.
-  window.addEventListener("sr-sync-changed", () => {
+  window.addEventListener("sr-sync-changed", (e) => {
+    for (const id of e.detail?.removed || []) {
+      markers.get(id)?.remove();
+      markers.delete(id);
+    }
     state.imported.forEach(addMarker);
     renderAll();
     renderFavCount();
