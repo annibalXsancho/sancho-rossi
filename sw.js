@@ -1,5 +1,7 @@
 // Sancho Rossi — service worker : coquille hors-ligne + cache des tuiles carto
-const SHELL_CACHE = "sr-shell-v95";
+const SHELL_CACHE = "sr-shell-v100";
+// Bibliothèques CDN à part : une mise à jour de la coquille ne doit pas les jeter.
+const CDN_CACHE = "sr-cdn-v1";
 const TILES_CACHE = "sr-tiles-v1";
 const MAX_TILES = 1500;
 
@@ -67,6 +69,7 @@ const SHELL_FILES = [
   "js/sharecodec.js",
   "js/gpx.js",
   "js/sync.js",
+  "js/syncmerge.js",
   "js/outings.js",
   "js/dem.js",
   "js/sun.js",
@@ -103,6 +106,21 @@ function normTileKey(urlStr) {
   return `${u.protocol}//${u.hostname}${u.pathname}`;
 }
 
+const SHELL_PATHS = new Set(SHELL_FILES.map((f) => new URL(f, self.location).pathname));
+
+// MapLibre est demandé sans CORS : sa réponse est alors « opaque », que cache.add() refuse.
+// On le télécharge en CORS (repli opaque) et on l'écrit avec put().
+async function precacheCdn(url) {
+  const cache = await caches.open(CDN_CACHE);
+  if (await cache.match(url)) return;
+  let res = await caches.match(url); // déjà là dans une ancienne coquille
+  if (!res) {
+    try { res = await fetch(url, { mode: "cors" }); }
+    catch { res = await fetch(url, { mode: "no-cors" }); }
+  }
+  if (res.ok || res.type === "opaque") await cache.put(url, res);
+}
+
 // Cherche une tuile dans les buckets de packs offline (sr-pack-*), servie hors-ligne
 // et jamais évincée (contrairement au cache de navigation opportuniste).
 async function matchPackTile(urlStr) {
@@ -120,12 +138,11 @@ self.addEventListener("install", (e) => {
   // jour (toast « Recharger »). L'activation immédiate se fait sur message SKIP_WAITING.
   e.waitUntil(
     caches.open(SHELL_CACHE).then(async (c) => {
-      await c.addAll(SHELL_FILES);
+      // `reload` : la nouvelle coquille vient du serveur, pas du cache HTTP du navigateur.
+      await c.addAll(SHELL_FILES.map((u) => new Request(u, { cache: "reload" })));
       // Les CDN sont pré-chargés en best-effort : un unpkg lent ou injoignable ne doit pas
       // faire échouer l'installation de toute la coquille (addAll est tout-ou-rien).
-      await Promise.all(
-        CDN_ASSETS.map((u) => c.add(new Request(u, { mode: "no-cors" })).catch(() => {}))
-      );
+      await Promise.all(CDN_ASSETS.map((u) => precacheCdn(u).catch(() => {})));
     })
   );
 });
@@ -186,8 +203,8 @@ self.addEventListener("fetch", (e) => {
   if (CDN_HOSTS.some((h) => url.hostname.endsWith(h))) {
     e.respondWith(
       (async () => {
-        const cache = await caches.open(SHELL_CACHE);
-        const hit = await cache.match(e.request);
+        const cache = await caches.open(CDN_CACHE);
+        const hit = await cache.match(e.request, { ignoreVary: true });
         if (hit) return hit;
         const res = await fetch(e.request);
         if (res.ok || res.type === "opaque") cache.put(e.request, res.clone());
@@ -197,18 +214,28 @@ self.addEventListener("fetch", (e) => {
     return;
   }
 
-  // Fichiers de l'application : réseau d'abord, cache en secours
-  if (url.origin === location.origin) {
-    e.respondWith(
-      fetch(e.request)
-        .then((res) => {
-          if (res.ok) {
-            const clone = res.clone();
-            caches.open(SHELL_CACHE).then((c) => c.put(e.request, clone));
-          }
-          return res;
-        })
-        .catch(() => caches.match(e.request, { ignoreSearch: true }))
-    );
-  }
+  if (url.origin !== location.origin || e.request.method !== "GET") return;
+
+  // Correspondance exacte d'abord : sans elle, `?v=` d'une autre version pourrait répondre.
+  const fromShell = async () => {
+    const cache = await caches.open(SHELL_CACHE);
+    return (await cache.match(e.request)) || (await cache.match(e.request, { ignoreSearch: true }));
+  };
+  const fromNetwork = async () => {
+    const res = await fetch(e.request);
+    if (res.ok) {
+      const clone = res.clone();
+      caches.open(SHELL_CACHE).then((c) => c.put(e.request, clone));
+    }
+    return res;
+  };
+
+  // Coquille : cache d'abord (un réseau muet ne doit pas bloquer le démarrage). Les mises à
+  // jour arrivent par une nouvelle version de ce fichier, proposée par « Recharger ».
+  // Tout autre fichier de l'origine : réseau d'abord, cache en secours.
+  e.respondWith(
+    SHELL_PATHS.has(url.pathname)
+      ? fromShell().then((hit) => hit || fromNetwork())
+      : fromNetwork().catch(fromShell)
+  );
 });

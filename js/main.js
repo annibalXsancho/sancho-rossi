@@ -23,7 +23,7 @@ import { initOutings, loadFieldOutings, renderOutingsBlock } from "./outings.js"
 import { checkOutingsVigilance } from "./vigie.js";
 import { initToast, toast } from "./toast.js";
 import { checkIncomingShare } from "./share.js";
-import { runSync } from "./sync.js";
+import { runSync, setSyncReady } from "./sync.js";
 
 // Écran de chargement : retiré une fois l'app prête, avec une durée minimale d'affichage
 // pour éviter un flash (boot rapide) — jamais de saut de layout, fondu doux.
@@ -39,22 +39,24 @@ function hideSplash() {
   }, wait);
 }
 
-initToast();
-initUi();
-initMap();
-initFilters();
-initGeoSearch();
-initTrails();
-initDetail();
-initCatalog();
-initPlanner();
-initLoops();
-initSecurity();
-initRecommend();
-initExplorer();
-initOutings();
-initPlaces();
-initMeteoMap();
+function initModules() {
+  initToast();
+  initUi();
+  initMap();
+  initFilters();
+  initGeoSearch();
+  initTrails();
+  initDetail();
+  initCatalog();
+  initPlanner();
+  initLoops();
+  initSecurity();
+  initRecommend();
+  initExplorer();
+  initOutings();
+  initPlaces();
+  initMeteoMap();
+}
 
 // ---------- Version affichée (Réglages) ----------
 const versionEl = document.getElementById("setting-version");
@@ -97,13 +99,15 @@ if ("serviceWorker" in navigator) {
     .then((reg) => {
       // Une coquille déjà en attente (mise à jour arrivée pendant une session précédente).
       if (reg.waiting && navigator.serviceWorker.controller) offerUpdate(reg.waiting);
-      // Une mise à jour qui s'installe pendant la session courante.
-      reg.addEventListener("updatefound", () => {
-        const nw = reg.installing;
+      // Une mise à jour qui s'installe pendant la session courante — ou qui a commencé
+      // avant que cette écoute soit posée.
+      const watch = (nw) => {
         nw?.addEventListener("statechange", () => {
           if (nw.state === "installed" && navigator.serviceWorker.controller) offerUpdate(nw);
         });
-      });
+      };
+      watch(reg.installing);
+      reg.addEventListener("updatefound", () => watch(reg.installing));
       reg.update();
     })
     .catch(() => {});
@@ -113,71 +117,84 @@ if ("serviceWorker" in navigator) {
 // Charge les objets volumineux depuis IndexedDB (+ migration localStorage) avant
 // de poser les marqueurs et de rendre les listes. Le catalogue balisé est ré-hydraté
 // depuis IndexedDB (zones déjà visitées) ; le reste se charge à la demande à la carte.
-loadPersisted().then(async (persisted) => {
-  Object.assign(state, persisted);
+// Rien ici n'attend le réseau.
+async function boot() {
+  let started = false;
+  try {
+    initModules();
+    const persisted = await loadPersisted();
+    Object.assign(state, persisted);
 
-  // Manifeste des packs offline chargé avant tout rendu (le bouton « Terrain » de la
-  // fiche et la liste des Réglages lisent hasPack/listPacks de façon synchrone).
-  await initOffline();
+    // Manifeste des packs offline chargé avant tout rendu (le bouton « Terrain » de la
+    // fiche et la liste des Réglages lisent hasPack/listPacks de façon synchrone).
+    await initOffline();
 
-  // Repères posés sur le terrain : jeu minuscule chargé en entier avant les rendus, qui
-  // les lisent ensuite de façon synchrone (fiche, profil, navigation).
-  await loadFieldMarks();
+    // Repères posés sur le terrain : jeu minuscule chargé en entier avant les rendus, qui
+    // les lisent ensuite de façon synchrone (fiche, profil, navigation).
+    await loadFieldMarks();
 
-  // Sorties prévues (S-V2-SORTIES) : même patron, jeu minuscule chargé en entier.
-  await loadFieldOutings();
+    // Sorties prévues (S-V2-SORTIES) : même patron, jeu minuscule chargé en entier.
+    await loadFieldOutings();
 
-  // Lieux épinglés (S-V3-LIEUX) : même patron encore — chargés en bloc, leurs punaises
-  // sont posées sur la carte dans la foulée.
-  await loadSavedPlaces();
+    // Lieux épinglés (S-V3-LIEUX) : même patron encore — chargés en bloc, leurs punaises
+    // sont posées sur la carte dans la foulée.
+    await loadSavedPlaces();
 
-  // Coffre GitHub (S-V2-SYNC) : tire le distant AVANT le premier rendu si configuré — un
-  // itinéraire ajouté sur un autre appareil doit apparaître dès l'ouverture. No-op silencieux
-  // si non configuré ; jamais bloquant (réseau capricieux → on continue avec le local).
-  await runSync().catch((err) => console.warn("Sync boot :", err));
+    // Le catalogue OSM d'abord, puis la graine curatée et les tracés locaux : une copie
+    // enregistrée (dans imported) reprend ainsi le marqueur de son homologue catalogue.
+    await hydrateCatalog();
+    [...state.imported, ...BASE_TRAILS].forEach(addMarker);
 
-  // Le catalogue OSM d'abord, puis la graine curatée et les tracés locaux : une copie
-  // enregistrée (dans imported) reprend ainsi le marqueur de son homologue catalogue.
-  await hydrateCatalog();
-  [...state.imported, ...BASE_TRAILS].forEach(addMarker);
+    renderAll();
+    renderFavCount();
+    renderRecommendations(); // idées datées de l'accueil (saison/météo/favoris), après boot data
+    renderOutingsBlock();
+    refreshTilesCount();
+    checkWatch();
 
-  renderAll();
-  renderFavCount();
-  renderRecommendations(); // idées datées de l'accueil (saison/météo/favoris), après boot data
-  renderOutingsBlock();
-  refreshTilesCount();
-  checkWatch();
+    // Alertes sur mes sorties prévues (S-V2-VIGIE-B) : best-effort, ne bloque jamais
+    // le boot — le bloc Sorties est déjà affiché, il se met juste à jour si une
+    // dégradation météo est détectée depuis la dernière consultation.
+    checkOutingsVigilance().then(renderOutingsBlock).catch(() => {});
 
-  // Alertes sur mes sorties prévues (S-V2-VIGIE-B) : best-effort, ne bloque jamais
-  // le boot — le bloc Sorties est déjà affiché, il se met juste à jour si une
-  // dégradation météo est détectée depuis la dernière consultation.
-  checkOutingsVigilance().then(renderOutingsBlock).catch(() => {});
+    // Reprise après rechargement : une session de navigation interrompue (sr-nav)
+    // redémarre d'elle-même — le tracé, le HUD et le GPS reviennent sans un geste.
+    // Sinon, on restaure simplement le dernier onglet visité (sr-view).
+    const NAV_MAX_AGE = 48 * 3600 * 1000; // au-delà du bivouac 2 jours : session caduque
+    let savedNav = null;
+    try { savedNav = JSON.parse(localStorage.getItem("sr-nav") || "null"); } catch {}
+    if (savedNav?.id && Date.now() - savedNav.startedAt < NAV_MAX_AGE && getTrail(savedNav.id)) {
+      // nav.js (~59 ko avec navview.js) n'est chargé qu'à la demande (S11) — ici la
+      // demande existe dès le boot (session interrompue à reprendre).
+      import("./nav.js").then(({ initNav, startNavigation }) => {
+        initNav();
+        startNavigation(savedNav.id, { resume: savedNav });
+      });
+      toast("Navigation reprise — votre session a été restaurée.", { type: "success" });
+    } else {
+      if (savedNav) localStorage.removeItem("sr-nav");
+      // Écran par défaut : la carte Explorer plein écran. switchTab redimensionne la carte
+      // et propose la géoloc au bon moment (map.js promptGeolocation, une seule fois).
+      switchTab("carte");
+    }
 
-  // Reprise après rechargement : une session de navigation interrompue (sr-nav)
-  // redémarre d'elle-même — le tracé, le HUD et le GPS reviennent sans un geste.
-  // Sinon, on restaure simplement le dernier onglet visité (sr-view).
-  const NAV_MAX_AGE = 48 * 3600 * 1000; // au-delà du bivouac 2 jours : session caduque
-  let savedNav = null;
-  try { savedNav = JSON.parse(localStorage.getItem("sr-nav") || "null"); } catch {}
-  if (savedNav?.id && Date.now() - savedNav.startedAt < NAV_MAX_AGE && getTrail(savedNav.id)) {
-    // nav.js (~59 ko avec navview.js) n'est chargé qu'à la demande (S11) — ici la
-    // demande existe dès le boot (session interrompue à reprendre).
-    import("./nav.js").then(({ initNav, startNavigation }) => {
-      initNav();
-      startNavigation(savedNav.id, { resume: savedNav });
-    });
-    toast("Navigation reprise — votre session a été restaurée.", { type: "success" });
-  } else {
-    if (savedNav) localStorage.removeItem("sr-nav");
-    // Écran par défaut : la carte Explorer plein écran. switchTab redimensionne la carte
-    // et propose la géoloc au bon moment (map.js promptGeolocation, une seule fois).
-    switchTab("carte");
+    loadWikiPhotos();
+    hideSplash();
+
+    // Coffre GitHub (S-V2-SYNC) : APRÈS le premier rendu, jamais attendu — un réseau muet ne
+    // doit pas retenir l'écran. Autorisé seulement une fois les données locales chargées ;
+    // ce qu'il rapporte redessine l'app (événement sr-sync-changed).
+    setSyncReady();
+    runSync().catch((err) => console.warn("Sync boot :", err));
+
+    // Lien de partage (S-V2-PARTAGE) : après la restauration d'une session en cours (une
+    // rando déjà commencée prime), la modale d'import se propose si l'URL en porte un.
+    checkIncomingShare();
+    started = true;
+  } finally {
+    // Échec : l'écran de chargement propose « Réessayer » (cf. index.html).
+    if (!started) window.srBootFailed?.();
   }
+}
 
-  loadWikiPhotos();
-  hideSplash();
-
-  // Lien de partage (S-V2-PARTAGE) : après la restauration d'une session en cours (une
-  // rando déjà commencée prime), la modale d'import se propose si l'URL en porte un.
-  checkIncomingShare();
-});
+boot();
