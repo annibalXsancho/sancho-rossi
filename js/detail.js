@@ -19,7 +19,7 @@ import { createRouteWeather } from "./hikeweather.js";
 import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
-import { SAC_LABEL, computeLoss, cumulativeKm } from "./metrics.js";
+import { SAC_LABEL, computeLoss, cumulativeKm, fmtDuration } from "./metrics.js";
 import { openOutingForm, outingsSectionHtml } from "./outings.js";
 import { touchPrefs } from "./sync.js";
 import { shareTrail } from "./share.js";
@@ -1120,12 +1120,8 @@ function bindSunMode(view, trail, fly) {
   function showDepart() {
     const h = hikeHours();
     const dep = Number(timeEl.value);
-    // Durée écrite en heures ici, et non via `fmtDuration` : au-delà de 9 h celle-ci bascule
-    // en jours (« 1 j (est.) »), ce qui contredirait le « 05 h 00 → 14 h 43 » de la même
-    // ligne — le survol, lui, déroule une seule journée de marche.
-    const walk = `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
     departEl.textContent =
-      `Départ ${clockLabel(dep)} → arrivée ≈ ${clockLabel(dep + h * 60)} · ${walk} de marche`;
+      `Départ ${clockLabel(dep)} → arrivée ≈ ${clockLabel(dep + h * 60)} · ${fmtDuration(h)} de marche`;
   }
 
   // Bornes du curseur = la journée utile. Laisser glisser en pleine nuit ne montrerait

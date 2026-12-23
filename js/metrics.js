@@ -66,9 +66,12 @@ export function refreshDuration(t, eles = t.eles) {
   t.duration = fmtDuration(hikeHours(t.distance, gain, loss));
 }
 
+// Toujours en heures de marche, même au-delà d'une journée : le découpage en jours
+// dépend du marcheur, pas d'une division. L'arrondi porte sur les minutes totales
+// (jamais « 3 h 60 »).
 export function fmtDuration(h) {
-  if (h < 9) return `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
-  return `${Math.round(h / 7)} j (est.)`;
+  const min = Math.round(h * 60);
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
 }
 
 // Distances cumulées le long du tracé, en km. Indispensable dès qu'on raisonne « par
