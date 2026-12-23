@@ -3503,6 +3503,7 @@ body.primal-active .nav-fabs { display: none; }
 }
 .packs-list { display: flex; flex-direction: column; }
 .pack-row {
+  flex-wrap: wrap;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -3510,7 +3511,7 @@ body.primal-active .nav-fabs { display: none; }
   padding: 10px 0;
   border-top: 1px solid var(--hairline);
 }
-.pack-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.pack-info { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 220px; }
 .pack-info strong { font-size: 13.5px; }
 .pack-info .muted { font-size: 12px; }
 /* Badge « zone » / « interrompu » et rangées de reprise (S-V2-PACKS-ZONE) */
