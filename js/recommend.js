@@ -4,7 +4,7 @@
 import { state, allTrails } from "./state.js";
 import { cardHTML } from "./trails.js";
 import { fetchRetry } from "./net.js";
-import { emptyState } from "./icons.js";
+import { emptyState, icon } from "./icons.js";
 
 const MONTHS = {
   janvier: 1, février: 2, fevrier: 2, mars: 3, avril: 4, mai: 5, juin: 6,
@@ -14,13 +14,13 @@ const MONTHS = {
 
 // Code WMO → icône + score de confort (sec/ensoleillé haut, pluie/neige/orage bas).
 const WMO_SIMPLE = [
-  [[0, 1], "☀️", 3], [[2], "🌤", 2], [[3], "☁️", 1], [[45, 48], "🌫", 0],
-  [[51, 53, 55, 56, 57], "🌦", -1], [[61, 63, 65, 66, 67, 80, 81, 82], "🌧", -3],
-  [[71, 73, 75, 77, 85, 86], "🌨", -4], [[95, 96, 99], "⛈", -5],
+  [[0, 1], "sun", 3], [[2], "cloudSun", 2], [[3], "cloud", 1], [[45, 48], "fog", 0],
+  [[51, 53, 55, 56, 57], "rain", -1], [[61, 63, 65, 66, 67, 80, 81, 82], "rain", -3],
+  [[71, 73, 75, 77, 85, 86], "snow", -4], [[95, 96, 99], "storm", -5],
 ];
 function wxInfo(code) {
   const f = WMO_SIMPLE.find(([codes]) => codes.includes(code));
-  return f ? { icon: f[1], score: f[2] } : { icon: "❓", score: 0 };
+  return f ? { icon: icon(f[1]), score: f[2] } : { icon: icon("unknown"), score: 0 };
 }
 
 // Fenêtre de saison conseillée depuis le champ periode (« Fin juin à fin septembre »).

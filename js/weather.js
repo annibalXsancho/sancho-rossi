@@ -1,4 +1,5 @@
 // Sancho Rossi — météo Open-Meteo : 7 jours + heure par heure + météo sur la route
+import { icon } from "./icons.js";
 import { esc } from "./escape.js";
 import { trackOf } from "./state.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
@@ -7,21 +8,21 @@ import { fetchRetry } from "./net.js";
 const weatherCache = new Map();
 
 const WMO = [
-  [[0], "☀️", "Ciel clair"],
-  [[1, 2], "🌤", "Peu nuageux"],
-  [[3], "☁️", "Couvert"],
-  [[45, 48], "🌫", "Brouillard"],
-  [[51, 53, 55, 56, 57], "🌦", "Bruine"],
-  [[61, 63, 65, 66, 67], "🌧", "Pluie"],
-  [[71, 73, 75, 77, 85, 86], "🌨", "Neige"],
-  [[80, 81, 82], "🌧", "Averses"],
-  [[95, 96, 99], "⛈", "Orage"],
+  [[0], "sun", "Ciel clair"],
+  [[1, 2], "cloudSun", "Peu nuageux"],
+  [[3], "cloud", "Couvert"],
+  [[45, 48], "fog", "Brouillard"],
+  [[51, 53, 55, 56, 57], "rain", "Bruine"],
+  [[61, 63, 65, 66, 67], "rain", "Pluie"],
+  [[71, 73, 75, 77, 85, 86], "snow", "Neige"],
+  [[80, 81, 82], "rain", "Averses"],
+  [[95, 96, 99], "storm", "Orage"],
 ];
 
 // Exporté : hikeweather.js (S-METEO) réutilise la même table WMO → icônes.
 export function wmoInfo(code) {
   const found = WMO.find(([codes]) => codes.includes(code));
-  return found ? { icon: found[1], label: found[2] } : { icon: "❓", label: "—" };
+  return found ? { icon: icon(found[1]), label: found[2] } : { icon: icon("unknown"), label: "—" };
 }
 
 async function fetchWeather(trail) {
@@ -43,15 +44,15 @@ function renderHourly(el, data, dayIndex) {
   const rows = [];
   for (let h = 5; h <= 21; h++) {
     const i = dayIndex * 24 + h;
-    const { icon } = wmoInfo(data.hourly.weather_code[i]);
+    const { icon: ico } = wmoInfo(data.hourly.weather_code[i]);
     rows.push(`
       <div class="hour-row">
         <span class="hour-h">${String(h).padStart(2, "0")} h</span>
-        <span class="hour-icon">${icon}</span>
+        <span class="hour-icon">${ico}</span>
         <span class="hour-t">${Math.round(data.hourly.temperature_2m[i])}°</span>
-        <span class="hour-rain ${data.hourly.precipitation[i] >= 1 ? "warn" : ""}">💧 ${data.hourly.precipitation[i].toFixed(1)}</span>
-        <span class="hour-cloud">☁️ ${data.hourly.cloud_cover[i]} %</span>
-        <span class="hour-wind">💨 ${Math.round(data.hourly.wind_speed_10m[i])}</span>
+        <span class="hour-rain ${data.hourly.precipitation[i] >= 1 ? "warn" : ""}">${icon("drop")} ${data.hourly.precipitation[i].toFixed(1)}</span>
+        <span class="hour-cloud">${icon("cloud")} ${data.hourly.cloud_cover[i]} %</span>
+        <span class="hour-wind">${icon("wind")} ${Math.round(data.hourly.wind_speed_10m[i])}</span>
       </div>`);
   }
   el.innerHTML = rows.join("");
@@ -61,14 +62,14 @@ function renderWeatherInto(el, data) {
   const daily = data.daily;
   const days = daily.time.map((iso, i) => {
     const d = new Date(iso);
-    const { icon, label } = wmoInfo(daily.weather_code[i]);
+    const { icon: ico, label } = wmoInfo(daily.weather_code[i]);
     const rain = daily.precipitation_sum[i];
     return `
       <button class="weather-day ${rain >= 5 ? "weather-alert" : ""} ${i === 0 ? "active" : ""}" data-day="${i}">
         <div class="weather-date">${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</div>
-        <div class="weather-icon" title="${label}">${icon}</div>
+        <div class="weather-icon" title="${label}">${ico}</div>
         <div class="weather-temp">${Math.round(daily.temperature_2m_max[i])}° <span>/ ${Math.round(daily.temperature_2m_min[i])}°</span></div>
-        <div class="weather-rain">💧 ${rain.toFixed(1)} mm</div>
+        <div class="weather-rain">${icon("drop")} ${rain.toFixed(1)} mm</div>
       </button>`;
   });
   el.innerHTML = `
@@ -199,7 +200,7 @@ function bindRouteWeather(trail, container) {
       return;
     }
     btn.disabled = true;
-    btn.textContent = "⏳";
+    btn.textContent = "…";
     try {
       const origin = myPos || (await geocodeCity(originText));
       const { steps, distKm, durMin } = await routeWeather(trail, origin, departISO);
@@ -209,10 +210,10 @@ function bindRouteWeather(trail, container) {
           <span class="route-eta">${s.eta.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
           <span class="route-ico" title="${s.label}">${s.icon}</span>
           <span class="route-t">${s.temp}°</span>
-          <span class="route-rain ${s.rain >= 0.5 ? "warn" : ""}">💧 ${s.rain.toFixed(1)} mm</span>
+          <span class="route-rain ${s.rain >= 0.5 ? "warn" : ""}">${icon("drop")} ${s.rain.toFixed(1)} mm</span>
         </div>`).join("");
       resultEl.innerHTML = `
-        <p class="route-summary">🚗 ${esc(origin.label)} → ${esc(trail.location)} :
+        <p class="route-summary">${icon("road")} ${esc(origin.label)} → ${esc(trail.location)} :
         <strong>${distKm} km · ${Math.floor(durMin / 60)} h ${String(durMin % 60).padStart(2, "0")}</strong></p>
         ${rows}
         <p class="muted">Conditions prévues à l'heure de passage estimée à chaque point du trajet (OSRM + Open-Meteo).</p>`;
@@ -257,7 +258,7 @@ export async function loadWeatherTab(trail, el) {
     if (snap?.data) {
       renderWeatherInto(el, snap.data);
       el.insertAdjacentHTML("afterbegin",
-        `<p class="wx-snapshot">📦 Snapshot enregistré le ${new Date(snap.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · hors-ligne. « Météo sur la route » nécessite une connexion.</p>`);
+        `<p class="wx-snapshot">${icon("download")} Prévisions enregistrées le ${new Date(snap.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · hors-ligne. « Météo sur la route » nécessite une connexion.</p>`);
       return;
     }
     el.innerHTML = `<p class="muted">Prévisions indisponibles (${err.message}). Vérifiez la connexion internet.</p>`;

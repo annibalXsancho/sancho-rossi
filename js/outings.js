@@ -4,6 +4,7 @@
 // séparé (pas un champ du tracé, cf. storage.js v5) : cycle de vie propre, et les
 // futures alertes météo par sortie (S-V2-VIGIE-B, backlog) pourront lister les
 // sorties datées sans charger les tracés (potentiellement lourds).
+import { icon } from "./icons.js";
 import { state, getTrail, outingsFor, upcomingOutings } from "./state.js";
 import { loadOutings, putOuting, delOuting, delPackMeta } from "./storage.js";
 import { cumulativeKm, hikeHours, fmtDuration } from "./metrics.js";
@@ -138,10 +139,10 @@ export function renderOutingsBlock() {
       <div class="outing-item" data-id="${o.id}" data-trail="${o.trailId}">
         <div class="outing-item-main">
           <div class="outing-item-date">${dateLabel}</div>
-          <div class="outing-item-name">${escapeHtml(trail?.name || "Itinéraire supprimé")}${vigie ? ` <span class="pill pill-difficile outing-alert" title="${escapeHtml(vigie.reason)}">⚠ météo dégradée</span>` : ""}</div>
+          <div class="outing-item-name">${escapeHtml(trail?.name || "Itinéraire supprimé")}${vigie ? ` <span class="pill pill-difficile outing-alert" title="${escapeHtml(vigie.reason)}">${icon("alert")} météo dégradée</span>` : ""}</div>
           ${o.note ? `<div class="outing-item-note">${escapeHtml(o.note.length > 80 ? o.note.slice(0, 80) + "…" : o.note)}</div>` : ""}
         </div>
-        <button class="btn-ghost outing-item-del" data-del="${o.id}" title="Annuler la réservation" aria-label="Annuler la réservation">🗑</button>
+        <button class="btn-ghost outing-item-del" data-del="${o.id}" title="Annuler la réservation" aria-label="Annuler la réservation">${icon("trash")}</button>
       </div>`;
   }).join("");
 }

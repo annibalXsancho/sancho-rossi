@@ -93,13 +93,13 @@ export function dialSvg(profile, path, nowMin = null) {
   }
   const paths = runs
     .filter((r) => r.lit && r.pts.length > 1)
-    .map((r) => poly(r.pts, "#ffb02e", 2.6))
+    .map((r) => poly(r.pts, "#f5f5f5", 2.6))
     .join("");
 
   const cur = nowMin == null ? null : path.reduce(
     (best, p) => (best == null || Math.abs(p.min - nowMin) < Math.abs(best.min - nowMin) ? p : best), null);
   const dot = cur
-    ? (([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${cur.lit ? "#ffb02e" : "#8a8a92"}"
+    ? (([x, y]) => `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="4.5" fill="${cur.lit ? "#f5f5f5" : "#8a8a92"}"
          stroke="rgba(9,9,11,.75)" stroke-width="2"/>`)(polar(cur.az, cur.alt))
     : "";
 
@@ -112,7 +112,7 @@ export function dialSvg(profile, path, nowMin = null) {
 
   return `<svg class="sun-dial" viewBox="0 0 ${DIAL} ${DIAL}" role="img"
     aria-label="Course du soleil et silhouette du relief vues de ce point">
-    <circle cx="${DIAL / 2}" cy="${DIAL / 2}" r="${DR}" fill="rgba(120,170,230,.10)"/>
+    <circle cx="${DIAL / 2}" cy="${DIAL / 2}" r="${DR}" fill="rgba(255,255,255,.08)"/>
     <circle cx="${DIAL / 2}" cy="${DIAL / 2}" r="${(DR * (90 - 30)) / (90 - ALT_MIN)}"
             fill="none" stroke="rgba(255,255,255,.10)" stroke-dasharray="2 4"/>
     ${full}

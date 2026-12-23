@@ -1,4 +1,5 @@
 // Sancho Rossi — fiche itinéraire (page plein écran, façon AllTrails) + vue 3D + profil
+import { icon } from "./icons.js";
 import { esc } from "./escape.js";
 import { state, catalogTrails, getTrail, trackOf, sampleTrack, haversineKm, saveNote, outingsFor, estDurationH } from "./state.js";
 import { ensureElevation } from "./api.js";
@@ -74,13 +75,13 @@ const poiProfileMarkers = (t) =>
 // tracé pour le profil doit passer au travers).
 function addPoiMarkers(mapInstance, t, { tooltips = false } = {}) {
   trailMarks(t).forEach((p) => {
-    const element = makeIcon("plan-annot plan-annot-sm", `<span class="plan-annot-i">${annotKind(p.kind).icon}</span>`);
+    const element = makeIcon("plan-annot plan-annot-sm", `<span class="plan-annot-i">${icon(annotKind(p.kind).icon)}</span>`);
     const marker = domMarker(p.lat, p.lon, { element }).addTo(mapInstance);
     if (p.id) markHandles.push({ id: p.id, marker });
     if (tooltips) {
       marker.setPopup(
         new maplibregl.Popup({ className: "map-popup", offset: 14, closeButton: false })
-          .setHTML(`<div class="popup-title">${annotKind(p.kind).icon} ${escapeHtml(p.note || annotKind(p.kind).label)}</div>`)
+          .setHTML(`<div class="popup-title">${icon(annotKind(p.kind).icon)} ${escapeHtml(p.note || annotKind(p.kind).label)}</div>`)
       );
     } else {
       element.style.pointerEvents = "none";
@@ -99,7 +100,7 @@ function bivouacNightHtml(t) {
   const moon = moonPhase(now);
   const { sunset, sunrise } = sunTimes(t.center[0], t.center[1], now);
   if (!sunset) return "";
-  return `<br><span class="muted">${moon.emoji} ${moon.name} · coucher ${sunset.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${sunrise ? ` · lever ${sunrise.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>`;
+  return `<br><span class="muted">${icon("moon")} ${moon.name} · coucher ${sunset.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${sunrise ? ` · lever ${sunrise.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>`;
 }
 
 function poisSectionHtml(t) {
@@ -118,7 +119,7 @@ function poisSectionHtml(t) {
         p.field ? `posé le ${markDate(p.ts)}` : null,
       ].filter(Boolean).join(" · ");
       return `<div class="annot-row static"${p.field ? ` data-mark="${p.id}"` : ""}>
-        <span class="annot-ic">${d.icon}</span>
+        <span class="annot-ic">${icon(d.icon)}</span>
         <div class="annot-body">
           <span class="annot-name">${escapeHtml(p.note || d.label)}</span>
           <span class="annot-meta">${escapeHtml(meta)}</span>
@@ -633,14 +634,14 @@ export function renderDetail(id) {
   detailContent.innerHTML = `
     <div class="detail-title-row">
       <h1 class="detail-title" id="detail-title">${escapeHtml(t.name)}</h1>
-      ${t.imported ? `<button class="detail-rename" id="btn-rename" title="Renommer" aria-label="Renommer l'itinéraire">✎</button>` : ""}
+      ${t.imported ? `<button class="detail-rename" id="btn-rename" title="Renommer" aria-label="Renommer l'itinéraire">${icon("pencil")}</button>` : ""}
     </div>
     <div class="detail-subline">
       ${t.imported ? `<span class="pill pill-gpx">${t.custom ? "Circuit personnel" : "GPX importé"}</span>`
         : t.osm ? `<span class="pill pill-gpx">Tracé balisé officiel · OSM</span>`
         : `<span class="pill pill-${esc(t.difficulty)}">${esc(t.difficulty)}</span><span class="pill pill-warn">tracé indicatif</span>`}
       <span class="pill">${esc(t.type)}</span>
-      ${t.bivouac ? `<span class="pill pill-bivouac">⛺ 2 jours · 1 nuit</span>` : ""}
+      ${t.bivouac ? `<span class="pill pill-bivouac">${icon("tent")} 2 jours · 1 nuit</span>` : ""}
       ${t.sac?.level ? `<span class="pill pill-sac" title="${t.sac.estimated ? "Cotation estimée (pente)" : "Cotation OSM"} · ${SAC_LABEL[t.sac.level] || ""}">${esc(t.sac.level)}${t.sac.estimated ? " (est.)" : ""}</span>` : ""}
       <span class="detail-location"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> ${esc(t.location)}</span>
     </div>
@@ -648,7 +649,7 @@ export function renderDetail(id) {
     <div class="detail-media">
       <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
         <div id="mini-map"></div>
-        <span class="mini-map-expand" aria-hidden="true">⤢</span>
+        <span class="mini-map-expand" aria-hidden="true">${icon("expand")}</span>
       </div>
       <div class="detail-side">
         <div class="side-profile" id="side-profile">
@@ -667,18 +668,18 @@ export function renderDetail(id) {
     </div>
 
     <div class="detail-actions">
-      <button class="btn btn-primary btn-lg" id="btn-follow">▶ Suivre ce tracé</button>
+      <button class="btn btn-primary btn-lg" id="btn-follow">${icon("play")} Suivre ce tracé</button>
       <div class="action-row">
-        <button class="btn ${faved ? "faved" : ""}" id="btn-detail-fav">${faved ? "♥ Enregistré" : "♡ Sauvegarder"}</button>
+        <button class="btn ${faved ? "faved" : ""}" id="btn-detail-fav">${faved ? "Enregistré" : "Sauvegarder"}</button>
         <button class="btn" id="btn-itinerary"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 5-5 2v12l5-2 6 2 5-2V5l-5 2z"/><path d="M9 5v12M15 7v12"/></svg> Voir sur la carte</button>
         <button class="btn ${hasPack(id) && !packInfo(id).incomplete ? "faved" : ""}" id="btn-offline">${packLabel(id)}</button>
-        <button class="btn ${outingsFor(id).length ? "faved" : ""}" id="btn-plan-outing">${outingsFor(id).length ? "📅 Sortie planifiée" : "📅 Réserver une sortie"}</button>
+        <button class="btn ${outingsFor(id).length ? "faved" : ""}" id="btn-plan-outing">${outingsFor(id).length ? "Sortie planifiée" : "Réserver une sortie"}</button>
       </div>
       <div class="action-row action-row-minor">
-        <button class="btn-ghost" id="btn-gpx">⤓ GPX</button>
-        <button class="btn-ghost" id="btn-share-link">↗ Partager le lien</button>
+        <button class="btn-ghost" id="btn-gpx">GPX</button>
+        <button class="btn-ghost" id="btn-share-link">Partager le lien</button>
         <button class="btn-ghost" id="btn-safety"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg> Plan de marche</button>
-        ${t.imported ? `<button class="btn-ghost btn-ghost-danger" id="btn-delete-gpx">🗑 Supprimer</button>` : ""}
+        ${t.imported ? `<button class="btn-ghost btn-ghost-danger" id="btn-delete-gpx">Supprimer</button>` : ""}
       </div>
     </div>
 
@@ -696,9 +697,9 @@ export function renderDetail(id) {
       ${t.eau !== "—" ? `
       <h3 class="section-title">Infos terrain</h3>
       <div class="terrain-list">
-        <div class="terrain-item"><span class="terrain-icon">💧</span><div><strong>Eau</strong><br>${esc(t.eau)}</div></div>
-        <div class="terrain-item"><span class="terrain-icon">⛺</span><div><strong>Bivouac</strong><br>${esc(t.bivouacSpot)}${bivouacNightHtml(t)}</div></div>
-        <div class="terrain-item"><span class="terrain-icon">🗓</span><div><strong>Période conseillée</strong><br>${esc(t.periode)}</div></div>
+        <div class="terrain-item"><span class="terrain-icon">${icon("drop")}</span><div><strong>Eau</strong><br>${esc(t.eau)}</div></div>
+        <div class="terrain-item"><span class="terrain-icon">${icon("tent")}</span><div><strong>Bivouac</strong><br>${esc(t.bivouacSpot)}${bivouacNightHtml(t)}</div></div>
+        <div class="terrain-item"><span class="terrain-icon">${icon("calendar")}</span><div><strong>Période conseillée</strong><br>${esc(t.periode)}</div></div>
       </div>` : ""}
       ${poisSectionHtml(t)}
       ${outingsSectionHtml(t)}
@@ -723,11 +724,11 @@ export function renderDetail(id) {
       <div class="viewer3d-intro">
         <p class="muted">Le tracé posé sur le relief réel. Deux doigts (ou clic droit) pour incliner et
         pivoter, pincer pour zoomer — ou laissez le survol vous emmener d'un bout à l'autre.</p>
-        <button class="btn btn-primary" id="btn-load-3d">▶ Afficher le relief</button>
+        <button class="btn btn-primary" id="btn-load-3d">Afficher le relief</button>
       </div>
       <div id="viewer3d" class="viewer3d hidden"></div>
       <div id="progress-row" class="progress-row hidden">
-        <button class="btn f3d-play" id="btn-flyover" type="button">▶ Survol</button>
+        <button class="btn f3d-play" id="btn-flyover" type="button">Survol</button>
         <input type="range" id="track-progress" min="0" max="1000" value="0"
                aria-label="Position sur le tracé" />
         <span id="progress-info" class="progress-info">départ</span>
@@ -735,7 +736,7 @@ export function renderDetail(id) {
           <button class="btn-ghost f3d-layer active" data-layer="satellite" type="button">Satellite</button>
           <button class="btn-ghost f3d-layer" data-layer="topo" type="button">Topo</button>
         </div>
-        <button class="btn f3d-sun" id="btn-sun" type="button" aria-pressed="false">☀ Soleil</button>
+        <button class="btn f3d-sun" id="btn-sun" type="button" aria-pressed="false">Soleil</button>
       </div>
       <div class="sun-row hidden" id="sun-row">
         <div class="sun-controls">
@@ -845,7 +846,7 @@ export function renderDetail(id) {
           )
           .join("")
       : `<p class="muted">Aucun tracé officiel du catalogue à moins de 12 km —
-         utilisez « 🔎 Sentiers de la zone » sur la carte.</p>`;
+         utilisez « Charger les randos de cette zone » sur la carte.</p>`;
     nearbyEl.querySelectorAll(".osm-item").forEach((el) =>
       el.addEventListener("click", () => { renderDetail(el.dataset.id); state.selectedId = el.dataset.id; })
     );
@@ -949,7 +950,7 @@ export function renderDetail(id) {
 async function load3D(trail) {
   const intro = document.querySelector(".viewer3d-intro");
   const container = document.getElementById("viewer3d");
-  intro.querySelector("#btn-load-3d").textContent = "⏳ Chargement du relief…";
+  intro.querySelector("#btn-load-3d").textContent = "Chargement du relief…";
   try {
     const eles = await ensureElevation(trail).catch(() => null);
     const { open } = await import("./fiche3d.js");
@@ -979,7 +980,7 @@ async function load3D(trail) {
         slider.value = Math.round(r.f * 1000);
         show(r);
         fly.onFrame?.(r);
-        if (!r.playing) { playBtn.textContent = "▶ Survol"; fly.onStop?.(); }
+        if (!r.playing) { playBtn.textContent = "Survol"; fly.onStop?.(); }
       },
     });
     window.SR3D = view;
@@ -989,21 +990,21 @@ async function load3D(trail) {
     slider.value = 0;
     slider.addEventListener("input", () => {
       const was = view.playing();
-      playBtn.textContent = "▶ Survol";
+      playBtn.textContent = "Survol";
       show(view.setProgress(Number(slider.value) / 1000));
       if (was) fly.onStop?.(); // une seule fois, à la coupure — pas à chaque cran du glissé
     });
     playBtn.addEventListener("click", async () => {
-      if (view.playing()) { view.pause(); playBtn.textContent = "▶ Survol"; fly.onStop?.(); return; }
+      if (view.playing()) { view.pause(); playBtn.textContent = "Survol"; fly.onStop?.(); return; }
       // Le mode soleil pré-calcule sa course avant de lâcher le survol : la payer en vol
       // hacherait l'animation (cf. prepareCourse dans sunview.js).
       if (fly.beforePlay) {
         playBtn.disabled = true;
-        playBtn.textContent = "⏳ Course du soleil…";
+        playBtn.textContent = "Course du soleil…";
         try { await fly.beforePlay(); } catch { /* le survol part quand même, soleil figé */ }
         playBtn.disabled = false;
       }
-      playBtn.textContent = view.toggle() ? "⏸ Pause" : "▶ Survol";
+      playBtn.textContent = view.toggle() ? "Pause" : "Survol";
     });
     row.querySelectorAll(".f3d-layer").forEach((b) => {
       b.addEventListener("click", () => {
@@ -1014,7 +1015,7 @@ async function load3D(trail) {
     bindSunMode(view, trail, fly);
     show(view.setProgress(0));
   } catch (err) {
-    intro.querySelector("#btn-load-3d").textContent = "▶ Réessayer";
+    intro.querySelector("#btn-load-3d").textContent = "Réessayer";
     toast(`Vue 3D indisponible : ${err.message}`, { type: "error" });
   }
 }
@@ -1183,7 +1184,7 @@ function bindSunMode(view, trail, fly) {
 
   async function enable() {
     btn.disabled = true;
-    btn.textContent = "⏳ Relief…";
+    btn.textContent = "Relief…";
     try {
       const mod = await import("./sunview.js");
       sunFmt = { hhmm: mod.hhmm, duration: mod.duration, towards: mod.towards };
@@ -1218,7 +1219,7 @@ function bindSunMode(view, trail, fly) {
       toast(`Soleil indisponible : ${err.message}`, { type: "error" });
     } finally {
       btn.disabled = false;
-      btn.textContent = "☀ Soleil";
+      btn.textContent = "Soleil";
     }
   }
 
@@ -1241,7 +1242,7 @@ function bindSunMode(view, trail, fly) {
     if (!sun) return;
     // Régler l'heure de départ pendant un survol, ce serait deux pilotes sur la même
     // horloge : le survol s'arrête, comme il le fait déjà quand on glisse la jauge.
-    if (view.playing()) { view.pause(); if (playBtn) playBtn.textContent = "▶ Survol"; }
+    if (view.playing()) { view.pause(); if (playBtn) playBtn.textContent = "Survol"; }
     showDepart();
     clearTimeout(timer);
     timer = setTimeout(apply, 60);
@@ -1260,8 +1261,8 @@ function bindSunMode(view, trail, fly) {
 }
 
 function packLabel(id) {
-  if (!hasPack(id)) return "⤓ Terrain";
-  return packInfo(id).incomplete ? "Pack incomplet — reprendre" : "✓ Hors-ligne";
+  if (!hasPack(id)) return "Télécharger hors-ligne";
+  return packInfo(id).incomplete ? "Pack incomplet — reprendre" : "Hors-ligne prêt";
 }
 
 // Téléchargement d'un pack « pour le terrain » depuis la fiche. La fiche peut se
@@ -1278,12 +1279,12 @@ async function downloadPack(t, id) {
     const b = document.getElementById("btn-offline");
     if (b) { b.disabled = true; b.textContent = text; }
   };
-  setBtn("⏳ Préparation…");
+  setBtn("Préparation…");
   try {
     const entry = await buildPack(t, depth, (p) => {
-      if (p.phase === "tiles") setBtn(`⏳ Carte ${Math.round((p.done / p.total) * 100) || 0} %`);
-      else if (p.phase === "poi") setBtn("⏳ Points d'intérêt…");
-      else if (p.phase === "weather") setBtn("⏳ Météo…");
+      if (p.phase === "tiles") setBtn(`Carte ${Math.round((p.done / p.total) * 100) || 0} %`);
+      else if (p.phase === "poi") setBtn("Points d'intérêt…");
+      else if (p.phase === "weather") setBtn("Météo…");
     });
     const b = document.getElementById("btn-offline");
     const warning = packWarning(entry);

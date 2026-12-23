@@ -7,6 +7,7 @@
 // second sélecteur de date, cf. évènement `sr:depart-changed` (hikeweather.js).
 //
 // Badges actifs seulement : une belle journée n'affiche rien (règle CLAUDE.md).
+import { icon } from "./icons.js";
 import { state, trackOf } from "./state.js";
 import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
@@ -118,34 +119,34 @@ function computeBadges({ wdata, aq, samples, tl, depart }) {
   });
 
   if (snowAboveM != null) {
-    badges.push({ icon: "❄", text: `Neige probable au-dessus de ~${Math.round(snowAboveM / 50) * 50} m`, level: "warn" });
+    badges.push({ icon: "snow", text: `Neige probable au-dessus de ~${Math.round(snowAboveM / 50) * 50} m`, level: "warn" });
   }
   if (rainPast3d >= MUD_RAIN_MM) {
-    badges.push({ icon: "🥾", text: "Boue probable après les pluies récentes", level: "warn" });
+    badges.push({ icon: "mud", text: "Boue probable après les pluies récentes", level: "warn" });
   }
   if (maxTemp >= HEAT_C) {
-    badges.push({ icon: "🥵", text: `Canicule — jusqu'à ${Math.round(maxTemp)}°, pensez à l'eau`, level: "danger" });
+    badges.push({ icon: "thermometer", text: `Canicule — jusqu'à ${Math.round(maxTemp)}°, pensez à l'eau`, level: "danger" });
   }
   if (minTemp <= FREEZE_C) {
-    badges.push({ icon: "🥶", text: `Gel possible — jusqu'à ${Math.round(minTemp)}°`, level: "warn" });
+    badges.push({ icon: "thermometer", text: `Gel possible — jusqu'à ${Math.round(minTemp)}°`, level: "warn" });
   }
   if (stormHour) {
-    badges.push({ icon: "⚡", text: `Orages probables dès ${fmtHM(stormHour)}`, level: "danger" });
+    badges.push({ icon: "storm", text: `Orages probables dès ${fmtHM(stormHour)}`, level: "danger" });
   }
   if (maxUv >= UV_HIGH) {
-    badges.push({ icon: "☀", text: `UV élevé (indice ${Math.round(maxUv)}) — crème et lunettes`, level: "warn" });
+    badges.push({ icon: "sun", text: `UV élevé (indice ${Math.round(maxUv)}) — crème et lunettes`, level: "warn" });
   }
   if (aq) {
     const aqi = aq.hourly?.european_aqi?.find((v) => v != null);
     if (aqi != null && aqi > AQI_POOR) {
-      badges.push({ icon: "🌫", text: `Qualité de l'air dégradée (indice ${Math.round(aqi)})`, level: "warn" });
+      badges.push({ icon: "fog", text: `Qualité de l'air dégradée (indice ${Math.round(aqi)})`, level: "warn" });
     }
     const pollenMax = Math.max(
       ...(["birch_pollen", "grass_pollen", "ragweed_pollen"]
         .map((k) => aq.hourly?.[k]?.find((v) => v != null) ?? 0))
     );
     if (pollenMax >= POLLEN_HIGH) {
-      badges.push({ icon: "🤧", text: "Pollens élevés", level: "warn" });
+      badges.push({ icon: "leaf", text: "Pollens élevés", level: "warn" });
     }
   }
   return badges;
@@ -172,7 +173,7 @@ const LEVEL_CLASS = { warn: "pill-warn", danger: "pill-difficile" };
 function renderBadges(badges) {
   if (!badges.length) return "";
   return `<div class="cond-badges">${badges
-    .map((b) => `<span class="pill ${LEVEL_CLASS[b.level] || ""}" title="${b.text}">${b.icon} ${b.text}</span>`)
+    .map((b) => `<span class="pill ${LEVEL_CLASS[b.level] || ""}" title="${b.text}">${icon(b.icon)} ${b.text}</span>`)
     .join("")}</div>`;
 }
 

@@ -17,6 +17,7 @@
 //
 // Le rendu est fait à la largeur MESURÉE (pas de `preserveAspectRatio="none"`) : le
 // non-uniforme étirait les textes et les traits. ResizeObserver redessine au besoin.
+import { iconPaths } from "./icons.js";
 import { sampleTrack } from "./state.js";
 import { cumulativeKm } from "./metrics.js";
 import { surfaceBands, surfaceTotals, SURFACE_LABEL, SURFACE_HINT } from "./surface.js";
@@ -202,7 +203,7 @@ export function createProfile(container, {
         const mi = indexAtKm(km, m.km);
         const mx = xOf(km[mi]).toFixed(1), my = yOf(eles[mi]);
         return `<line class="prof-mark-line" x1="${mx}" y1="${my.toFixed(1)}" x2="${mx}" y2="${plotBot}" vector-effect="non-scaling-stroke" />` +
-          `<text class="prof-mark" x="${mx}" y="${(my - 7).toFixed(1)}" text-anchor="middle">${m.icon}<title>${esc(m.label || "")}</title></text>`;
+          `<g class="prof-mark" transform="translate(${(mx - 7).toFixed(1)} ${(my - 20).toFixed(1)}) scale(0.58)" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${iconPaths(m.icon)}<title>${esc(m.label || "")}</title></g>`;
       })
       .join("");
 

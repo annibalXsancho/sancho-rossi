@@ -130,7 +130,7 @@ function buildFromTrack(payload) {
     difficulty: "importé", type: "importé", days: null, bivouac: false,
     distance: dist, elevationGain: null, altMax: null, duration: "—",
     center: track[Math.floor(track.length / 2)],
-    gradient: "linear-gradient(135deg, #2d6a2f, #71b280)",
+    gradient: "linear-gradient(135deg, #1c1c1e, #55555a)",
     description: `Itinéraire reçu par lien de partage — ${dist} km (tracé simplifié pour le partage)` +
       (pois.length ? ` · ${pois.length} repère${pois.length > 1 ? "s" : ""}` : "") + ".",
     eau: "—", bivouacSpot: "—", periode: "—",

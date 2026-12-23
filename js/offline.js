@@ -6,6 +6,7 @@
 // le script ET décodables comme TEXTURES WebGL hors-ligne — ce que MapLibre exige et que
 // les réponses opaques de l'ère Leaflet interdisaient. Elles restent dans le Cache Storage
 // (bucket "sr-pack-<id>", servi par sw.js à l'URL) ; seules les métadonnées vont en IndexedDB.
+import { icon } from "./icons.js";
 import { esc } from "./escape.js";
 import { trackOf, getTrail } from "./state.js";
 import { fetchRetry } from "./net.js";
@@ -260,11 +261,11 @@ export async function packPoiLayer(id) {
   if (!poi?.length) return null;
   const group = markerGroup();
   for (const p of poi) {
-    const icon = POI_DEFS[p.kind].icon;
+    const pic = icon(POI_DEFS[p.kind].icon);
     group.add(
-      domMarker(p.lat, p.lon, { element: makeIcon("poi-marker", icon, 22) })
+      domMarker(p.lat, p.lon, { element: makeIcon("poi-marker", pic, 22) })
         .setPopup(new maplibregl.Popup({ className: "map-popup", offset: 14 })
-          .setHTML(`<div class="popup-title">${icon} ${esc(p.name)}</div>`))
+          .setHTML(`<div class="popup-title">${pic} ${esc(p.name)}</div>`))
     );
   }
   return group;

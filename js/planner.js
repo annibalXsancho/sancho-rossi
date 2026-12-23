@@ -13,6 +13,7 @@
 // Périmètre A : waypoints éditables, routage, métriques (dist / durée / D+ / D− /
 // SAC), sauvegarde first-class. Le profil interactif (survol lié à la carte, zoom au
 // glisser, coloration par revêtement) et annuler/refaire sont le périmètre B.
+import { icon } from "./icons.js";
 import { state, trackOf } from "./state.js";
 import { map, addMarker, drawTrack, domMarker, makeIcon, fitBoundsL } from "./map.js";
 import { toast } from "./toast.js";
@@ -156,7 +157,7 @@ function openAnnotCreate(latlng, presetNote = null) {
     `<div class="eyebrow annot-pop-title">Nouveau repère</div>` +
     `<div class="annot-kinds">` +
     Object.entries(ANNOT_KINDS)
-      .map(([k, d]) => `<button type="button" class="annot-kind" data-kind="${k}"><span>${d.icon}</span>${d.label}</button>`)
+      .map(([k, d]) => `<button type="button" class="annot-kind" data-kind="${k}"><span>${icon(d.icon)}</span>${d.label}</button>`)
       .join("") +
     `</div>`;
   div.addEventListener("click", (e) => {
@@ -190,7 +191,7 @@ function openAnnotEdit(a) {
   div.innerHTML =
     `<div class="annot-kinds annot-kinds-row">` +
     Object.entries(ANNOT_KINDS)
-      .map(([k, d]) => `<button type="button" class="annot-kind annot-kind-sm${k === a.kind ? " sel" : ""}" data-kind="${k}" title="${d.label}">${d.icon}</button>`)
+      .map(([k, d]) => `<button type="button" class="annot-kind annot-kind-sm${k === a.kind ? " sel" : ""}" data-kind="${k}" title="${d.label}" aria-label="${d.label}">${icon(d.icon)}</button>`)
       .join("") +
     `</div>` +
     `<input class="annot-note" type="text" maxlength="120" placeholder="${annotKind(a.kind).label} — ajouter une note…" value="${escapeHtml(a.note)}" />` +
@@ -208,7 +209,7 @@ function openAnnotEdit(a) {
       div.querySelectorAll("[data-kind]").forEach((b) => b.classList.toggle("sel", b.dataset.kind === a.kind));
       input.placeholder = `${annotKind(a.kind).label} — ajouter une note…`;
       const ic = marker.getElement().querySelector(".plan-annot-i");
-      if (ic) ic.textContent = annotKind(a.kind).icon;
+      if (ic) ic.innerHTML = icon(annotKind(a.kind).icon);
       renderAnnots();
       return;
     }
@@ -230,7 +231,7 @@ function removeAnnot(id) {
 }
 
 const annotIconEl = (a) =>
-  makeIcon("plan-annot", `<span class="plan-annot-i">${annotKind(a.kind).icon}</span>`);
+  makeIcon("plan-annot", `<span class="plan-annot-i">${icon(annotKind(a.kind).icon)}</span>`);
 
 function drawAnnots() {
   planner.annotMarkers.forEach((m) => m.remove());
@@ -299,7 +300,7 @@ function renderAnnots() {
           h != null ? `≈ ${fmtDuration(h)} de marche` : null,
         ].filter(Boolean).join(" · ");
         return `<div class="annot-row" data-a="${a.id}">
-          <span class="annot-ic">${d.icon}</span>
+          <span class="annot-ic">${icon(d.icon)}</span>
           <div class="annot-body">
             <span class="annot-name">${escapeHtml(a.note || d.label)}</span>
             ${meta ? `<span class="annot-meta">${escapeHtml(meta)}</span>` : ""}
@@ -676,8 +677,8 @@ function render(errMsg) {
   renderAnnots(); // le tracé a pu changer : km / temps de marche des repères à jour
   const status = el("plan-status");
   let msg = "";
-  if (planner.routing) msg = "⏳ routage…";
-  else if (planner.routed?.fallback) msg = `⚠ Routage indisponible — tracé en ligne droite. ${errMsg || ""}`.trim();
+  if (planner.routing) msg = "routage…";
+  else if (planner.routed?.fallback) msg = `Routage indisponible — tracé en ligne droite. ${errMsg || ""}`.trim();
   status.textContent = msg;
   status.classList.toggle("hidden", !msg);
   el("plan-save").disabled = !planner.routed || planner.routed.fallback || planner.routing;

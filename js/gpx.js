@@ -28,7 +28,7 @@ export function buildGPX(trail, marks = []) {
   const wptXml = marks
     .map((m) => {
       const k = ANNOT_KINDS[m.kind] ? m.kind : "note";
-      const label = annotKind(k).icon + " " + annotKind(k).label;
+      const label = annotKind(k).emoji + " " + annotKind(k).label;
       const ele = m.ele != null ? `<ele>${Math.round(m.ele)}</ele>` : "";
       const desc = m.note ? `<desc>${xmlEsc(m.note)}</desc>` : "";
       return `  <wpt lat="${m.lat}" lon="${m.lon}">${ele}<name>${xmlEsc(label)}</name>${desc}<sym>${k}</sym></wpt>`;

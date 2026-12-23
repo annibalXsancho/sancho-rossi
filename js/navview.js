@@ -128,7 +128,7 @@ function renderTrails() {
       `${esc(t.distance)} km`,
       g != null ? `${Math.round(g)} m D+` : null,
       t.duration && t.duration !== "—" ? esc(t.duration) : null,
-      hasPack(t.id) ? (packInfo(t.id).incomplete ? "pack incomplet" : "✓ hors-ligne") : null,
+      hasPack(t.id) ? (packInfo(t.id).incomplete ? "pack incomplet" : "hors-ligne") : null,
     ].filter(Boolean).join(" · ");
     return `
       <div class="itin-item" data-id="${t.id}">
@@ -141,7 +141,7 @@ function renderTrails() {
             <span class="muted">${stats}</span>
           </div>
           <div class="itin-right">
-            <button class="btn navview-go" data-go="${t.id}">▶ Suivre</button>
+            <button class="btn navview-go" data-go="${t.id}">Suivre</button>
             <div class="itin-quick" aria-hidden="true">
               <button class="itin-bubble" data-act="rename" aria-label="Renommer" title="Renommer">${ICON_PENCIL}</button>
               <button class="itin-bubble" data-act="edit" aria-label="Modifier le tracé" title="Modifier le tracé">${ICON_ROUTE}</button>

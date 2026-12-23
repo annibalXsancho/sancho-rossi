@@ -9,12 +9,12 @@
 import { cumulativeKm } from "./metrics.js";
 
 export const ANNOT_KINDS = {
-  sleep:  { icon: "🌙", label: "Nuit / bivouac" },
-  water:  { icon: "💧", label: "Point d'eau" },
-  danger: { icon: "⚠️", label: "Passage délicat" },
-  supply: { icon: "🛒", label: "Ravitaillement" },
-  view:   { icon: "📷", label: "Point de vue" },
-  note:   { icon: "📝", label: "Note" },
+  sleep:  { icon: "moon", emoji: "🌙", label: "Nuit / bivouac" },
+  water:  { icon: "drop", emoji: "💧", label: "Point d'eau" },
+  danger: { icon: "alert", emoji: "⚠️", label: "Passage délicat" },
+  supply: { icon: "cart", emoji: "🛒", label: "Ravitaillement" },
+  view:   { icon: "camera", emoji: "📷", label: "Point de vue" },
+  note:   { icon: "note", emoji: "📝", label: "Note" },
 };
 
 export const annotKind = (k) => ANNOT_KINDS[k] || ANNOT_KINDS.note;

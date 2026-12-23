@@ -3,6 +3,7 @@
 // et rendu GPU sont le socle d'Explorer (vague 2), de la vue de navigation et du terrain 3D.
 // Édition (planificateur, boucles) et cartes de fiche sont passées sous MapLibre au sprint B
 // (Leaflet retiré). Le sprint C ajoute le relief 3D togglable (raster-dem Terrarium).
+import { icon } from "./icons.js";
 import { esc } from "./escape.js";
 import { state, trackOf } from "./state.js";
 import { overpassFetch } from "./api.js";
@@ -326,7 +327,7 @@ const NAME_LAYERS = [
     classes: ["hamlet", "isolated_dwelling", "farm", "locality", "neighbourhood", "suburb", "island"],
     size: [[12, 10.5], [16, 13]], color: "rgba(255, 255, 255, 0.84)" },
   { id: "eau", from: "water_name", min: 9, font: "Noto Sans Italic",
-    size: [[9, 11], [15, 14]], color: "#a9cdea" },
+    size: [[9, 11], [15, 14]], color: "#d6d6d6" },
   // Sommets et COLS : l'altitude en seconde ligne. C'est l'étiquette la plus utile en
   // montagne et aucun fond raster du projet ne la porte.
   { id: "sommet", from: "mountain_peak", min: 11, classes: ["peak", "volcano", "saddle"],
@@ -1020,19 +1021,19 @@ export function buildLayersPanel(host) {
 // ---- Couches de points d'intérêt (Overpass) : eau, refuges, secours ----
 export const POI_DEFS = {
   water: {
-    icon: "💧",
+    icon: "drop",
     label: (t) => t.name || "Eau potable",
     query: (b) =>
       `node["amenity"="drinking_water"](${b});node["natural"="spring"]["drinking_water"="yes"](${b});`,
   },
   huts: {
-    icon: "🏠",
+    icon: "home",
     label: (t) => t.name || (t.tourism === "alpine_hut" ? "Refuge" : "Abri"),
     query: (b) =>
       `nwr["tourism"="alpine_hut"](${b});nwr["tourism"="wilderness_hut"](${b});nwr["amenity"="shelter"](${b});`,
   },
   rescue: {
-    icon: "⛑",
+    icon: "rescue",
     label: (t) => t.name || (t.emergency === "phone" ? "Borne SOS" : "Secours en montagne"),
     query: (b) => `nwr["emergency"="mountain_rescue"](${b});node["emergency"="phone"](${b});`,
   },
@@ -1071,7 +1072,7 @@ Object.keys(POI_DEFS).forEach((k) => {
 });
 
 function poiPopupHTML(def, tags, lat, lon) {
-  return `<div class="popup-title">${def.icon} ${esc(def.label(tags))}</div>
+  return `<div class="popup-title">${icon(def.icon)} ${esc(def.label(tags))}</div>
      <div class="popup-meta">${tags.ele ? `${esc(tags.ele)} m · ` : ""}${esc(tags.operator)}
      ${tags.opening_hours ? `<br>${esc(tags.opening_hours)}` : ""}</div>
      <div class="popup-meta"><a href="https://maps.google.com/?q=${lat},${lon}" target="_blank">Itinéraire vers ce point</a></div>`;
@@ -1099,7 +1100,7 @@ async function refreshPoi(kind) {
       const lon = el.lon ?? el.center?.lon;
       if (lat == null) return;
       const tags = el.tags || {};
-      const marker = domMarker(lat, lon, { element: makeIcon("poi-marker", def.icon, 22) })
+      const marker = domMarker(lat, lon, { element: makeIcon("poi-marker", icon(def.icon), 22) })
         .setPopup(new maplibregl.Popup({ className: "map-popup", offset: 14 })
           .setHTML(poiPopupHTML(def, tags, lat, lon)));
       // Planificateur ouvert : un point d'intérêt cliqué devient un point de passage
@@ -1146,7 +1147,7 @@ function hoverCardHTML(trail) {
       <div class="hover-photo" style="${url ? `background-image:url('${url}')` : `background-image:${trail.gradient}`}"></div>
       <div class="hover-body">
         <div class="hover-title">${esc(trail.name)}</div>
-        <div class="hover-meta">${esc(trail.distance)} km${gain ? ` · ${Math.round(gain)} m D+` : ""} · ${esc(trail.duration)}${trail.bivouac ? " · ⛺" : ""}</div>
+        <div class="hover-meta">${esc(trail.distance)} km${gain ? ` · ${Math.round(gain)} m D+` : ""} · ${esc(trail.duration)}${trail.bivouac ? " · bivouac" : ""}</div>
       </div>
     </div>`;
 }
@@ -1255,7 +1256,7 @@ async function fetchAccess(trail, el) {
   if (!state.lastPos) return;
   const key = `${trail.id}:${state.lastPos.lat.toFixed(3)},${state.lastPos.lon.toFixed(3)}`;
   if (!accessCache.has(key)) {
-    el.innerHTML = `<span class="muted">🏍 calcul de l'accès…</span>`;
+    el.innerHTML = `<span class="muted">Calcul de l'accès…</span>`;
     try {
       const dest = trackOf(trail)[0];
       const res = await fetchRetry(
@@ -1275,7 +1276,7 @@ async function fetchAccess(trail, el) {
     }
   }
   const a = accessCache.get(key);
-  el.innerHTML = `🏍 <strong>${a.km} km</strong> · ${Math.floor(a.min / 60)} h ${String(a.min % 60).padStart(2, "0")} de route depuis ma position`;
+  el.innerHTML = `${icon("road")} <strong>${a.km} km</strong> · ${Math.floor(a.min / 60)} h ${String(a.min % 60).padStart(2, "0")} de route depuis ma position`;
 }
 
 export function showPreview(trail) {
@@ -1288,7 +1289,7 @@ export function showPreview(trail) {
   document.getElementById("preview-title").textContent = trail.name;
   document.getElementById("preview-meta").innerHTML =
     `<strong>${esc(trail.distance)} km</strong> · ${gain ? `${Math.round(gain)} m D+ · ` : ""}` +
-    `<span class="preview-type">${esc(trail.type)}</span> · ${esc(trail.duration)}${trail.bivouac ? " · ⛺" : ""}`;
+    `<span class="preview-type">${esc(trail.type)}</span> · ${esc(trail.duration)}${trail.bivouac ? " · bivouac" : ""}`;
 
   const accessEl = document.getElementById("preview-access");
   if (state.lastPos) {
@@ -1548,7 +1549,7 @@ export function enableTerrainOn(mapInstance, { exaggeration = DEM_EXAGGERATION }
   // pas empêcher l'inclinaison (le cœur du rendu).
   try {
     mapInstance.setSky({
-      "sky-color": "#a7c7e8", "horizon-color": "#e6eef6", "fog-color": "#eef3f8",
+      "sky-color": "#b9b9bd", "horizon-color": "#e8e8ea", "fog-color": "#efeff1",
       "sky-horizon-blend": 0.7, "horizon-fog-blend": 0.6, "fog-ground-blend": 0.25,
     });
   } catch { /* ciel indisponible : le relief reste incliné, sans dégradé d'horizon */ }
@@ -1703,11 +1704,11 @@ export function initMap() {
       map.addSource(ACCURACY_SRC, { type: "geojson", data });
       map.addLayer({
         id: "lyr-accuracy-fill", type: "fill", source: ACCURACY_SRC,
-        paint: { "fill-color": "#2b7de0", "fill-opacity": 0.12 },
+        paint: { "fill-color": "#f5f5f5", "fill-opacity": 0.12 },
       });
       map.addLayer({
         id: "lyr-accuracy-line", type: "line", source: ACCURACY_SRC,
-        paint: { "line-color": "#2b7de0", "line-width": 1, "line-opacity": 0.7 },
+        paint: { "line-color": "#f5f5f5", "line-width": 1, "line-opacity": 0.7 },
       });
     });
   }

@@ -87,7 +87,7 @@ function parseRelation(rel) {
     altMax: null,
     duration: "—",
     center: track[Math.floor(track.length / 2)],
-    gradient: "linear-gradient(135deg, #4a5d8a, #8fa3cc)",
+    gradient: "linear-gradient(135deg, #222224, #6a6a70)",
     description:
       `Itinéraire balisé issu d'OpenStreetMap${tags.ref ? ` (réf. ${tags.ref})` : ""}` +
       `${tags.network ? `, réseau ${tags.network}` : ""}. Tracé réel relevé par la communauté — exportable en GPX.`,
@@ -189,7 +189,7 @@ async function loadZoneOnDemand() {
   const missing = cells.filter((c) => !fetchedZones.has(c.key) && !inFlight.has(c.key));
   let netOk = true;
   if (missing.length) {
-    setStatus("⏳ Chargement des randos de la zone…");
+    setStatus("Chargement des randos de la zone…");
     for (const cell of missing) netOk = (await loadCell(cell)) && netOk;
     renderLists();
   }

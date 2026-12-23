@@ -116,7 +116,7 @@ export async function ensureDriveTimes() {
     return;
   }
   driveBusy = true;
-  driveStatus(`⏳ Calcul des temps de route (${pending.length})…`);
+  driveStatus(`Calcul des temps de route (${pending.length})…`);
   try {
     const mins = await osrmTableMinutes(state.userPos, pending);
     pending.forEach((t, i) => driveCache.set(t.id, mins[i]));
@@ -216,7 +216,7 @@ export function initFilters() {
 
   // Temps de route depuis ma position (borné, OSRM Table à la demande).
   document.getElementById("filter-drive-pos").addEventListener("click", (e) => {
-    driveStatus("⏳ Localisation…");
+    driveStatus("Localisation…");
     navigator.geolocation?.getCurrentPosition(
       (pos) => {
         state.userPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };

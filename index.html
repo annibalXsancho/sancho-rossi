@@ -18,7 +18,7 @@
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=620" />
+  <link rel="stylesheet" href="css/style.css?v=622" />
   <script type="importmap">
     {
       "imports": {
@@ -31,51 +31,51 @@
         "./js/api.js": "./js/api.js?v=610",
         "./js/photos.js": "./js/photos.js?v=516",
         "./js/mapillary.js": "./js/mapillary.js?v=502",
-        "./js/weather.js": "./js/weather.js?v=610",
-        "./js/hikeweather.js": "./js/hikeweather.js?v=610",
-        "./js/map.js": "./js/map.js?v=620",
+        "./js/weather.js": "./js/weather.js?v=622",
+        "./js/hikeweather.js": "./js/hikeweather.js?v=622",
+        "./js/map.js": "./js/map.js?v=622",
         "./js/compass.js": "./js/compass.js?v=501",
-        "./js/filters.js": "./js/filters.js?v=600",
-        "./js/trails.js": "./js/trails.js?v=610",
-        "./js/gpx.js": "./js/gpx.js?v=610",
+        "./js/filters.js": "./js/filters.js?v=622",
+        "./js/trails.js": "./js/trails.js?v=622",
+        "./js/gpx.js": "./js/gpx.js?v=622",
         "./js/sharecodec.js": "./js/sharecodec.js?v=610",
-        "./js/detail.js": "./js/detail.js?v=610",
-        "./js/share.js": "./js/share.js?v=610",
-        "./js/catalog.js": "./js/catalog.js?v=610",
+        "./js/detail.js": "./js/detail.js?v=622",
+        "./js/share.js": "./js/share.js?v=622",
+        "./js/catalog.js": "./js/catalog.js?v=622",
         "./js/brouter.js": "./js/brouter.js?v=521",
         "./js/metrics.js": "./js/metrics.js?v=610",
         "./js/surface.js": "./js/surface.js?v=522",
-        "./js/profile.js": "./js/profile.js?v=527",
-        "./js/planner.js": "./js/planner.js?v=620",
-        "./js/annotations.js": "./js/annotations.js?v=501",
+        "./js/profile.js": "./js/profile.js?v=622",
+        "./js/planner.js": "./js/planner.js?v=622",
+        "./js/annotations.js": "./js/annotations.js?v=622",
         "./js/fieldmarks.js": "./js/fieldmarks.js?v=502",
         "./js/places.js": "./js/places.js?v=591",
         "./js/meteomap.js": "./js/meteomap.js?v=592",
-        "./js/loops.js": "./js/loops.js?v=610",
+        "./js/loops.js": "./js/loops.js?v=622",
         "./js/geosearch.js": "./js/geosearch.js?v=610",
-        "./js/nav.js": "./js/nav.js?v=620",
+        "./js/nav.js": "./js/nav.js?v=622",
         "./js/navgeo.js": "./js/navgeo.js?v=610",
-        "./js/navview.js": "./js/navview.js?v=620",
+        "./js/navview.js": "./js/navview.js?v=622",
         "./js/security.js": "./js/security.js?v=620",
         "./js/astro.js": "./js/astro.js?v=575",
-        "./js/conditions.js": "./js/conditions.js?v=610",
+        "./js/conditions.js": "./js/conditions.js?v=622",
         "./js/vigie.js": "./js/vigie.js?v=502",
         "./js/ui.js": "./js/ui.js?v=610",
-        "./js/offline.js": "./js/offline.js?v=610",
+        "./js/offline.js": "./js/offline.js?v=622",
         "./js/packdialog.js": "./js/packdialog.js?v=502",
         "./js/zoneselect.js": "./js/zoneselect.js?v=501",
-        "./js/recommend.js": "./js/recommend.js?v=600",
+        "./js/recommend.js": "./js/recommend.js?v=622",
         "./js/explorer.js": "./js/explorer.js?v=610",
         "./js/fiche3d.js": "./js/fiche3d.js?v=610",
-        "./js/sync.js": "./js/sync.js?v=590",
-        "./js/outings.js": "./js/outings.js?v=610",
+        "./js/sync.js": "./js/sync.js?v=622",
+        "./js/outings.js": "./js/outings.js?v=622",
         "./js/importgpx.js": "./js/importgpx.js?v=501",
         "./js/dem.js": "./js/dem.js?v=575",
         "./js/sun.js": "./js/sun.js?v=575",
-        "./js/sunview.js": "./js/sunview.js?v=576",
+        "./js/sunview.js": "./js/sunview.js?v=622",
         "./js/transit.js": "./js/transit.js?v=582",
         "./js/trains.js": "./js/trains.js?v=582",
-        "./js/icons.js": "./js/icons.js?v=600"
+        "./js/icons.js": "./js/icons.js?v=622"
       }
     }
   </script>
@@ -192,7 +192,7 @@
              (js/compass.js) ; le clic remet le nord de la carte si elle est pivotée. -->
         <button class="map-ctl" id="btn-compass" title="Boussole — cliquer pour remettre le nord de la carte" aria-label="Boussole">
           <span class="compass-ring hidden"><span class="compass-ring-tick"></span></span>
-          <svg class="compass-needle" viewBox="0 0 24 24" fill="none"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="var(--red)"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" opacity="0.5"/></svg>
+          <svg class="compass-needle" viewBox="0 0 24 24" fill="none"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" opacity="0.5"/></svg>
         </button>
 
         <!-- Sélecteur de calques (S-V3-CALQUES-UI) : GÉNÉRÉ par map.js depuis LAYER_GROUPS
@@ -219,7 +219,7 @@
           </div>
         </div>
 
-        <div id="nav-offtrack" class="nav-offtrack hidden">⚠ Hors tracé — <span id="nav-offdist"></span> m</div>
+        <div id="nav-offtrack" class="nav-offtrack hidden">Hors tracé — <span id="nav-offdist"></span> m</div>
 
         <!-- Contrôles flottants : marquer · recentrer (si on a lâché le suivi) · orientation -->
         <div class="nav-fabs">
@@ -233,7 +233,7 @@
             <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21 3 3.6 10.3c-.9.4-.8 1.7.1 2l6.7 2.2 2.2 6.7c.3.9 1.6 1 2 .1L21 3Z"/></svg>
           </button>
           <button id="nav-heading" class="nav-fab nav-fab-compass" title="Orientation : cap de marche / nord en haut" aria-label="Orientation de la carte" aria-pressed="true">
-            <svg class="nav-compass-needle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="var(--red)" stroke="none"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" stroke="none" opacity="0.5"/></svg>
+            <svg class="nav-compass-needle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor" stroke="none"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" stroke="none" opacity="0.5"/></svg>
             <span class="compass-device-bar hidden" title="Orientation réelle du téléphone"></span>
           </button>
         </div>
@@ -274,7 +274,7 @@
            points sans jamais dérouler le panneau. Apparaît au 2e point, s'efface une fois
            l'itinéraire refermé. Haut d'écran : la règle « rien ne flotte en bas » tient. -->
       <button id="plan-loop-fab" class="plan-loop-fab hidden" title="Revenir au point de départ par les sentiers">
-        <span aria-hidden="true">⟳</span> Boucler l'itinéraire
+        Boucler l'itinéraire
       </button>
 
       <div id="plan-bar" class="plan-panel hidden">
@@ -356,7 +356,7 @@
         <div class="builder-head">
           <span>Générer une boucle</span>
         </div>
-        <p id="loops-start" class="loops-start muted">Cliquez le départ sur la carte, ou ⌖ ma position</p>
+        <p id="loops-start" class="loops-start muted">Cliquez le départ sur la carte, ou « ma position »</p>
         <div class="loops-controls">
           <input id="loops-target" type="number" min="2" step="1" value="12" title="Distance de marche visée" />
           <span class="loops-unit">km de marche</span>
@@ -385,7 +385,7 @@
           <div class="preview-access" id="preview-access"></div>
           <div class="preview-actions">
             <button class="btn btn-primary" id="preview-open">Fiche complète</button>
-            <button class="btn" id="preview-follow">▶ Suivre</button>
+            <button class="btn" id="preview-follow">Suivre</button>
           </div>
         </div>
       </div>
@@ -570,7 +570,7 @@
       <div class="settings-group">
         <h3>Packs hors-ligne (terrain)</h3>
         <p class="muted">Un pack de <strong>rando</strong> embarque le corridor de carte + les points
-        d'eau/refuges/secours autour d'un tracé (depuis une fiche → « ⤓ Terrain »). Un pack de
+        d'eau/refuges/secours autour d'un tracé (depuis une fiche → « Télécharger hors-ligne »). Un pack de
         <strong>zone</strong> couvre une surface entière (carte → feuille → « Télécharger cette zone »)
         pour naviguer en mode avion.</p>
         <div id="offline-gauge" class="offline-gauge"></div>
@@ -603,7 +603,7 @@
       </div>
 
       <div class="settings-group">
-        <h3>🔄 Synchronisation entre appareils</h3>
+        <h3>Synchronisation entre appareils</h3>
         <p class="muted">Un dépôt GitHub <strong>privé</strong> sert de coffre : vos itinéraires, repères et
         préférences retrouvés sur chaque appareil, sans compte ni serveur applicatif. Créez un
         <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">jeton
@@ -632,7 +632,7 @@
         (l'adresse s'obtient avec <code>ipconfig getifaddr en0</code>).<br>
         4 — Menu du navigateur → <strong>« Ajouter à l'écran d'accueil »</strong> : l'app s'installe
         avec son icône, plein écran, comme une application native.<br>
-        ⚠ En accès réseau non sécurisé (http), le navigateur du téléphone bloque la géolocalisation
+        Attention : en accès réseau non sécurisé (http), le navigateur du téléphone bloque la géolocalisation
         et le wake lock. Pour la navigation GPS sur le terrain, hébergez l'app en HTTPS
         (Netlify / GitHub Pages, gratuit — le dossier se dépose tel quel) : toutes les fonctions
         sont alors disponibles hors ligne après la première visite.</p>
@@ -812,8 +812,8 @@
         <div class="primal-cell"><span id="primal-remaining">—</span><label>km restants</label></div>
       </div>
       <div id="primal-status" class="primal-status"></div>
-      <div id="primal-off" class="primal-off hidden">⚠ Hors tracé</div>
-      <div id="primal-gps" class="primal-gps hidden">⚠ Signal GPS perdu</div>
+      <div id="primal-off" class="primal-off hidden">Hors tracé</div>
+      <div id="primal-gps" class="primal-gps hidden">Signal GPS perdu</div>
       <button type="button" id="primal-sos" class="nav-action sos-btn">Urgence · 112</button>
       <div class="primal-actions">
         <button id="primal-full" class="primal-btn">Advanced mode</button>
@@ -936,7 +936,7 @@
       </button>
       <button class="map-ctl" id="fm-compass" title="Boussole — cliquer pour remettre le nord" aria-label="Boussole">
         <span class="compass-ring hidden"><span class="compass-ring-tick"></span></span>
-        <svg class="compass-needle" viewBox="0 0 24 24" fill="none"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="var(--red)"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" opacity="0.5"/></svg>
+        <svg class="compass-needle" viewBox="0 0 24 24" fill="none"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" opacity="0.5"/></svg>
       </button>
       <button class="map-ctl" id="fm-edit" title="Modifier l'itinéraire" aria-label="Modifier l'itinéraire">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="M14.5 6.5l3 3"/></svg>
@@ -1023,7 +1023,7 @@
         <text x="120" y="208" text-anchor="middle" fill="var(--text-soft)" font-size="13" font-weight="700">S</text>
         <text x="36" y="126" text-anchor="middle" fill="var(--text-soft)" font-size="13" font-weight="700">O</text>
         <g id="compass-view-needle" style="transform-origin: 120px 120px;">
-          <path d="M120 40 108 128 120 118 132 128Z" fill="var(--red)" />
+          <path d="M120 40 108 128 120 118 132 128Z" fill="currentColor" />
           <path d="M120 118 132 128 120 200 108 128Z" fill="currentColor" opacity="0.5" />
         </g>
       </svg>

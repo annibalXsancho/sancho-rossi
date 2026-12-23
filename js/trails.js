@@ -13,7 +13,7 @@ import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { touchPrefs, tombstoneTrace } from "./sync.js";
 import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
-import { emptyState } from "./icons.js";
+import { emptyState, icon } from "./icons.js";
 import { buildGPX } from "./gpx.js";
 
 // ---------- Rendu des cartes d'itinéraires ----------
@@ -23,13 +23,13 @@ export function cardHTML(t) {
   return `
   <article class="trail-card ${t.id === state.selectedId ? "selected" : ""}" data-id="${t.id}">
     <div class="card-photo" style="${photoStyle(t)}">
-      <button class="card-fav ${faved ? "faved" : ""}" data-fav="${t.id}" title="${faved ? "Retirer" : "Enregistrer"}">${faved ? "♥" : "♡"}</button>
+      <button class="card-fav ${faved ? "faved" : ""}" data-fav="${t.id}" title="${faved ? "Retirer" : "Enregistrer"}">${icon(faved ? "heartFull" : "heart")}</button>
       ${t.imported
         ? `<span class="card-badge badge-gpx">${t.custom ? "Mon circuit" : "GPX importé"}</span>`
         : t.osm
         ? `<span class="card-badge badge-gpx">Balisé officiel</span>`
         : `<span class="card-badge badge-${esc(t.difficulty)}">${esc(t.difficulty)}</span>`}
-      ${t.bivouac ? `<span class="card-badge badge-bivouac">⛺ 2 j</span>` : ""}
+      ${t.bivouac ? `<span class="card-badge badge-bivouac">${icon("tent")} 2 j</span>` : ""}
     </div>
     <div class="card-body">
       <h3 class="card-title">${esc(t.name)}</h3>
@@ -149,7 +149,7 @@ function syncFavButtons(id) {
   const faved = state.favorites.has(id);
   document.querySelectorAll(`[data-fav="${CSS.escape(id)}"]`).forEach((btn) => {
     btn.classList.toggle("faved", faved);
-    btn.textContent = faved ? "♥" : "♡";
+    btn.innerHTML = icon(faved ? "heartFull" : "heart");
     btn.title = faved ? "Retirer" : "Enregistrer";
   });
 }
@@ -280,7 +280,7 @@ function parseGPX(xmlText, fileName) {
     bivouac: false,
     distance,
     center: track[Math.floor(track.length / 2)],
-    gradient: "linear-gradient(135deg, #2d6a2f, #71b280)",
+    gradient: "linear-gradient(135deg, #1c1c1e, #55555a)",
     description: `Fichier « ${fileName} » importé le ${new Date().toLocaleDateString("fr-FR")} — ${track.length} points de trace.` +
       (pois.length ? ` · ${pois.length} repère${pois.length > 1 ? "s" : ""}.` : ""),
     eau: "—",

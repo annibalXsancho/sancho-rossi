@@ -256,7 +256,7 @@ function renderStartLabel() {
   const s = el("loops-start");
   s.textContent = loops.start
     ? `Départ : ${loops.start.lat.toFixed(4)}, ${loops.start.lon.toFixed(4)}`
-    : "Cliquez votre point de départ sur la carte, ou ⌖ ma position";
+    : "Cliquez votre point de départ sur la carte, ou « ma position »";
   s.classList.toggle("muted", !loops.start);
 }
 
@@ -280,7 +280,7 @@ function renderResult() {
 function setBusy(on, msg) {
   loops.busy = on;
   el("loops-generate").disabled = on;
-  el("loops-generate").textContent = on ? "⏳ routage…" : "Génère";
+  el("loops-generate").textContent = on ? "routage…" : "Génère";
   ["loops-another", "loops-save"].forEach((id) => { const b = el(id); if (b) b.disabled = on; });
   const status = el("loops-status");
   status.textContent = msg || "";
@@ -289,7 +289,7 @@ function setBusy(on, msg) {
 
 async function runGeneration() {
   if (loops.busy) return;
-  if (!loops.start) { toast("Choisissez d'abord un point de départ (clic sur la carte ou ⌖ ma position).", { type: "error" }); return; }
+  if (!loops.start) { toast("Choisissez d'abord un point de départ (clic sur la carte ou « ma position »).", { type: "error" }); return; }
   const target = Number(el("loops-target").value);
   if (!(target >= 2)) { toast("Indiquez une distance de marche (au moins 2 km).", { type: "error" }); return; }
   loops.targetKm = target;
@@ -305,7 +305,7 @@ async function runGeneration() {
     const notes = [];
     if (ratio < 0.8 || ratio > 1.2) notes.push(`distance ${routed.distance.toFixed(1)} km`);
     if (routed.retrace > 0.3) notes.push("quelques allers-retours (sentiers clairsemés ici)");
-    setBusy(false, notes.length ? "⚠ " + notes.join(" · ") : "");
+    setBusy(false, notes.length ? "Attention : " + notes.join(" · ") : "");
   } catch (e) {
     drawGhost(false);
     loops.routed = null;

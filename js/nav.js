@@ -8,6 +8,7 @@
 // espacés jusqu'à 5 min à l'arrêt), l'écran est voilé de noir et STATIQUE (aucune
 // animation en boucle, aucune animation de caméra), et il ne reste que deux chiffres :
 // km parcourus / km restants.
+import { icon } from "./icons.js";
 import { getTrail, trackOf, sampleTrack, haversineKm } from "./state.js";
 import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from "./navgeo.js";
 import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress } from "./map.js";
@@ -195,9 +196,9 @@ function setGps(text, stateName) {
 }
 
 function showGpsFix(acc) {
-  if (acc == null) { setGps("◉ position acquise", "ok"); return; }
+  if (acc == null) { setGps("Position acquise", "ok"); return; }
   const stateName = acc <= 30 ? "ok" : acc <= 80 ? "warn" : "poor";
-  setGps(`◉ signal GPS ±${acc} m`, stateName);
+  setGps(`Signal GPS ±${acc} m`, stateName);
 }
 
 // ---------- D+ réalisé (metrics.computeGain, mais cumulé le long du tracé) ----------
@@ -438,7 +439,7 @@ function onPrimalFix(pos) {
 
   const m = navMetrics(lat, lon);
   nav.lastM = m;
-  setGps(`◉ signal GPS ±${acc ?? "?"} m`, "ok");
+  setGps(`Signal GPS ±${acc ?? "?"} m`, "ok");
 
   updateOff(m, acc);
 
@@ -456,7 +457,7 @@ function onPrimalFix(pos) {
 // le plus, à chercher dans le vide) — on s'espace comme à l'arrêt.
 function onPrimalError(err) {
   if (!nav.primal) return;
-  setGps(`⚠ GPS : ${err.message}`, "lost");
+  setGps(`GPS : ${err.message}`, "lost");
   primalSchedule(nextPrimalDelay(nav.primalDelay, 0, null));
   renderPrimal(nav.lastM, null);
 }
@@ -565,7 +566,7 @@ const markEl = (id) => document.getElementById(id);
 
 // Pastille de repère sur la carte de nav — même dessin que la fiche et le planificateur.
 function markIconEl(m) {
-  return makeIcon("plan-annot", `<span class="plan-annot-i">${annotKind(m.kind).icon}</span>`);
+  return makeIcon("plan-annot", `<span class="plan-annot-i">${icon(annotKind(m.kind).icon)}</span>`);
 }
 
 // Repères déjà connus de l'itinéraire, posés à l'entrée en navigation : ceux préparés à la
@@ -606,7 +607,7 @@ function buildMarkKinds() {
   const box = markEl("mark-kinds");
   if (!box) return;
   box.innerHTML = Object.entries(ANNOT_KINDS)
-    .map(([k, d]) => `<button type="button" class="mark-kind" data-kind="${k}"><span class="mark-kind-ic">${d.icon}</span>${d.label}</button>`)
+    .map(([k, d]) => `<button type="button" class="mark-kind" data-kind="${k}"><span class="mark-kind-ic">${icon(d.icon)}</span>${d.label}</button>`)
     .join("");
   box.addEventListener("click", (e) => {
     const b = e.target.closest(".mark-kind");
@@ -656,7 +657,7 @@ function createMark(kind) {
 
 function fillSavedMark(m) {
   const d = annotKind(m.kind);
-  markEl("mark-saved-ic").textContent = d.icon;
+  markEl("mark-saved-ic").innerHTML = icon(d.icon);
   markEl("mark-saved-name").textContent = d.label;
   markEl("mark-saved-meta").textContent = [
     m.km != null ? `km ${m.km.toLocaleString("fr-FR")}` : "hors itinéraire",
@@ -795,7 +796,7 @@ function startWatch() {
   // d'erreur ne se déclenche sur tous les navigateurs), on signale le signal perdu.
   nav.staleTimer = setInterval(() => {
     if (nav.lastFixTs && Date.now() - nav.lastFixTs > STALE_MS) {
-      setGps("⚠ signal GPS perdu", "lost");
+      setGps("Signal GPS perdu", "lost");
     }
   }, 10000);
 }
@@ -808,7 +809,7 @@ function stopWatch() {
 }
 
 function onNavError(err) {
-  setGps(`⚠ GPS : ${err.message}`, "lost");
+  setGps(`GPS : ${err.message}`, "lost");
 }
 
 function onNavFix(pos) {
@@ -1009,6 +1010,16 @@ function initNavSheet() {
     if (!moved) { collapsed() ? expand() : collapse(); return; }
     (vel > 0.35 || (vel >= -0.35 && curY > maxY * 0.4)) ? collapse() : expand();
   };
+  // Le cran réduit montre exactement la poignée, les chiffres et les actions : mesuré,
+  // pas deviné — un nombre en dur coupait la rangée du dessous.
+  const actions = sheet.querySelector(".nav-actions");
+  new ResizeObserver(() => {
+    if (actions.offsetHeight) {
+      sheet.parentElement.style.setProperty("--nav-peek",
+        `${actions.offsetTop + actions.offsetHeight + parseFloat(getComputedStyle(sheet).paddingBottom)}px`);
+    }
+  }).observe(sheet);
+
   grip?.addEventListener("pointerdown", onDown);
   document.addEventListener("pointermove", onMove, { passive: false });
   document.addEventListener("pointerup", onUp);

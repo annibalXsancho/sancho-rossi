@@ -425,7 +425,7 @@ export function renderSyncStatus() {
       statusEl.textContent = "Non configuré.";
       statusEl.classList.remove("danger-text");
     } else if (authFailed) {
-      statusEl.textContent = "🔴 Jeton invalide ou expiré — reconfigurez ci-dessus.";
+      statusEl.textContent = "Jeton invalide ou expiré — reconfigurez ci-dessus.";
       statusEl.classList.add("danger-text");
     } else {
       statusEl.textContent = `Connecté à ${repo}.`;
