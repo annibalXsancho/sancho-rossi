@@ -48,13 +48,14 @@ export const state = {
 
 // Sorties prévues pour un tracé donné, triées par date croissante.
 export function outingsFor(trailId) {
-  return state.outings.filter((o) => o.trailId === trailId).sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  return state.outings.filter((o) => o.trailId === trailId && o.state !== "terminee").sort((a, b) => (a.date || "").localeCompare(b.date || ""));
 }
 
+// Les sorties terminées sont du passé : elles vivent dans « Mes randos » (bilan.js).
 // Toutes les sorties prévues, triées par date croissante — lu par le bloc Explorer
 // et, plus tard, par les alertes météo par sortie (S-V2-VIGIE-B, backlog).
 export function upcomingOutings() {
-  return [...state.outings].sort((a, b) => (a.date || "").localeCompare(b.date || ""));
+  return state.outings.filter((o) => o.state !== "terminee").sort((a, b) => (a.date || "").localeCompare(b.date || ""));
 }
 
 // Tracés balisés actuellement chargés (Map id → trail).

@@ -3,7 +3,7 @@
 // resynchronise les calques si l'utilisateur les a changés depuis le panneau carte.
 import { esc } from "./escape.js";
 import { state, gainOf } from "./state.js";
-import { initNav, startNavigation, stopNavigation, setPrimal, navSession } from "./nav.js";
+import { initNav, startNavigation, endOuting, setPrimal, navSession } from "./nav.js";
 import { switchTab } from "./ui.js";
 import { layersConfig, applyLayer, LAYER_META } from "./map.js";
 import { renderDetail } from "./detail.js";
@@ -13,7 +13,6 @@ import { openPlannerForEdit } from "./planner.js";
 import { toast } from "./toast.js";
 import { renderPlacesList } from "./places.js";
 import { emptyState } from "./icons.js";
-import { offerReturned } from "./security.js";
 
 // Gestes d'ergonomie sur « Mes itinéraires » (façon apps pro) :
 //   • glisser vers la gauche  → révèle un bouton rouge poubelle → supprimer
@@ -92,8 +91,7 @@ function renderSession() {
   });
   document.getElementById("navview-stop").addEventListener("click", () => {
     if (!confirm("Terminer la navigation en cours ?")) return;
-    stopNavigation();
-    offerReturned();
+    endOuting();
     renderNavView();
   });
 }

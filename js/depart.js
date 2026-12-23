@@ -99,9 +99,10 @@ export function openDepart(id, restore = null) {
   });
   el("#dp-start").addEventListener("click", () => {
     const tid = trail.id;
+    const back = retour?.getTime() ?? null;
     closeDetail();
     initNav();
-    startNavigation(tid);
+    startNavigation(tid, { retour: back });
   });
   paint();
 }

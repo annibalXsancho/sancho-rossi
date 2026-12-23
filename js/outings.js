@@ -5,13 +5,14 @@
 // futures alertes météo par sortie (S-V2-VIGIE-B, backlog) pourront lister les
 // sorties datées sans charger les tracés (potentiellement lourds).
 import { icon } from "./icons.js";
-import { state, getTrail, outingsFor, upcomingOutings } from "./state.js";
+import { state, getTrail, outingsFor, upcomingOutings, estDurationH, gainOf } from "./state.js";
 import { loadOutings, putOuting, delOuting, delPackMeta } from "./storage.js";
 import { cumulativeKm, hikeHours, fmtDuration } from "./metrics.js";
 import { touchOutings, tombstone } from "./sync.js";
 import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
 import { getVigilance } from "./vigie.js";
+import { pickOuting, startedOuting, finishedOuting, stateOf, localDay } from "./sortie.js";
 
 const escapeHtml = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,14 +29,15 @@ export async function loadFieldOutings() {
 
 export function saveOuting(outing) {
   const now = Date.now();
+  // On part de l'enregistrement existant : un champ que l'appelant ignore n'est jamais perdu.
+  const merged = { ...state.outings.find((o) => o.id === outing.id), ...outing };
   const rec = {
-    id: outing.id || `outing-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
-    trailId: outing.trailId,
-    date: outing.date,
-    time: outing.time || null,
-    note: outing.note || "",
-    steps: outing.steps && outing.steps.length ? outing.steps : null,
-    createdAt: outing.createdAt || now,
+    ...merged,
+    id: merged.id || `outing-${now.toString(36)}-${Math.random().toString(36).slice(2, 7)}`,
+    time: merged.time || null,
+    note: merged.note || "",
+    steps: merged.steps && merged.steps.length ? merged.steps : null,
+    createdAt: merged.createdAt || now,
     updatedAt: now,
   };
   const i = state.outings.findIndex((o) => o.id === rec.id);
@@ -56,6 +58,21 @@ export function deleteOuting(id) {
   tombstone("outings", id);
   touchOutings();
   renderOutingsBlock();
+}
+
+// ---------- Cycle de vie (démarrage et fin de la navigation) ----------
+export const getOuting = (id) => state.outings.find((o) => o.id === id) || null;
+
+// Reprend la sortie voulue (reprise après rechargement), sinon celle du jour, sinon la crée.
+export function beginOuting(trail, { outingId = null, retour = null } = {}) {
+  const found = getOuting(outingId) || pickOuting(state.outings, trail.id, localDay());
+  const plan = { name: trail.name, distance: trail.distance || 0, gain: gainOf(trail), hours: estDurationH(trail) };
+  return saveOuting(startedOuting(found && stateOf(found) !== "terminee" ? found : {}, trail, plan, { retour }));
+}
+
+export function finishOuting(id, stats = null) {
+  const o = getOuting(id);
+  return o ? saveOuting(finishedOuting(o, { stats })) : null;
 }
 
 // ---------- Lien Google Agenda ----------
@@ -139,7 +156,7 @@ export function renderOutingsBlock() {
     return `
       <div class="outing-item" data-id="${o.id}" data-trail="${o.trailId}">
         <div class="outing-item-main">
-          <div class="outing-item-date">${dateLabel}</div>
+          <div class="outing-item-date">${stateOf(o) === "en-cours" ? "En cours · " : ""}${dateLabel}</div>
           <div class="outing-item-name">${escapeHtml(trail?.name || "Itinéraire supprimé")}${vigie ? ` <span class="pill pill-difficile outing-alert" title="${escapeHtml(vigie.reason)}">${icon("alert")} météo dégradée</span>` : ""}</div>
           ${o.note ? `<div class="outing-item-note">${escapeHtml(o.note.length > 80 ? o.note.slice(0, 80) + "…" : o.note)}</div>` : ""}
         </div>

@@ -25,6 +25,7 @@ import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M } from "./annotations.js";
 import { addFieldMark, updateFieldMark, removeFieldMark, trailMarks } from "./fieldmarks.js";
 import { daylightRemainingMin } from "./astro.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
+import { beginOuting, finishOuting } from "./outings.js";
 
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
@@ -56,6 +57,7 @@ const nav = {
   active: false,
   primal: false,
   trail: null,
+  outingId: null,   // la sortie que cette session alimente
   watchId: null,
   line: null,       // tracé complet : l'écart se mesure à ses segments
   cum: null,        // distances cumulées (km) le long du tracé
@@ -113,6 +115,7 @@ function persistNav() {
   if (!nav.active) return;
   localStorage.setItem("sr-nav", JSON.stringify({
     id: nav.trail.id, startedAt: nav.startedAt, primal: nav.primal, match: nav.match,
+    outingId: nav.outingId,
   }));
 }
 
@@ -792,7 +795,7 @@ function onNavLongPress(lngLat) {
   openMarkSheet({ lat: lngLat.lat, lon: lngLat.lng, label: "Marquer ce point" });
 }
 
-export function startNavigation(id, { resume = null } = {}) {
+export function startNavigation(id, { resume = null, retour = null } = {}) {
   if (!navigator.geolocation) { toast("Géolocalisation non supportée sur cet appareil.", { type: "error" }); return; }
   stopNavigation();
   const t = getTrail(id);
@@ -815,6 +818,7 @@ export function startNavigation(id, { resume = null } = {}) {
   nav.primalDelay = PRIMAL_FAST_MS;
   nav.startedAt = resume?.startedAt || Date.now();
   startCompass(onNavHeading); // tap utilisateur (btn-follow) ou reprise auto — repli propre si refusé
+  nav.outingId = beginOuting(t, { outingId: resume?.outingId, retour }).id;
 
   const line = t.mainline || trackOf(t);
   nav.line = line;
@@ -1041,7 +1045,14 @@ export function stopNavigation() {
 // Geste utilisateur « Terminer » : une session ne se perd pas sur un tap involontaire.
 function confirmStop() {
   if (!confirm("Terminer la navigation ?")) return;
+  endOuting();
+}
+
+// Fin voulue par l'utilisateur (et elle seule) : la sortie passe à « terminée ».
+export function endOuting() {
+  const id = nav.outingId;
   stopNavigation();
+  finishOuting(id);
   offerReturned();
 }
 
