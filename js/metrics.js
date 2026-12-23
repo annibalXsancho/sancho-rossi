@@ -1,7 +1,7 @@
 // Sancho Rossi — métriques d'itinéraire (dénivelés, durée, cotation SAC)
 // Rassemble ce qui était dupliqué (computeGain existait dans loops.js et, inline,
 // dans api.js) et ajoute ce qui manquait : le D− et la cotation de difficulté.
-import { haversineKm } from "./state.js";
+import { haversineKm } from "./geo.js";
 
 // Dénivelé cumulé avec hystérésis de 4 m : sans ce seuil, le bruit d'altitude de
 // chaque point s'additionne et triple le D+ sur un tracé plat.

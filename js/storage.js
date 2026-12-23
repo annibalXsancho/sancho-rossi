@@ -3,6 +3,8 @@
 // objets volumineux : tracés importés/sauvegardés, caches altitude et photos,
 // et à terme les tuiles offline. Feuille sans dépendance interne.
 
+import { chainedDistanceKm } from "./geo.js";
+
 const DB_NAME = "sancho-rossi";
 const DB_VERSION = 6;
 
@@ -174,6 +176,10 @@ export async function loadPersisted() {
       idbGet("meta", "elev"),
       idbGet("meta", "photos"),
     ]);
+    // Copies enregistrées de sentiers OSM : distance remesurée sans les sauts entre chaînes.
+    for (const t of imported || []) {
+      if (t.osm && t.segments) t.distance = Math.round(chainedDistanceKm(t.segments) * 10) / 10;
+    }
     return {
       imported: imported || [],
       elev: elev || {},
