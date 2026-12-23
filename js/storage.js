@@ -5,6 +5,7 @@
 
 import { chainedDistanceKm } from "./geo.js";
 import { refreshSlopeSac, refreshDuration } from "./metrics.js";
+import { toast } from "./toast.js";
 
 const DB_NAME = "sancho-rossi";
 const DB_VERSION = 6;
@@ -55,9 +56,15 @@ function openDb() {
       // un lieu épinglé survit à la suppression de toute rando. Additif, même patron.
       if (!db.objectStoreNames.contains("places")) db.createObjectStore("places", { keyPath: "id" });
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      // Une version plus récente de l'appli ouverte ailleurs doit pouvoir migrer la base.
+      req.result.onversionchange = () => { req.result.close(); dbPromise = null; };
+      resolve(req.result);
+    };
     req.onerror = () => reject(req.error);
   });
+  // Un échec d'ouverture ne doit pas rester mémorisé : « Réessayer » doit pouvoir réussir.
+  dbPromise.catch(() => { dbPromise = null; });
   return dbPromise;
 }
 
@@ -68,10 +75,17 @@ function run(storeName, mode, fn) {
     (db) =>
       new Promise((resolve, reject) => {
         const tx = db.transaction(storeName, mode);
-        const req = fn(tx.objectStore(storeName));
         tx.oncomplete = () => resolve(req ? req.result : undefined);
-        tx.onerror = () => reject(tx.error);
+        tx.onerror = (e) => reject(tx.error || e.target.error);
         tx.onabort = () => reject(tx.error);
+        let req;
+        try {
+          req = fn(tx.objectStore(storeName));
+        } catch (err) {
+          // Sans abandon explicite, les requêtes déjà lancées (un clear) seraient validées.
+          tx.abort();
+          reject(err);
+        }
       })
   );
 }
@@ -88,10 +102,61 @@ export const idbClear = (store) => run(store, "readwrite", (os) => os.clear());
 // Clé-valeur du store meta (caches elev / photos).
 export const putMeta = (key, value) => idbPut("meta", value, key);
 
-// Réécriture complète des tracés importés (liste courte : quelques éléments).
+// Lecture impossible au démarrage : la liste en mémoire est peut-être incomplète, on
+// n'a alors plus le droit d'effacer ce qui est en base.
+let loadFailed = false;
+export const storageDegraded = () => loadFailed;
+
+let lastWriteWarning = 0;
+function reportWriteError(err) {
+  console.warn("Écriture IndexedDB échouée :", err);
+  if (Date.now() - lastWriteWarning < 10000) return;
+  lastWriteWarning = Date.now();
+  toast(
+    err?.name === "QuotaExceededError"
+      ? "Stockage plein : la modification n'est pas enregistrée. Supprimez un pack hors-ligne puis réessayez."
+      : "La modification n'est pas enregistrée — stockage indisponible.",
+    { type: "error", duration: 0 }
+  );
+}
+
+// Réécriture complète des tracés importés (liste courte : quelques éléments). UNE SEULE
+// transaction : si une écriture échoue, l'effacement est annulé avec elle.
 export function saveTraces(list) {
-  return idbClear("traces").then(() =>
-    Promise.all(list.map((t) => idbPut("traces", t)))
+  const done = run("traces", "readwrite", (os) => {
+    if (!loadFailed) os.clear();
+    for (const t of list) os.put(t);
+  });
+  done.catch(reportWriteError); // les appelants qui attendent `done` reçoivent aussi l'erreur
+  return done;
+}
+
+// Lit un store, applique `fn(lignes) → lignes voulues` et n'écrit que les différences,
+// le tout dans la même transaction. Jamais de clear(). Renvoie vrai si la base a changé.
+export function mergeStore(store, fn) {
+  let changed = false;
+  let failure;
+  return run(store, "readwrite", (os) => {
+    const read = os.getAll();
+    read.onsuccess = () => {
+      try {
+        const before = new Map(read.result.map((r) => [r.id, r]));
+        for (const row of fn(read.result)) {
+          const old = before.get(row.id);
+          before.delete(row.id);
+          if (old && JSON.stringify(old) === JSON.stringify(row)) continue;
+          os.put(row);
+          changed = true;
+        }
+        for (const id of before.keys()) { os.delete(id); changed = true; }
+      } catch (err) {
+        failure = err;
+        os.transaction.abort();
+      }
+    };
+  }).then(
+    () => changed,
+    (err) => { throw failure || err; }
   );
 }
 
@@ -99,11 +164,17 @@ export function saveTraces(list) {
 // Tracés balisés chargés selon la zone visible, dédupliqués par id de relation.
 export const loadCatalog = () => idbGetAll("catalog");
 export const putCatalogTrails = (list) =>
-  Promise.all(list.map((t) => idbPut("catalog", t)));
+  run("catalog", "readwrite", (os) => { for (const t of list) os.put(t); });
 
 // Cellules de zone déjà interrogées (pour ne pas refaire d'appel réseau).
-export const loadZoneKeys = () => idbGetAllKeys("zones");
-export const markZone = (key) => idbPut("zones", { fetchedAt: Date.now() }, key);
+// `v: 2` = réponse Overpass vérifiée complète. Une zone sans ce champ (ancienne marque,
+// peut-être posée sur une réponse tronquée) ou vieille de plus de 30 jours est réinterrogée.
+const ZONE_TTL = 30 * 24 * 3600 * 1000;
+export async function loadZones() {
+  const [keys, values] = await Promise.all([idbGetAllKeys("zones"), idbGetAll("zones")]);
+  return keys.filter((_, i) => values[i]?.v === 2 && Date.now() - values[i].fetchedAt < ZONE_TTL);
+}
+export const markZone = (key) => idbPut("zones", { fetchedAt: Date.now(), v: 2 }, key);
 
 // ---------- Packs offline (S5) ----------
 // Métadonnées légères du pack (manifeste, POI, snapshot météo) dans le store tiles.
@@ -146,23 +217,28 @@ export function clearAll() {
   ]);
 }
 
-// Migration unique depuis localStorage : recopie les gros objets dans IndexedDB
-// puis purge les clés d'origine. Idempotent (ne fait rien si déjà migré).
+// Migration unique depuis localStorage : recopie les gros objets dans IndexedDB puis purge
+// la clé d'origine — SEULEMENT si la copie a réussi. Elle complète la base sans l'écraser.
 async function migrateFromLocalStorage() {
-  const gpx = localStorage.getItem("sr-gpx");
-  if (gpx !== null) {
-    try { await saveTraces(JSON.parse(gpx) || []); } catch {}
-    localStorage.removeItem("sr-gpx");
-  }
-  const elev = localStorage.getItem("sr-elev");
-  if (elev !== null) {
-    try { await putMeta("elev", JSON.parse(elev) || {}); } catch {}
-    localStorage.removeItem("sr-elev");
-  }
-  const photos = localStorage.getItem("sr-photos");
-  if (photos !== null) {
-    try { await putMeta("photos", JSON.parse(photos) || {}); } catch {}
-    localStorage.removeItem("sr-photos");
+  const steps = [
+    ["sr-gpx", async (list) => {
+      const known = new Set(await idbGetAllKeys("traces"));
+      await run("traces", "readwrite", (os) => {
+        for (const t of list || []) if (!known.has(t.id)) os.put(t);
+      });
+    }],
+    ["sr-elev", async (v) => putMeta("elev", { ...v, ...(await idbGet("meta", "elev")) })],
+    ["sr-photos", async (v) => putMeta("photos", { ...v, ...(await idbGet("meta", "photos")) })],
+  ];
+  for (const [key, write] of steps) {
+    const raw = localStorage.getItem(key);
+    if (raw === null) continue;
+    try {
+      await write(JSON.parse(raw));
+      localStorage.removeItem(key);
+    } catch (err) {
+      console.warn(`Migration de ${key} reportée :`, err);
+    }
   }
 }
 
@@ -171,6 +247,8 @@ async function migrateFromLocalStorage() {
 // pas perdre les données de la session, sans les supprimer.
 export async function loadPersisted() {
   try {
+    // Demande à ne pas être purgé par le navigateur quand l'espace manque (best-effort).
+    navigator.storage?.persist?.().catch(() => {});
     await migrateFromLocalStorage();
     const [imported, elev, photos] = await Promise.all([
       idbGetAll("traces"),
@@ -192,6 +270,9 @@ export async function loadPersisted() {
     };
   } catch (err) {
     console.warn("IndexedDB indisponible, lecture localStorage :", err);
+    loadFailed = true;
+    toast("Vos itinéraires enregistrés n'ont pas pu être lus. Rien n'est effacé : relancez l'application.",
+      { type: "error", duration: 0 });
     return {
       imported: JSON.parse(localStorage.getItem("sr-gpx") || "[]"),
       elev: JSON.parse(localStorage.getItem("sr-elev") || "{}"),

@@ -227,16 +227,17 @@ export function initUi() {
       Object.assign(state.notes, payload.notes || {});
       const known = new Set(state.imported.map((t) => t.id));
       (payload.gpx || []).forEach((t) => {
-        if (!known.has(t.id)) { state.imported.push(t); addMarker(t); }
+        // Horodaté à la restauration : prime sur une suppression antérieure déjà synchronisée.
+        if (!known.has(t.id)) { t.updatedAt = Date.now(); state.imported.push(t); addMarker(t); }
       });
       const knownContacts = new Set(state.contacts.map((c) => c.id));
       (payload.contacts || []).forEach((c) => { if (!knownContacts.has(c.id)) state.contacts.push(c); });
       localStorage.setItem("sr-favorites", JSON.stringify([...state.favorites]));
       localStorage.setItem("sr-notes", JSON.stringify(state.notes));
-      saveTraces(state.imported);
       saveContacts();
       renderAll();
       renderFavCount();
+      await saveTraces(state.imported);
       toast("Données restaurées.", { type: "success" });
     } catch (err) {
       toast(`Fichier invalide : ${err.message}`, { type: "error" });
