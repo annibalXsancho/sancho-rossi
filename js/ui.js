@@ -101,7 +101,7 @@ export async function renderOffline() {
           job: (onProgress, shouldStop) => resumeZonePack(id, onProgress, shouldStop),
         });
         if (err) toast(`Reprise incomplète : ${err.message}`, { type: "error" });
-        else if (result === null) toast("Toujours interrompu — la reprise reste disponible.");
+        else if (result === null) toast("Toujours interrompu.");
         else if (result.incomplete) toast(packWarning(result), { type: "error" });
         else toast(`Zone « ${label} » prête hors-ligne.`, { type: "success" });
         renderOffline();
@@ -141,7 +141,7 @@ export async function renderOffline() {
       </div>`;
           })
           .join("")
-      : `<p class="muted">Aucun pack. Ouvrez une rando puis « Télécharger hors-ligne », ou téléchargez une zone depuis la carte.</p>`;
+      : `<p class="muted">Aucun pack.</p>`;
     listEl.querySelectorAll("[data-retry-pack]").forEach((b) =>
       b.addEventListener("click", async () => {
         const id = b.dataset.retryPack;

@@ -428,12 +428,12 @@ function fullDetailHtml() {
     ["Dénivelé négatif", `${fr(loss)} m`, null],
     ["Amplitude", `${fr(max - min)} m`, null],
     gain != null && dist > 0
-      ? ["Dénivelé + / km", `${fr(gain / dist)} m`, "Dénivelé positif rapporté à la distance : la raideur générale du parcours"]
+      ? ["Dénivelé + / km", `${fr(gain / dist)} m`, null]
       : null,
     gain != null && dist > 0
-      ? ["Pente moyenne", pct(((gain + loss) / (dist * 1000)) * 100), "Dénivelé cumulé (montées et descentes) rapporté à la distance"]
+      ? ["Pente moyenne", pct(((gain + loss) / (dist * 1000)) * 100), null]
       : null,
-    km ? ["Pente max", pct(maxClimbPct(fullEles, km)), "Montée la plus raide en moyenne sur 250 m, mesurée sur le profil échantillonné"] : null,
+    km ? ["Pente max", pct(maxClimbPct(fullEles, km)), null] : null,
     // Le libellé complet de la cote irait à la ligne dans une cellule de grille : il passe
     // en infobulle, la cellule ne montre que le niveau — qui est ce qu'on lit d'un coup d'œil.
     sac?.level ? ["Cotation", `${sac.level}${sac.estimated ? " (est.)" : ""}`, SAC_LABEL[sac.level] || ""] : null,
@@ -732,15 +732,14 @@ export function renderDetail(id, { restore = false } = {}) {
       <p class="detail-description">${esc(t.description)}</p>
       ${!t.osm && !t.imported ? `
       <h3 class="section-title">Tracés GPX officiels du secteur</h3>
-      <p class="muted">Le tracé de cette fiche est indicatif. Pour naviguer sur le terrain,
-      utilisez ces itinéraires balisés à géométrie réelle :</p>
+      <p class="muted">Tracé de la fiche indicatif, non navigable.</p>
       <div id="nearby-official" class="nearby-list"></div>` : ""}
       ${planSectionHtml(t)}
       <h3 class="section-title">Numéros d'urgence</h3>
       <div class="em-list">${emergencyHtml(trackOf(t))}</div>
       <h3 class="section-title">Mes notes</h3>
       <textarea id="trail-notes" class="notes-area" rows="4"
-        placeholder="Repérages, variantes, matériel, horaires de bus… (sauvegarde automatique)">${state.notes[id] || ""}</textarea>
+        placeholder="Notes…">${state.notes[id] || ""}</textarea>
       <div class="notes-status" id="notes-status"></div>
     </div>
 
@@ -752,8 +751,6 @@ export function renderDetail(id, { restore = false } = {}) {
 
     <div class="tab-content hidden" id="tab-3d">
       <div class="viewer3d-intro">
-        <p class="muted">Le tracé posé sur le relief réel. Deux doigts (ou clic droit) pour incliner et
-        pivoter, pincer pour zoomer — ou laissez le survol vous emmener d'un bout à l'autre.</p>
         <button class="btn btn-primary" id="btn-load-3d">Afficher le relief</button>
       </div>
       <div id="viewer3d" class="viewer3d hidden"></div>
@@ -776,7 +773,6 @@ export function renderDetail(id, { restore = false } = {}) {
           <span class="sun-read" id="sun-read"></span>
         </div>
         <p class="sun-depart" id="sun-depart"></p>
-        <p class="sun-hint muted" id="sun-hint">Touchez un point du relief pour connaître son ensoleillement.</p>
         <div class="info-block sun-panel hidden" id="sun-panel"></div>
       </div>
     </div>
@@ -831,7 +827,7 @@ export function renderDetail(id, { restore = false } = {}) {
         markers: poiProfileMarkers(t),
       });
       routeWx = createRouteWeather(document.getElementById("route-wx"), t, {
-        eles, track: t.mainline || trackOf(t), totalKm: t.distance,
+        eles, track: t.mainline || trackOf(t), totalKm: t.distance, showArrival: false,
       });
       routeCond = createRouteConditions(document.getElementById("route-cond"), t, {
         eles, track: t.mainline || trackOf(t), totalKm: t.distance,
@@ -851,7 +847,7 @@ export function renderDetail(id, { restore = false } = {}) {
       // se calcule sur la distance seule ; hors-ligne il retombe sur le snapshot du
       // pack (qui embarque ses propres heures de marche).
       routeWx = createRouteWeather(document.getElementById("route-wx"), t, {
-        eles: null, track: t.mainline || trackOf(t), totalKm: t.distance,
+        eles: null, track: t.mainline || trackOf(t), totalKm: t.distance, showArrival: false,
       });
       routeCond = createRouteConditions(document.getElementById("route-cond"), t, {
         eles: null, track: t.mainline || trackOf(t), totalKm: t.distance,
@@ -876,8 +872,7 @@ export function renderDetail(id, { restore = false } = {}) {
         </button>`
           )
           .join("")
-      : `<p class="muted">Aucun tracé officiel du catalogue à moins de 12 km —
-         utilisez « Charger les randos de cette zone » sur la carte.</p>`;
+      : `<p class="muted">Aucun à moins de 12 km.</p>`;
     nearbyEl.querySelectorAll(".osm-item").forEach((el) =>
       el.addEventListener("click", () => { renderDetail(el.dataset.id); state.selectedId = el.dataset.id; })
     );
@@ -1083,7 +1078,6 @@ function sunPanelHtml(r) {
   // Cadran + légende : le même bloc dans les deux cas, la mise en page les met côte à côte
   // du texte sur large écran (`.sun-body`) et l'un sous l'autre sur téléphone.
   const dial = `<figure class="sun-dial-wrap">${sunDial(r)}
-      <figcaption class="sun-dial-cap muted">la course du jour vue d'ici · le relief en sombre</figcaption>
     </figure>`;
   const head = `<div class="info-block-head"><span class="eyebrow">Soleil ici</span>
       <span class="sun-ele">${Math.round(r.ground).toLocaleString("fr-FR")} m</span></div>`;
@@ -1131,7 +1125,6 @@ function bindSunMode(view, trail, fly) {
   const dateEl = document.getElementById("sun-date");
   const timeEl = document.getElementById("sun-time");
   const readEl = document.getElementById("sun-read");
-  const hintEl = document.getElementById("sun-hint");
   const panelEl = document.getElementById("sun-panel");
   const departEl = document.getElementById("sun-depart");
   const playBtn = document.getElementById("btn-flyover");
@@ -1230,8 +1223,7 @@ function bindSunMode(view, trail, fly) {
       sun = await mod.attachSun(view, sampleTrack(trail.mainline || trackOf(trail), 300), {
         onProbe: (r) => {
           if (r?.pending) { panelEl.classList.remove("hidden"); panelEl.innerHTML = `<p class="muted">Lecture du relief…</p>`; return; }
-          if (!r) { panelEl.classList.add("hidden"); hintEl.classList.remove("hidden"); return; }
-          hintEl.classList.add("hidden");
+          if (!r) { panelEl.classList.add("hidden"); return; }
           panelEl.classList.remove("hidden");
           panelEl.innerHTML = sunPanelHtml(r);
         },
@@ -1269,7 +1261,6 @@ function bindSunMode(view, trail, fly) {
     sun = null;
     rowEl.classList.add("hidden");
     panelEl.classList.add("hidden");
-    hintEl.classList.remove("hidden");
     btn.setAttribute("aria-pressed", "false");
     btn.classList.remove("active");
   });
@@ -1343,7 +1334,7 @@ export async function downloadPack(t, id, { buttonId = "btn-offline", onDone = n
     // Un tracé OSM est recopié en local à cette occasion : on relit la copie.
     if (isDetailOpen()) paintReady(getTrail(entry.id) || t);
     onDone?.();
-    if (warning) toast(`${warning} Touchez le bouton pour reprendre.`, { type: "error" });
+    if (warning) toast(warning, { type: "error" });
   } catch (err) {
     paintReady(t);
     onDone?.();

@@ -81,7 +81,6 @@ export function openDepart(id, restore = null) {
       </div>
       <div class="fiche-cta">
         <button type="button" class="btn btn-primary" id="dp-start">Démarrer</button>
-        <p class="dp-note">Vous pouvez démarrer même avec un point à régler.</p>
       </div>
     </div>`;
   panel.classList.remove("hidden");
@@ -162,9 +161,9 @@ function paintContact() {
       + (navigator.share ? `<button type="button" class="btn st-btn" id="dp-share">${state.contacts.length ? "Autre…" : "Partager…"}</button>` : "");
   el("#dp-contact").innerHTML = `<div class="st-card ${done ? "" : "st-card-todo"}">
     ${statusLine(done
-      ? { ic: "check", title: "Plan de marche préparé", sub: `${prepared.name ? `Pour ${prepared.name}. ` : ""}Vérifiez qu'il est bien parti.` }
+      ? { ic: "check", title: "Plan de marche préparé", sub: `${prepared.name ? `${prepared.name} · ` : ""}envoi non vérifié` }
       : { ic: "share", level: retour ? "todo" : "unknown", title: retour ? "Plan de marche à envoyer" : "Heure de retour inconnue",
-          sub: retour ? (state.contacts.length ? "Envoyez l'heure de retour à un proche." : "Aucun contact enregistré.") : "Indiquez-la pour préparer le message." })}
+          sub: retour && !state.contacts.length ? "Aucun contact" : "" })}
     <label class="st-depart">Retour prévu
       <input type="datetime-local" id="dp-retour" value="${localInput(retour)}" />
     </label>
@@ -204,19 +203,19 @@ function paintWatch() {
   const on = !!w?.armed;
   const here = on && (w.trailId ? w.trailId === trail.id : w.trailName === trail.name);
   const current = here && (!retour || w.retour === retour.getTime());
-  const limits = "Seulement si le téléphone reste allumé, connecté et l'appli ouverte.";
+  const limits = "Active seulement appli ouverte et réseau";
   const button = (label) => `<button type="button" class="btn st-btn" id="dp-arm">${label}</button>`;
   el("#dp-watch").innerHTML = statusLine(current
     ? { ic: "lifebuoy", title: `Veille armée pour ${hourLabel(w.retour)}`,
-        sub: `Alerte ${ALERT_DELAY_H} h après le retour prévu, aux abonnés du canal ntfy. ${limits}` }
+        sub: `Alerte ${hourLabel(w.retour + ALERT_DELAY_H * 3600000)} · ${limits}` }
     : here
       ? { ic: "lifebuoy", level: "todo", title: `Veille armée pour ${hourLabel(w.retour)}`,
-          sub: `L'heure de retour a changé. ${limits}`, action: button("Mettre à jour") }
+          sub: `Retour modifié · ${limits}`, action: button("Mettre à jour") }
       : on
         ? { ic: "lifebuoy", level: "todo", title: "Veille armée pour une autre randonnée",
             sub: `« ${w.trailName} », retour ${hourLabel(w.retour)}.`, action: retour ? button("Remplacer") : "" }
         : { ic: "lifebuoy", level: retour ? "todo" : "unknown", title: "Veille non armée",
-            sub: `${limits} Elle ne remplace pas un proche qui appelle le 112.`, action: retour ? button("Armer") : "" });
+            sub: limits, action: retour ? button("Armer") : "" });
   el("#dp-arm")?.addEventListener("click", () => {
     if (on && !here && !confirm(`Une veille est armée pour « ${w.trailName} » (retour ${hourLabel(w.retour)}). La remplacer par celle-ci ?`)) return;
     preparePlan(trail.id, retour, depart);
@@ -239,7 +238,7 @@ function paintBattery(run) {
     const pct = Math.round(b.level * 100);
     const low = pct < 50 && !b.charging;
     el("#dp-battery").innerHTML = statusLine({ ic: "battery", level: low ? "todo" : "ok", title: `Batterie ${pct} %`,
-      sub: low ? "Rechargez ou emportez une batterie externe." : b.charging ? "En charge" : "" });
+      sub: b.charging ? "En charge" : "" });
     summarize();
   }).catch(() => {});
 }

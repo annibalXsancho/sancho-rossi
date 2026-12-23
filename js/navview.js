@@ -113,7 +113,7 @@ function renderTrails() {
   openItem = null; // le DOM va être remplacé : aucun élément « ouvert » ne survit
 
   if (!trails.length) {
-    host.innerHTML = emptyState("signpost", "Aucune randonnée enregistrée pour l'instant.") + `
+    host.innerHTML = emptyState("signpost", "Aucune randonnée.") + `
       <div class="empty-actions">
         <button class="btn btn-primary" id="navview-plan">Créer un itinéraire</button>
         <button class="btn" id="navview-gpx">Importer un GPX</button>
@@ -127,7 +127,7 @@ function renderTrails() {
     return;
   }
 
-  host.innerHTML = `<p class="navview-hint muted">Glissez un itinéraire vers la gauche pour le supprimer, ou maintenez-le pour le renommer ou modifier le tracé.</p>` + trails.map((t) => {
+  host.innerHTML = trails.map((t) => {
     const g = gainOf(t);
     const stats = [
       `${esc(t.distance)} km`,

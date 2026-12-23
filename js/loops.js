@@ -256,7 +256,7 @@ function renderStartLabel() {
   const s = el("loops-start");
   s.textContent = loops.start
     ? `Départ : ${loops.start.lat.toFixed(4)}, ${loops.start.lon.toFixed(4)}`
-    : "Cliquez votre point de départ sur la carte, ou « ma position »";
+    : "Départ : non défini";
   s.classList.toggle("muted", !loops.start);
 }
 
@@ -289,11 +289,11 @@ function setBusy(on, msg) {
 
 async function runGeneration() {
   if (loops.busy) return;
-  if (!loops.start) { toast("Choisissez d'abord un point de départ (clic sur la carte ou « ma position »).", { type: "error" }); return; }
+  if (!loops.start) { toast("Départ non défini.", { type: "error" }); return; }
   const target = Number(el("loops-target").value);
-  if (!(target >= 2)) { toast("Indiquez une distance de marche (au moins 2 km).", { type: "error" }); return; }
+  if (!(target >= 2)) { toast("Distance minimale : 2 km.", { type: "error" }); return; }
   loops.targetKm = target;
-  setBusy(true, "Lecture des sentiers puis tracé de la boucle…");
+  setBusy(true, "Calcul…");
   drawGhost(true);
   try {
     const routed = await generateLoop();
@@ -304,13 +304,13 @@ async function runGeneration() {
     const ratio = routed.distance / target;
     const notes = [];
     if (ratio < 0.8 || ratio > 1.2) notes.push(`distance ${routed.distance.toFixed(1)} km`);
-    if (routed.retrace > 0.3) notes.push("quelques allers-retours (sentiers clairsemés ici)");
+    if (routed.retrace > 0.3) notes.push("allers-retours");
     setBusy(false, notes.length ? "Attention : " + notes.join(" · ") : "");
   } catch (e) {
     drawGhost(false);
     loops.routed = null;
     renderResult();
-    setBusy(false, "Aucune boucle trouvée ici (BRouter/sentiers). Réessayez ou déplacez le départ.");
+    setBusy(false, "Aucune boucle trouvée ici.");
   }
 }
 

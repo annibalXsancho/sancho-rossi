@@ -114,7 +114,7 @@ function reportWriteError(err) {
   lastWriteWarning = Date.now();
   toast(
     err?.name === "QuotaExceededError"
-      ? "Stockage plein : la modification n'est pas enregistrée. Supprimez un pack hors-ligne puis réessayez."
+      ? "Stockage plein : non enregistré. Supprimer un pack hors-ligne."
       : "La modification n'est pas enregistrée — stockage indisponible.",
     { type: "error", duration: 0 }
   );
@@ -271,7 +271,7 @@ export async function loadPersisted() {
   } catch (err) {
     console.warn("IndexedDB indisponible, lecture localStorage :", err);
     loadFailed = true;
-    toast("Vos itinéraires enregistrés n'ont pas pu être lus. Rien n'est effacé : relancez l'application.",
+    toast("Vos itinéraires enregistrés n'ont pas pu être lus. Rien n'est effacé : relancer l'application.",
       { type: "error", duration: 0 });
     return {
       imported: JSON.parse(localStorage.getItem("sr-gpx") || "[]"),

@@ -125,7 +125,7 @@ function onAuthError() {
   renderSyncStatus();
   if (authFailed) return; // un seul toast, pas un flot à chaque appel en échec
   authFailed = true;
-  toast("Jeton GitHub invalide ou expiré — reconfigurez la synchronisation dans Réglages.", {
+  toast("Jeton GitHub invalide ou expiré.", {
     type: "error",
     duration: 0,
     action: { label: "Réglages", onClick: () => document.querySelector("[data-open-settings]")?.click() },
@@ -421,7 +421,7 @@ async function syncOnce() {
   authFailed = false;
   if (!ctx.failures) localStorage.setItem(LAST_SYNC_KEY, String(Date.now()));
   else if (!lastFailed) {
-    toast("Synchronisation incomplète — vos données restent sur cet appareil.", { type: "error" });
+    toast("Synchronisation incomplète : données gardées sur cet appareil.", { type: "error" });
   }
   lastFailed = ctx.failures > 0;
   return !ctx.failures;
@@ -473,7 +473,7 @@ export function renderSyncStatus() {
       statusEl.textContent = "Non configuré.";
       statusEl.classList.remove("danger-text");
     } else if (authFailed) {
-      statusEl.textContent = "Jeton invalide ou expiré — reconfigurez ci-dessus.";
+      statusEl.textContent = "Jeton invalide ou expiré.";
       statusEl.classList.add("danger-text");
     } else {
       statusEl.textContent = lastFailed
@@ -501,7 +501,7 @@ export function initSync() {
   connectBtn?.addEventListener("click", async () => {
     const repo = repoEl.value.trim();
     const token = tokenEl.value.trim();
-    if (!repo || !token) { toast("Renseignez le dépôt et le jeton.", { type: "error" }); return; }
+    if (!repo || !token) { toast("Dépôt et jeton requis.", { type: "error" }); return; }
     connectBtn.disabled = true;
     const prevRepo = getSyncConfig().repo;
     const prevToken = getSyncConfig().token;
@@ -522,12 +522,12 @@ export function initSync() {
   });
 
   nowBtn?.addEventListener("click", async () => {
-    if (!getSyncConfig().configured) { toast("Configurez d'abord le dépôt et le jeton.", { type: "error" }); return; }
+    if (!getSyncConfig().configured) { toast("Synchronisation non configurée.", { type: "error" }); return; }
     nowBtn.disabled = true;
     const ok = await runSync();
     if (ok) toast("Synchronisation terminée.", { type: "success" });
-    else if (!navigator.onLine) toast("Hors ligne — synchronisation reportée.");
-    else if (!authFailed) toast("Synchronisation incomplète, réessayez plus tard.", { type: "error" });
+    else if (!navigator.onLine) toast("Hors ligne : synchronisation reportée.");
+    else if (!authFailed) toast("Synchronisation incomplète.", { type: "error" });
     nowBtn.disabled = false;
   });
 

@@ -42,7 +42,7 @@ export function getDepartShared() {
 // l'heure de départ dans la même fenêtre de prévision ne refait pas d'appel réseau.
 const fetchCache = new Map();
 
-const fmtHM = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const fmtHM = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
 
 // Valeur par défaut du sélecteur : demain 8 h (heure locale, format datetime-local).
 export function defaultDepart() {
@@ -211,7 +211,7 @@ export async function forecastFor(trail, depart) {
  * @param {object} opts    { eles, track, totalKm, cells }
  * @returns {{ annotate(km): string, destroy() }}
  */
-export function createRouteWeather(container, trail, { eles = null, track = null, totalKm = null, cells = 6 } = {}) {
+export function createRouteWeather(container, trail, { eles = null, track = null, totalKm = null, cells = 6, showArrival = true } = {}) {
   if (!container || !track || track.length < 2) return { annotate: () => "", destroy() {} };
 
   let destroyed = false;
@@ -258,7 +258,7 @@ export function createRouteWeather(container, trail, { eles = null, track = null
         const eta = new Date(depart.getTime() + s.h * 3600000);
         const dayShift = Math.round((new Date(eta).setHours(0, 0, 0, 0) - new Date(depart).setHours(0, 0, 0, 0)) / 86400000);
         const w = weatherAt(st.wdata, i, eta);
-        if (!w) { anyOut = true; return `<div class="rwx-cell rwx-out" title="Au-delà de la fenêtre de prévision"><span class="rwx-time">${String(eta.getHours()).padStart(2, "0")} h</span><span class="rwx-ico">—</span></div>`; }
+        if (!w) { anyOut = true; return `<div class="rwx-cell rwx-out" title="Hors prévision"><span class="rwx-time">${String(eta.getHours()).padStart(2, "0")} h</span><span class="rwx-ico">—</span></div>`; }
         const rainTxt = (w.rain >= 0.1 || (w.proba ?? 0) >= 25)
           ? `${icon("drop")} ${w.proba != null ? `${w.proba} %` : `${w.rain.toFixed(1)}`}` : "";
         return `<div class="rwx-cell" title="km ${s.km.toFixed(1)}${s.ele != null ? ` · ${s.ele} m` : ""} · ${fmtHM(eta)} · ${w.label} · ${w.temp}° · pluie ${w.rain.toFixed(1)} mm${w.proba != null ? ` (${w.proba} %)` : ""} · vent ${w.wind} km/h">
@@ -271,11 +271,11 @@ export function createRouteWeather(container, trail, { eles = null, track = null
       .join("");
 
     const arrive = new Date(depart.getTime() + tl.totalH * 3600000);
-    const bits = [`arrivée estimée ${fmtHM(arrive)}`];
+    const bits = showArrival ? [`arrivée ${fmtHM(arrive)}`] : [];
     if (st.snapshotAt) bits.unshift(`prévisions du ${new Date(st.snapshotAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} (hors-ligne)`);
-    if (anyOut) bits.push("au-delà de la fenêtre de prévision pour une partie du parcours");
+    if (anyOut) bits.push("prévision partielle");
     footEl.textContent = bits.join(" · ");
-    footEl.classList.remove("hidden");
+    footEl.classList.toggle("hidden", !bits.length);
   }
 
   async function load() {

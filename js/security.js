@@ -46,9 +46,9 @@ export function armWatch() {
   const t = getTrail(document.getElementById("plan-trail").value);
   const date = document.getElementById("plan-date").value;
   const retour = document.getElementById("plan-retour").value;
-  if (!t || !date || !retour) { toast("Complétez le plan de marche (itinéraire, date, heure de retour).", { type: "error" }); return; }
+  if (!t || !date || !retour) { toast("Itinéraire, date et retour requis.", { type: "error" }); return; }
   const retourMs = new Date(`${date}T${retour}`).getTime();
-  if (!(retourMs > Date.now())) { toast("L'heure de retour prévue est déjà passée.", { type: "error" }); return; }
+  if (!(retourMs > Date.now())) { toast("Retour déjà passé.", { type: "error" }); return; }
   watch = {
     armed: true,
     trailId: t.id,
@@ -62,9 +62,9 @@ export function armWatch() {
   ntfyPush("🛡 Veille armée — Sancho Rossi",
     `${t.name} — retour prévu ${new Date(retourMs).toLocaleString("fr-FR")}. ` +
     `Sans confirmation de retour, alerte le ${new Date(watch.deadline).toLocaleString("fr-FR")} ` +
-    `(seulement si l'appli reste ouverte et le téléphone allumé).`)
+    `(seulement si l'appli reste ouverte, téléphone allumé).`)
     .then((res) => {
-      if (!res?.ok) toast("Canal d'alerte injoignable : vos proches n'ont pas été prévenus de l'armement.", { type: "error" });
+      if (!res?.ok) toast("Canal d'alerte injoignable : proches non prévenus.", { type: "error" });
     });
 }
 
@@ -93,7 +93,7 @@ async function sendOnce(w, flag, title, body, priority) {
     // Levée pendant l'envoi : l'alerte est partie après le « tout va bien », on le redit.
     if (!w.armed) ntfyPush("✓ Veille levée — Sancho Rossi", "Retour confirmé : ignorez le message précédent.");
     // Après « Plus tard », l'écran ne revient pas : l'envoi se signale une fois, sans rien couvrir.
-    else if (flag === "alertSent" && w.snoozed) toast("Alerte envoyée à vos proches. Levez la veille dans Sécurité si tout va bien.", { type: "info" });
+    else if (flag === "alertSent" && w.snoozed) toast("Alerte envoyée à vos proches.", { type: "info" });
   } else {
     renderWatchStatus();
   }
@@ -112,7 +112,7 @@ export function checkWatch() {
     sendOnce(w, "alertSent", "🚨 ALERTE — Sancho Rossi",
       `Retour non confirmé ${ALERT_DELAY_H} h après l'heure prévue.\n` +
       `Itinéraire : ${w.trailName}\nRetour prévu : ${new Date(w.retour).toLocaleString("fr-FR")}\n${pos}\n` +
-      `Prévenir les secours : 112 (numéro d'urgence européen, secours en montagne inclus).`, "urgent");
+      `Secours : 112.`, "urgent");
   } else if (now >= w.deadline - PREWARN_MIN * 60000) {
     if (!w.prewarned && !sending.has("prewarned")) navigator.vibrate?.([300, 100, 300, 100, 300]);
     showPrealert();
@@ -128,15 +128,15 @@ function showPrealert(failed = false) {
   const hm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   const due = Date.now() >= watch.deadline;
   document.getElementById("prealert-text").textContent = watch.alertSent
-    ? `L'alerte a été envoyée sur ntfy.sh/${watchTopic} (retour non confirmé ${ALERT_DELAY_H} h après l'heure prévue). Si c'est une fausse alerte, levez la veille et prévenez vos proches.`
+    ? `Alerte envoyée sur ntfy.sh/${watchTopic}.`
     : due
       ? (failed
-        ? "L'alerte n'a PAS pu être envoyée (réseau). Nouvel essai chaque minute tant que l'appli reste ouverte. Prévenez vos proches directement."
-        : "Envoi de l'alerte en cours…")
-      : `Retour prévu à ${hm(watch.retour)}, non confirmé. Sans réponse d'ici ${hm(watch.deadline)}, l'alerte sera envoyée à vos proches.`;
+        ? "Alerte NON envoyée : réseau. Nouvel essai chaque minute, appli ouverte."
+        : "Envoi de l'alerte…")
+      : `Retour ${hm(watch.retour)} non confirmé · alerte à ${hm(watch.deadline)}.`;
   document.getElementById("prealert-links").innerHTML = due
     ? state.contacts.map((c) => {
-        const head = watch.alertSent ? "FAUSSE ALERTE / ou besoin d'aide" : "Retour non confirmé";
+        const head = watch.alertSent ? "FAUSSE ALERTE ou besoin d'aide" : "Retour non confirmé";
         const msg = encodeURIComponent(`${head} — ${watch.trailName}. ${planMessage()}`);
         const href = c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
           : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
@@ -156,13 +156,13 @@ function renderWatchStatus() {
   if (watch?.armed) {
     const when = new Date(watch.deadline).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
     statusEl.innerHTML = watch.alertSent
-      ? `<strong>Alerte envoyée</strong> — ${esc(watch.trailName)}. Confirmez votre retour.`
+      ? `<strong>Alerte envoyée</strong> — ${esc(watch.trailName)}`
       : Date.now() >= watch.deadline
-        ? `<strong>Alerte pas encore envoyée</strong> — nouvel essai tant que l'appli reste ouverte.`
-        : `<strong>Veille armée</strong> — ${esc(watch.trailName)}, alerte le ${when} sans confirmation. Gardez l'appli ouverte.`;
+        ? `<strong>Alerte non envoyée</strong> — nouvel essai, appli ouverte`
+        : `<strong>Veille armée</strong> — ${esc(watch.trailName)}, alerte ${when}`;
     btn.textContent = "Je suis rentré";
   } else {
-    statusEl.textContent = watch?.alertSent ? "Alerte envoyée, puis veille levée." : "Veille désarmée.";
+    statusEl.textContent = watch?.alertSent ? "Alerte envoyée, veille levée." : "Veille désarmée.";
     btn.textContent = "Armer la veille";
   }
 }
@@ -185,7 +185,7 @@ function renderContacts() {
       </div>`
         )
         .join("")
-    : `<p class="muted">Aucun contact pour l'instant — ajoutez au moins une personne de confiance.</p>`;
+    : `<p class="muted">Aucun contact.</p>`;
   el.querySelectorAll("[data-del-contact]").forEach((b) =>
     b.addEventListener("click", () => {
       state.contacts = state.contacts.filter((c) => c.id !== b.dataset.delContact);
@@ -221,9 +221,9 @@ function renderPosWatch() {
   if (btn) btn.textContent = watchId !== null ? "Désactiver le suivi" : "Activer le suivi";
   if (status) {
     status.textContent = watchId !== null
-      ? "Suivi GPS actif — la dernière position est enregistrée en continu."
+      ? "Suivi GPS actif."
       : watchSuspended
-        ? "Suivi GPS en pause pendant le primal mode — rétabli en sortant."
+        ? "Suivi GPS en pause (primal mode)."
         : "Suivi GPS désactivé.";
   }
 }
@@ -354,15 +354,15 @@ export async function shareSosPosition() {
   };
   if (!navigator.onLine) {
     queue();
-    toast("Composeur SMS demandé, position copiée. Envoi ntfy en attente du réseau, appli ouverte.", { type: "info" });
+    toast("Position copiée. ntfy en attente de réseau, appli ouverte.", { type: "info" });
     return;
   }
   const res = await ntfyPush("🆘 Position partagée — Sancho Rossi", sosMessage(p), "high");
   if (res?.ok) {
-    toast("Position copiée et envoyée sur votre canal ntfy. Vérifiez que le SMS est bien parti.", { type: "success" });
+    toast("Position copiée et envoyée sur ntfy. SMS non vérifié.", { type: "success" });
   } else {
     queue();
-    toast("Position copiée. Envoi ntfy en échec, nouvel essai tant que l'appli reste ouverte.", { type: "info" });
+    toast("Position copiée. ntfy en échec : nouvel essai, appli ouverte.", { type: "info" });
   }
 }
 
@@ -434,7 +434,7 @@ export function offerReturned(then, key = null) {
   afterReturned = then || null;
   returnedKey = key;
   document.getElementById("returned-text").textContent =
-    `La veille reste armée pour « ${watch.trailName} » tant que vous ne confirmez pas votre retour.`;
+    `Veille armée : « ${watch.trailName} »`;
   document.getElementById("returned-sheet").classList.remove("hidden");
 }
 
@@ -598,7 +598,7 @@ export function initSecurity() {
     const name = document.getElementById("contact-name").value.trim();
     const channel = document.getElementById("contact-channel").value;
     const addr = document.getElementById("contact-addr").value.trim();
-    if (!name || !addr) { toast("Nom et coordonnée (numéro ou e-mail) requis.", { type: "error" }); return; }
+    if (!name || !addr) { toast("Nom et numéro ou e-mail requis.", { type: "error" }); return; }
     state.contacts.push({ id: Math.random().toString(36).slice(2, 9), name, channel, addr });
     saveContacts();
     document.getElementById("contact-name").value = "";

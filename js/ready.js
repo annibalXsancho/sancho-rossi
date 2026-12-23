@@ -46,30 +46,25 @@ export function lightInfo(t, depart) {
 export function lightLine(t, depart) {
   const { hours, sunset, arrival, marginMin } = lightInfo(t, depart);
   if (marginMin == null) {
-    return statusLine({ ic: "sun", level: "unknown", title: "Lumière du jour inconnue",
-      sub: hours == null ? "Durée de marche inconnue (dénivelé manquant)" : "Coucher du soleil non calculable" });
+    return statusLine({ ic: "sun", level: "unknown", title: "Lumière inconnue",
+      sub: hours == null ? "Durée inconnue : dénivelé manquant" : "Coucher non calculable" });
   }
   if (t.bivouac || hours > 14) {
-    return statusLine({ ic: "moon", level: "todo", title: "Nuit en cours de route",
-      sub: `${fmtDuration(hours)} de marche, frontale à prévoir` });
+    return statusLine({ ic: "moon", level: "todo", title: "Nuit en route",
+      sub: `${fmtDuration(hours)} de marche` });
   }
-  const night = `nuit à ${hm(sunset)}`;
-  if (marginMin < 0) {
-    return statusLine({ ic: "moon", level: "todo", title: `Arrivée de nuit vers ${hm(arrival)}`,
-      sub: `${night.replace("nuit", "Nuit")} : partir plus tôt ou prendre la frontale` });
-  }
-  return statusLine({ ic: "sun", level: marginMin < 60 ? "todo" : "ok",
-    title: `${fmtDuration(marginMin / 60)} de marge avant la nuit`,
-    sub: `Retour vers ${hm(arrival)} hors pauses, ${night}${marginMin < 60 ? ", prendre la frontale" : ""}` });
+  return statusLine({ ic: marginMin < 0 ? "moon" : "sun", level: marginMin < 60 ? "todo" : "ok",
+    title: `Nuit ${hm(sunset)} · arrivée ${hm(arrival)}`,
+    sub: `${marginMin < 0 ? "Dépassement" : "Marge"} ${fmtDuration(Math.abs(marginMin) / 60)}, hors pauses` });
 }
 
 /** Ligne météo pour le départ choisi — asynchrone (réseau ou pack). */
 export async function weatherLine(t, depart) {
   const f = await forecastFor(t, depart).catch(() => null);
   const day = depart.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
-  if (!f) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue", sub: "Pas de réseau ni de prévision enregistrée" });
-  const age = `prévision relevée ${fmtAgo(f.at)}${f.offline ? " (enregistrée)" : ""}`;
-  if (f.outside) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue pour ce départ", sub: `${day} : hors de la fenêtre de prévision, ${age}` });
+  if (!f) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue", sub: "Hors réseau, aucune prévision enregistrée" });
+  const age = `relevée ${fmtAgo(f.at)}${f.offline ? " (enregistrée)" : ""}`;
+  if (f.outside) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue pour ce départ", sub: `${day} : hors prévision · ${age}` });
   const temps = f.tMin === f.tMax ? `${f.tMin}°` : `${f.tMin}° à ${f.tMax}°`;
   const rain = f.probaMax != null ? `pluie ${f.probaMax} %` : `pluie ${f.rain.toFixed(1)} mm`;
   return statusLine({
@@ -98,7 +93,7 @@ export async function waterLine(t) {
   const kms = await waterKm(t);
   if (kms.length) {
     const list = kms.slice(0, 4).map((k) => `km ${k.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}`).join(", ");
-    return statusLine({ ic: "drop", title: "Points d'eau sur le tracé", sub: `${list} (OpenStreetMap, débit non garanti)` });
+    return statusLine({ ic: "drop", title: "Points d'eau sur le tracé", sub: `${list} (OSM, débit non garanti)` });
   }
   return t.eau && t.eau !== "—" ? statusLine({ ic: "drop", title: "Eau", sub: t.eau }) : "";
 }
@@ -106,8 +101,8 @@ export async function waterLine(t) {
 /** Carte hors-ligne. `buttonId` : identifiant du bouton quand il reste quelque chose à faire. */
 export function offlineLine(t, buttonId) {
   const btn = (label) => `<button type="button" class="btn st-btn" id="${buttonId}">${label}</button>`;
-  if (!hasPack(t.id)) return statusLine({ ic: "download", level: "todo", title: "Carte hors ligne", sub: "Pas encore téléchargée", action: btn("Télécharger") });
+  if (!hasPack(t.id)) return statusLine({ ic: "download", level: "todo", title: "Carte hors ligne", sub: "Non téléchargée", action: btn("Télécharger") });
   const p = packInfo(t.id);
   if (p.incomplete) return statusLine({ ic: "download", level: "todo", title: "Carte hors ligne incomplète", sub: packWarning(p), action: btn("Reprendre") });
-  return statusLine({ ic: "check", title: "Carte hors ligne", sub: `Trajet complet, ${p.tileCount.toLocaleString("fr-FR")} tuiles` });
+  return statusLine({ ic: "check", title: "Carte hors ligne", sub: `Trajet complet · ${p.tileCount.toLocaleString("fr-FR")} tuiles` });
 }

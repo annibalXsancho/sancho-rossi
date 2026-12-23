@@ -84,11 +84,10 @@ export function openImportChoice(rawTrail) {
         <div class="import-choice" id="import-step1">
           <button class="import-option active" data-mode="raw" type="button">
             <div class="import-option-title">Importer brut</div>
-            <p class="import-option-hint">La trace est conservée telle quelle. Recommandé si le parcours sort des sentiers balisés.</p>
           </button>
           <button class="import-option" data-mode="snap" type="button">
-            <div class="import-option-title">Recaler sur les sentiers${suspect ? ' <span class="pill pill-warn">recommandé</span>' : ""}</div>
-            <p class="import-option-hint">${suspect ? `Géométrie suspecte : ${suspect.reason}. ` : ""}Ajuste la trace sur le réseau de sentiers (BRouter) — un aperçu avant/après est proposé avant de valider.</p>
+            <div class="import-option-title">Recaler sur les sentiers${suspect ? ' <span class="pill pill-warn">suspect</span>' : ""}</div>
+            ${suspect ? `<p class="import-option-hint">Géométrie suspecte : ${suspect.reason}</p>` : ""}
           </button>
         </div>
         <div class="pack-actions" id="import-step1-actions">
@@ -159,7 +158,7 @@ export function openImportChoice(rawTrail) {
         snapResult = after;
         renderPreview(before, after);
       } catch (err) {
-        toast("Recalage impossible — import brut conservé (" + err.message + ")", { type: "error" });
+        toast("Recalage impossible, import brut conservé (" + err.message + ")", { type: "error" });
         close({ mode: "raw" });
       }
     });

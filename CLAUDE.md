@@ -38,6 +38,7 @@ Outil de randonnée personnel (mono-utilisateur, pas de social) : découvrir et 
 ## Identité graphique & UX — v3 (choix utilisateur, 23/12/2026, ne pas dévier)
 Sobre et professionnel, inspiration OpenAI : **noir, blanc, nuances de gris, avec de la texture**. Le thème noir et rouge de la v2 est abandonné.
 - **Fond noir travaillé** (#050505) : grain (`assets/grain.svg`) et courbes de niveau (`assets/contours.svg`) sur les surfaces pleines, jamais par-dessus la carte.
+- **Un outil, pas un conseiller** : données et actions, aucun conseil ni texte d'explication *(demande du propriétaire, 23/12/2026)*.
 - **Aucune couleur d'accent** : action primaire = aplat blanc en pilule, texte noir (`--accent` / `--on-accent`) ; alerte = inversion. Seule exception : le rouge `--danger`, réservé au secours et au danger. Pas de vert.
 - **Cartes en couleur** *(choix du propriétaire, 23/12/2026)* : fonds d'origine partout (carte, fiche, plein écran, 3D, navigation), quel que soit le thème — ni désaturation, ni inversion, ni bouton gris. Tracé magenta liseré blanc (`TRACK_COLOR`, même teinte que `--trail` pour la position) : seule couleur propre à l'appli, réservée à la carte.
 - **Police Inter.** Hiérarchie par nuances et ombres, jamais d'encadré autour d'un contrôle.

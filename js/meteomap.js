@@ -190,7 +190,7 @@ async function loadGrid() {
 
 function ensureGrid() {
   if (fetching || !needsGrid(grid)) return;
-  if (mapZoom() < MIN_ZOOM) { setStatus("Zoomez sur une région pour charger la météo."); return; }
+  if (mapZoom() < MIN_ZOOM) { setStatus("Zoomer pour afficher la météo."); return; }
   fetching = true;
   setStatus("Chargement de la prévision…");
   loadGrid()
@@ -204,7 +204,7 @@ function ensureGrid() {
     })
     .catch((err) => {
       console.warn("Grille météo indisponible :", err);
-      if (!failed) setStatus("Prévision indisponible — réseau ?");
+      if (!failed) setStatus("Prévision indisponible.");
       failed = true;
     })
     .finally(() => { fetching = false; });

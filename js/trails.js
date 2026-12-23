@@ -65,7 +65,7 @@ export function renderList() {
   countEl.textContent = `${trails.length} itinéraire${trails.length > 1 ? "s" : ""}`;
   listEl.innerHTML = trails.length
     ? trails.slice(0, 80).map(cardHTML).join("") +
-      (trails.length > 80 ? `<p class="muted" style="text-align:center">… et ${trails.length - 80} autres (affinez les filtres)</p>` : "")
+      (trails.length > 80 ? `<p class="muted" style="text-align:center">… et ${trails.length - 80} autres</p>` : "")
     : emptyState("signpost", "Aucun itinéraire ne correspond.");
 
   // Les itinéraires exclus par les filtres disparaissent aussi de la carte

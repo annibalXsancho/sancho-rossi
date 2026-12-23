@@ -105,7 +105,7 @@ async function renderPhotos() {
   $("media-photos").innerHTML = photos.length
     ? `<div class="media-grid">${photos.map((p) =>
         `<button type="button" class="media-thumb" data-photo="${esc(p.key)}" aria-label="${esc(fmtDate(p.date))}"><img src="${thumbUrl(p)}" alt=""></button>`).join("")}</div>`
-    : emptyState("camera", "Vos photos géolocalisées apparaissent ici et sur la carte.");
+    : emptyState("camera", "Aucune photo géolocalisée.");
 }
 
 // ---------- Photo sans position : expliquer, puis placer à la main ----------
@@ -161,7 +161,7 @@ async function importPhotos(files) {
   if (unreadable) toast(`${unreadable} fichier${unreadable > 1 ? "s" : ""} illisible${unreadable > 1 ? "s" : ""} par ce navigateur.`, { type: "error" });
   for (const { info, record } of lost) {
     if (!(await askPlacement(info, record))) continue;
-    if (planner.active) { toast("Fermez le planificateur, puis importez à nouveau la photo.", { type: "info" }); return; }
+    if (planner.active) { toast("Import impossible : planificateur ouvert.", { type: "info" }); return; }
     const at = await pickOnMap();
     if (at && (await save(PHOTO + newId(), { ...record, lat: at.lat, lon: at.lng, alt: null }))) {
       added++;

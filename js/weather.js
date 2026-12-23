@@ -76,8 +76,7 @@ function renderWeatherInto(el, data) {
     <div class="weather-row">${days.join("")}</div>
     <h3 class="section-title">Heure par heure — <span id="hourly-day-label">aujourd'hui</span></h3>
     <div id="hourly-rows"></div>
-    <p class="muted">Prévisions Open-Meteo pour le point de départ (${esc(el.dataset.spot)}).
-    Choisissez le jour prévu de votre trek. Indicatif au-delà de 48 h en montagne.</p>`;
+    <p class="muted">Open-Meteo · départ : ${esc(el.dataset.spot)}</p>`;
 
   const hourlyEl = el.querySelector("#hourly-rows");
   renderHourly(hourlyEl, data, 0);
@@ -157,9 +156,9 @@ function routeWeatherHTML(trail) {
   const tomorrow = new Date(Date.now() + 86400000);
   const defaultDate = `${tomorrow.toISOString().slice(0, 10)}T07:00`;
   return `
-    <h3 class="section-title">Météo sur la route pour y aller</h3>
+    <h3 class="section-title">Météo sur la route</h3>
     <div class="route-form">
-      <input id="route-origin" type="text" placeholder="Ville de départ (ex. Milan, Lyon…)" />
+      <input id="route-origin" type="text" placeholder="Ville de départ" />
       <button class="btn btn-ic" id="route-mypos" title="Partir de ma position" aria-label="Partir de ma position"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></button>
       <input id="route-depart" type="datetime-local" value="${defaultDate}" />
       <button class="btn btn-primary" id="route-go">Calculer</button>
@@ -192,11 +191,11 @@ function bindRouteWeather(trail, container) {
     const originText = container.querySelector("#route-origin").value.trim();
     const departISO = container.querySelector("#route-depart").value;
     if (!myPos && !originText) {
-      resultEl.innerHTML = `<p class="muted">Indiquez une ville de départ, ou partez de votre position.</p>`;
+      resultEl.innerHTML = `<p class="muted">Ville de départ requise.</p>`;
       return;
     }
     if (new Date(departISO) - Date.now() > 6.5 * 86400000) {
-      resultEl.innerHTML = `<p class="muted">Prévisions limitées à 7 jours — choisissez un départ plus proche.</p>`;
+      resultEl.innerHTML = `<p class="muted">Prévisions limitées à 7 jours.</p>`;
       return;
     }
     btn.disabled = true;
@@ -216,7 +215,7 @@ function bindRouteWeather(trail, container) {
         <p class="route-summary">${icon("road")} ${esc(origin.label)} → ${esc(trail.location)} :
         <strong>${distKm} km · ${Math.floor(durMin / 60)} h ${String(durMin % 60).padStart(2, "0")}</strong></p>
         ${rows}
-        <p class="muted">Conditions prévues à l'heure de passage estimée à chaque point du trajet (OSRM + Open-Meteo).</p>`;
+        <p class="muted">OSRM · Open-Meteo</p>`;
     } catch (err) {
       resultEl.innerHTML = `<p class="muted">Impossible : ${esc(err.message)}.</p>`;
     } finally {
@@ -258,9 +257,9 @@ export async function loadWeatherTab(trail, el) {
     if (snap?.data) {
       renderWeatherInto(el, snap.data);
       el.insertAdjacentHTML("afterbegin",
-        `<p class="wx-snapshot">${icon("download")} Prévisions enregistrées le ${new Date(snap.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · hors-ligne. « Météo sur la route » nécessite une connexion.</p>`);
+        `<p class="wx-snapshot">${icon("download")} Prévisions enregistrées le ${new Date(snap.at).toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })} · hors-ligne</p>`);
       return;
     }
-    el.innerHTML = `<p class="muted">Prévisions indisponibles (${err.message}). Vérifiez la connexion internet.</p>`;
+    el.innerHTML = `<p class="muted">Prévisions indisponibles (${esc(err.message)}).</p>`;
   }
 }

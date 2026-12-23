@@ -23,7 +23,7 @@ import { ensureElevation } from "./api.js";
 import { naismithHours, fmtDuration, cumulativeKm } from "./metrics.js";
 import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M } from "./annotations.js";
 import { addFieldMark, updateFieldMark, removeFieldMark, trailMarks } from "./fieldmarks.js";
-import { daylightRemainingMin } from "./astro.js";
+import { daylightRemainingMin, sunTimes } from "./astro.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { beginOuting, finishOuting } from "./outings.js";
 import { openBilan } from "./bilan.js";
@@ -228,23 +228,23 @@ function paintGps() {
   el.dataset.state = nav.gps.state;
 }
 
-// Marge avant la nuit à l'arrivée. Simple bandeau à l'écran : rien n'est promis écran éteint.
+// La nuit s'écrit sous l'heure d'arrivée, quand la marge passe sous une heure.
 function paintNight() {
-  const el = document.getElementById("nav-night");
-  if (!el) return;
+  const label = document.getElementById("nav-eta-label");
+  if (!label) return;
   let text = "";
   if (nav.lastPos) {
-    const day = daylightRemainingMin(nav.lastPos.lat, nav.lastPos.lon, new Date());
+    const { lat, lon } = nav.lastPos;
+    const now = new Date();
+    const day = daylightRemainingMin(lat, lon, now);
     const eta = nav.lastM?.etaH;
     const margin = day == null ? null : eta != null ? day - eta * 60 : day;
-    if (margin == null) text = "Il fait nuit : frontale";
-    else if (margin < 0) text = "Arrivée après la nuit : sortez la frontale";
-    else if (margin < 60) text = eta != null
-      ? `${Math.round(margin)} min de marge avant la nuit`
-      : `Nuit dans ${Math.round(margin)} min`;
+    const { sunset } = sunTimes(lat, lon, now);
+    if (margin == null) text = sunset ? "nuit" : "";
+    else if (margin < 60) text = `nuit ${sunset.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ")}`;
   }
-  el.textContent = text;
-  el.classList.toggle("hidden", !text);
+  label.textContent = text ? `arrivée · ${text}` : "arrivée est.";
+  label.classList.toggle("is-night", !!text);
 }
 
 const fmtKm = (km) => km.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
@@ -537,7 +537,7 @@ function onPrimalFix(pos) {
 // le plus, à chercher dans le vide) — on s'espace comme à l'arrêt.
 function onPrimalError(err) {
   if (!nav.primal) return;
-  setGps(err.code === 1 ? "Position refusée : autorisez la localisation" : "Signal GPS perdu", "lost");
+  setGps(err.code === 1 ? "Position refusée : localisation non autorisée" : "Signal GPS perdu", "lost");
   primalSchedule(nextPrimalDelay(nav.primalDelay, 0, null));
   renderPrimal(nav.lastM, null);
 }
@@ -623,19 +623,8 @@ function keepPingInView(lat, lon) {
 // (`click` MapLibre ne se déclenche pas après un glisser : la carte reste déplaçable.)
 function onPrimalMapClick() {
   if (!nav.primal) return;
-  showPrimalInfo(false);
   brighten();
   primalNow();
-}
-
-// Mode d'emploi : rangé derrière le « i » pour que l'écran ne porte que les deux chiffres.
-function showPrimalInfo(on) {
-  const bubble = document.getElementById("primal-info-bubble");
-  const btn = document.getElementById("primal-info");
-  if (!bubble || !btn) return;
-  const open = on ?? bubble.classList.contains("hidden");
-  bubble.classList.toggle("hidden", !open);
-  btn.setAttribute("aria-expanded", String(open));
 }
 
 // ================= REPÈRES DE TERRAIN (S-V2-ANNOT-TERRAIN) =================
@@ -784,7 +773,7 @@ function deleteSheetMark() {
 // primal on réutilise le dernier relevé, sans réveiller la puce GPS.
 function markHere() {
   if (!nav.lastPos) {
-    toast("Position pas encore acquise — appuyez longuement sur la carte pour marquer un point.", { type: "info" });
+    toast("Position GPS non acquise.", { type: "info" });
     return;
   }
   if (nav.primal) brighten(); // on regarde l'écran : il doit être lisible
@@ -801,11 +790,11 @@ function onNavLongPress(lngLat) {
 }
 
 export function startNavigation(id, { resume = null, retour = null } = {}) {
-  if (!navigator.geolocation) { toast("Géolocalisation non supportée sur cet appareil.", { type: "error" }); return; }
+  if (!navigator.geolocation) { toast("Géolocalisation non supportée.", { type: "error" }); return; }
   stopNavigation();
   const t = getTrail(id);
   if (!t) {
-    toast("Itinéraire introuvable — navigation annulée.", { type: "error" });
+    toast("Itinéraire introuvable.", { type: "error" });
     localStorage.removeItem("sr-nav");
     return;
   }
@@ -842,7 +831,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
   document.getElementById("nav-total").textContent = fmtKm(t.distance || nav.total);
   for (const k of ["remaining", "eta", "done", "gain", "climb", "alt", "speed", "daylight", "remain-time", "water"])
     document.getElementById(`nav-${k}`).textContent = "—";
-  document.getElementById("nav-night").classList.add("hidden");
+  paintNight();
   nav.waterKm = [];
   setGps("Recherche du signal GPS…", "search");
   map.on("rotate", paintOffArrow);
@@ -1169,7 +1158,6 @@ export function initNav() {
   document.getElementById("primal-stop").addEventListener("click", confirmStop);
   document.getElementById("nav-mode").addEventListener("click", () => setPrimal(true));
   document.getElementById("primal-full").addEventListener("click", () => setPrimal(false));
-  document.getElementById("primal-info").addEventListener("click", () => showPrimalInfo());
   document.getElementById("nav-recenter").addEventListener("click", recenter);
   // La boussole s'ouvre en grand ; l'orientation de la carte se change depuis cet écran.
   document.getElementById("nav-heading").addEventListener("click", () => openCompassView({ orientation: {

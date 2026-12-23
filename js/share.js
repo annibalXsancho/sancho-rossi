@@ -59,7 +59,7 @@ export async function shareTrail(trailLike) {
   }
   try {
     await navigator.clipboard.writeText(url);
-    toast(approx ? "Lien copié (simplifié pour tenir dans un message)." : "Lien copié — collez-le à votre contact.", { type: "success" });
+    toast(approx ? "Lien copié (simplifié pour tenir dans un message)." : "Lien copié.", { type: "success" });
   } catch {
     toast("Impossible de copier le lien de partage.", { type: "error" });
   }

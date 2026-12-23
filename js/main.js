@@ -178,7 +178,7 @@ async function boot() {
         // Par le bouton : la boussole retrouve aussi son action d'orientation.
         if (compass) document.getElementById("nav-heading").click();
       });
-      toast("Navigation reprise — votre session a été restaurée.", { type: "success" });
+      toast("Navigation reprise.", { type: "success" });
     } else {
       if (savedNav) localStorage.removeItem("sr-nav");
       // Un lien de partage prime : sa modale se propose sur la carte. switchTab redimensionne

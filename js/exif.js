@@ -77,7 +77,7 @@ function readTiff(v, base, out) {
 
 /** Pourquoi la photo n'a pas de position, en clair. */
 export function noGpsReason(info) {
-  if (!info.jpeg) return "Ce format d'image ne porte pas de position lisible (capture d'écran, PNG, HEIC…).";
-  if (!info.exif) return "Le fichier n'a plus aucune information de prise de vue : image retouchée ou reçue par messagerie.";
-  return "L'appareil n'a pas enregistré la position, ou elle a été retirée au partage. Sur Android, choisir la photo depuis « Fichiers » plutôt que la galerie la conserve souvent.";
+  if (!info.jpeg) return "Format sans position lisible (PNG, HEIC…).";
+  if (!info.exif) return "Aucune donnée de prise de vue dans le fichier.";
+  return "Position absente du fichier.";
 }

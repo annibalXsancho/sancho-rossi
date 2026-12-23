@@ -314,7 +314,7 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 /* Titre de vue et contenu partagent la MÊME colonne (--content-w) : c'est ce qui
    manquait — le titre se centrait sur 1100 px et les blocs sur 640, la page entière
    paraissait décalée. Tout ce qui se centre dans une vue passe par `.view-col`. */
-.view-col, .view-title, .view-intro, .settings-group, .settings-section-title,
+.view-col, .view-title, .settings-group, .settings-section-title,
 .nav-session, .cards-grid {
   max-width: var(--content-w);
   margin-left: auto;
@@ -328,7 +328,6 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
   margin-bottom: var(--sp-2);
 }
 
-.view-intro { margin: 0 auto var(--sp-5); font-size: var(--fs-base); max-width: var(--content-w); }
 
 /* ============ Accueil ============ */
 .home-hero { max-width: 760px; margin: 14px auto 24px; text-align: center; }
@@ -915,6 +914,7 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 
 .poi-row { grid-template-areas: "sw name name name"; }
 .poi-hint { margin-top: 8px; }
+.poi-hint:empty, .plan-lead:empty, .filters-hint:empty { display: none; }
 
 /* Interrupteur — pastille arrondie (S-V3-CALQUES-UI). L'ancien rectangle cerné d'un trait
    1px était le dernier vestige de l'identité v1 « athlète » dans ce panneau : la charte v2
@@ -1702,7 +1702,7 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
    planificateur, la date de la course du soleil) garde son propre habillage sans avoir
    à le redéclarer en plus fort. */
 :where(select, input[type="text"], input[type="search"], input[type="number"],
-input[type="date"], input[type="time"], input[type="datetime-local"], input[type="tel"], input[type="email"], textarea) {
+input[type="date"], input[type="time"], input[type="datetime-local"], input[type="tel"], input[type="email"], input[type="password"], textarea) {
   font: inherit;
   font-size: var(--fs-sm);
   font-weight: 600;
@@ -2587,8 +2587,6 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
   font-variant-numeric: tabular-nums;
 }
 .sun-depart:empty { display: none; }
-.sun-hint { font-size: 12px; margin-top: var(--sp-2); }
-.sun-hint.hidden { display: none; }
 
 /* Le panneau ne s'étire pas sur toute la largeur d'un écran de bureau : au-delà, le texte
    se disloque et le cadran flotte dans le vide. Deux colonnes — la réponse à gauche, sa
@@ -2611,7 +2609,6 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .sun-dial-wrap { display: flex; flex-direction: column; align-items: center; flex: 0 0 auto; }
 .sun-dial { width: 150px; height: 150px; }
 .sun-dial-marks text { font-size: 12px; font-weight: 700; fill: var(--text-soft); }
-.sun-dial-cap { font-size: 12px; text-align: center; margin-top: var(--sp-1); }
 
 /* Sonde posée au tap : discrète, mais son halo la retrouve sur un versant sombre. */
 .sun-probe {
@@ -3071,23 +3068,8 @@ body.primal-active .nav-fabs { display: none; }
   cursor: pointer;
   transition: background 150ms ease-out, color 150ms ease-out;
 }
-.primal-info-btn:hover,
-.primal-info-btn[aria-expanded="true"] { color: #ededed; background: rgba(255, 255, 255, 0.16); }
+.primal-info-btn:hover { color: #ededed; background: rgba(255, 255, 255, 0.16); }
 
-.primal-info-bubble {
-  pointer-events: auto;
-  margin: var(--sp-2) 12px 0;
-  padding: var(--sp-3);
-  font-size: 12px;
-  line-height: 1.55;
-  color: #b4b4b4;
-  background: color-mix(in srgb, #000 88%, transparent);
-  backdrop-filter: blur(10px);
-  border-radius: var(--radius-lg);
-  box-shadow: var(--shadow-soft);
-}
-.primal-info-bubble.hidden { display: none; }
-.primal-info-bubble strong { color: #e6e6e6; }
 
 .primal-panel {
   pointer-events: auto;
@@ -3657,7 +3639,6 @@ body.primal-active .nav-fabs { display: none; }
 .navview-info strong { font-size: 13.5px; }
 .navview-info .muted { font-size: 12px; }
 .navview-go { flex-shrink: 0; }
-.navview-hint { font-size: 12px; margin: 0 0 var(--sp-1); }
 #navview-layers .layer-row { padding: 6px 0; }
 #view-itineraires .settings-group > .muted { font-size: 12px; margin-top: 10px; }
 
@@ -4725,7 +4706,6 @@ body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--saf
   border-radius: var(--radius-full); box-shadow: var(--shadow-soft);
 }
 .zone-bar-text { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.zone-bar-hint { font-size: 12px; color: var(--text-soft); }
 .zone-bar-actions { display: flex; gap: var(--sp-2); flex: none; }
 
 /* Contrôles carte + feuille masqués pendant le cadrage : la zone occupe l'écran. */
@@ -5066,7 +5046,6 @@ body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--saf
 .st-card .st-depart input { background: var(--surface-3); }
 .st-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 .st-actions .btn { display: inline-flex; align-items: center; text-decoration: none; }
-.dp-note { margin: var(--sp-2) 0 0; text-align: center; font-size: var(--fs-sm); color: var(--text-soft); }
 
 /* ============ Navigation : deux chiffres en haut, trois en bas ============ */
 .nav-top { flex-direction: column; align-items: stretch; flex-wrap: nowrap; max-width: 480px; margin: 0 auto; }
@@ -5078,15 +5057,15 @@ body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--saf
 .nav-big label { font-size: var(--fs-sm); color: var(--text-soft); }
 .nav-gps { white-space: normal; }
 .nav-gps[data-state="lost"] { align-self: center; color: var(--on-accent); background: var(--accent); border-radius: var(--radius-full); padding: 4px 10px; font-weight: 700; }
-.nav-offtrack, .nav-night {
+.nav-offtrack {
   position: static; transform: none; display: flex; align-items: center; justify-content: center; gap: var(--sp-2);
   padding: 10px 16px; border-radius: var(--radius-lg); white-space: normal; text-align: center;
   font-size: var(--fs-md); font-weight: 700; pointer-events: auto;
 }
 .nav-offtrack { background: var(--accent); color: var(--on-accent); }
 .nav-offtrack svg { flex: none; width: 34px; height: 34px; }
-.nav-night { background: var(--accent); color: var(--on-accent); }
-.nav-offtrack.hidden, .nav-night.hidden { display: none; }
+#nav-eta-label.is-night { padding: 1px 8px; border-radius: var(--radius-full); background: var(--accent); color: var(--on-accent); }
+.nav-offtrack.hidden { display: none; }
 .nav-peek { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-2); }
 .nav-peek .nav-peek-cell { text-align: left; }
 .nav-peek-cell span { font-size: 22px; white-space: nowrap; }

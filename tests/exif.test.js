@@ -31,8 +31,8 @@ test("EXIF : hémisphères sud et ouest négatifs", () => {
 
 test("EXIF : pas de position, et pourquoi", () => {
   const png = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0, 0]).buffer;
-  ok(noGpsReason(readExif(png)).includes("format"));
-  ok(noGpsReason(readExif(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]).buffer)).includes("messagerie"));
+  ok(noGpsReason(readExif(png)).includes("Format"));
+  ok(noGpsReason(readExif(new Uint8Array([0xff, 0xd8, 0xff, 0xd9]).buffer)).includes("prise de vue"));
   const noGps = readExif(jpeg({ gps: false }));
   eq([noGps.exif, noGps.gps], [true, null]);
   eq(readExif(jpeg({ lat: [0, 0, 0], lon: [0, 0, 0] })).gps, null);

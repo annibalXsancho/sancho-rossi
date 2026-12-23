@@ -212,7 +212,7 @@ export function openOutingForm(trail, { existing = null } = {}) {
 
         <div class="pack-section">
           <label class="eyebrow" for="outing-note">Note</label>
-          <textarea id="outing-note" class="outing-note-input" rows="3" placeholder="Départ tôt, covoiturage avec…"></textarea>
+          <textarea id="outing-note" class="outing-note-input" rows="3" placeholder="Note…"></textarea>
         </div>
 
         <div class="pack-section">
@@ -220,7 +220,6 @@ export function openOutingForm(trail, { existing = null } = {}) {
           <div class="outing-steps-editor hidden" id="outing-steps-editor">
             <div id="outing-breaks"></div>
             <button class="btn-ghost" id="outing-add-break" type="button">＋ Ajouter une étape</button>
-            <p class="pack-hint">Chaque étape est un point de rupture (pause, bivouac) avec le kilomètre où vous l'atteignez. La dernière étape va jusqu'à l'arrivée.</p>
           </div>
         </div>
 
@@ -246,7 +245,7 @@ export function openOutingForm(trail, { existing = null } = {}) {
     function renderBreaks() {
       breaksEl.innerHTML = breaks.map((b, i) => `
         <div class="outing-break-row" data-i="${i}">
-          <input type="text" class="outing-break-label" placeholder="Refuge du Lac" value="${escapeHtml(b.label || "")}" />
+          <input type="text" class="outing-break-label" placeholder="Étape" value="${escapeHtml(b.label || "")}" />
           <input type="number" class="outing-break-km" min="0.1" max="${Math.max(trail.distance - 0.1, 0.1)}" step="0.1" value="${b.km ?? ""}" /> km
           <button class="btn-ghost outing-break-del" type="button" aria-label="Retirer cette étape">✕</button>
         </div>`).join("");

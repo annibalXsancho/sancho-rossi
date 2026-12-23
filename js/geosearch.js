@@ -89,7 +89,7 @@ export function createGeoSuggest({ input, box, onPick, container = input?.parent
     } catch {
       if (ctrl.signal.aborted) return; // remplacée par une frappe plus récente (pas un timeout)
       results = [];
-      box.innerHTML = `<div class="geo-empty">Recherche indisponible — réessayez.</div>`;
+      box.innerHTML = `<div class="geo-empty">Recherche indisponible.</div>`;
       box.classList.remove("hidden");
     }
   }

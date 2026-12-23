@@ -18,7 +18,7 @@ const SNAPSHOT_DAYS = 7;
 
 // Cache de session par (points, horizon) — même contrat que hikeweather.js.
 const fetchCache = new Map();
-const fmtHM = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const fmtHM = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
 
 // ---------- Open-Meteo : conditions le long du tracé ----------
 // `past_days=3` sur le MÊME appel que la prévision : la pluie récente (badge boue)
@@ -119,27 +119,27 @@ function computeBadges({ wdata, aq, samples, tl, depart }) {
   });
 
   if (snowAboveM != null) {
-    badges.push({ icon: "snow", text: `Neige probable au-dessus de ~${Math.round(snowAboveM / 50) * 50} m`, level: "warn" });
+    badges.push({ icon: "snow", text: `Neige probable > ${Math.round(snowAboveM / 50) * 50} m`, level: "warn" });
   }
   if (rainPast3d >= MUD_RAIN_MM) {
-    badges.push({ icon: "mud", text: "Boue probable après les pluies récentes", level: "warn" });
+    badges.push({ icon: "mud", text: "Boue probable", level: "warn" });
   }
   if (maxTemp >= HEAT_C) {
-    badges.push({ icon: "thermometer", text: `Canicule — jusqu'à ${Math.round(maxTemp)}°, pensez à l'eau`, level: "danger" });
+    badges.push({ icon: "thermometer", text: `Canicule ${Math.round(maxTemp)}°`, level: "danger" });
   }
   if (minTemp <= FREEZE_C) {
-    badges.push({ icon: "thermometer", text: `Gel possible — jusqu'à ${Math.round(minTemp)}°`, level: "warn" });
+    badges.push({ icon: "thermometer", text: `Gel ${Math.round(minTemp)}°`, level: "warn" });
   }
   if (stormHour) {
-    badges.push({ icon: "storm", text: `Orages probables dès ${fmtHM(stormHour)}`, level: "danger" });
+    badges.push({ icon: "storm", text: `Orage dès ${fmtHM(stormHour)}`, level: "danger" });
   }
   if (maxUv >= UV_HIGH) {
-    badges.push({ icon: "sun", text: `UV élevé (indice ${Math.round(maxUv)}) — crème et lunettes`, level: "warn" });
+    badges.push({ icon: "sun", text: `UV ${Math.round(maxUv)}`, level: "warn" });
   }
   if (aq) {
     const aqi = aq.hourly?.european_aqi?.find((v) => v != null);
     if (aqi != null && aqi > AQI_POOR) {
-      badges.push({ icon: "fog", text: `Qualité de l'air dégradée (indice ${Math.round(aqi)})`, level: "warn" });
+      badges.push({ icon: "fog", text: `Air dégradé (${Math.round(aqi)})`, level: "warn" });
     }
     const pollenMax = Math.max(
       ...(["birch_pollen", "grass_pollen", "ragweed_pollen"]
@@ -161,9 +161,9 @@ export function computeNightLine(depart, totalH, lat, lon) {
   noon.setHours(12, 0, 0, 0);
   const { sunset, civilDusk } = sunTimes(lat, lon, noon);
   const nextDay = arrive.toDateString() !== depart.toDateString() ? " (un autre jour)" : "";
-  if (!sunset) return { text: `arrivée estimée ${fmtHM(arrive)}${nextDay}`, late: false };
+  if (!sunset) return { text: `Arrivée ${fmtHM(arrive)}${nextDay}`, late: false };
   return {
-    text: `arrivée estimée ${fmtHM(arrive)}${nextDay} — nuit à ${fmtHM(sunset)}`,
+    text: `Nuit ${fmtHM(sunset)} · arrivée ${fmtHM(arrive)}${nextDay}`,
     late: arrive > (civilDusk || sunset),
   };
 }
@@ -209,7 +209,7 @@ export function createRouteConditions(container, trail, { eles = null, track = n
   function paintFrozen(snap) {
     bodyEl.innerHTML = renderBadges(snap.badges);
     footEl.classList.toggle("warn", snap.night.late);
-    footEl.innerHTML = `conditions du ${new Date(snap.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} (hors-ligne) · ${snap.night.text}`;
+    footEl.innerHTML = `conditions du ${new Date(snap.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} (hors-ligne)${snap.night.late ? ` · ${snap.night.text}` : ""}`;
     blockEl.classList.toggle("hidden", !snap.badges.length && !snap.night.late);
   }
 
@@ -224,7 +224,7 @@ export function createRouteConditions(container, trail, { eles = null, track = n
       return idx != null && hourly.temperature_2m[idx] != null;
     });
     bodyEl.innerHTML = renderBadges(badges) + (covered ? "" : `<p class="muted">Prévision indisponible pour cette date.</p>`);
-    footEl.innerHTML = night.text;
+    footEl.innerHTML = night.late ? night.text : "";
     footEl.classList.toggle("warn", night.late);
     blockEl.classList.toggle("hidden", covered && !badges.length && !night.late);
   }
@@ -232,8 +232,8 @@ export function createRouteConditions(container, trail, { eles = null, track = n
   // Ni réseau ni snapshot : le dire. La nuit, calculée sur l'appareil, reste affichée.
   function paintUnavailable() {
     const night = computeNightLine(departDate(), tl.totalH, samples[0].lat, samples[0].lon);
-    bodyEl.innerHTML = `<p class="muted">Conditions indisponibles (hors connexion ou service injoignable).</p>`;
-    footEl.innerHTML = night.text;
+    bodyEl.innerHTML = `<p class="muted">Conditions indisponibles.</p>`;
+    footEl.innerHTML = night.late ? night.text : "";
     footEl.classList.toggle("warn", night.late);
     blockEl.classList.remove("hidden");
   }

@@ -211,14 +211,14 @@ async function loadNearby(force = false) {
     showStopMarkers(state.nearby);
     state.nearbyMsg = state.nearby.length
       ? ""
-      : "Aucun arrêt desservi dans cette zone — cherchez la gare par son nom.";
+      : "Aucun arrêt desservi dans cette zone.";
   } catch (err) {
     state.nearby = [];
     // 422 « too many stops » : la fenêtre est trop large pour être énumérée. On le dit
     // pour ce qu'il est — une invitation à zoomer, pas une panne.
     state.nearbyMsg = err.status === 422
-      ? "Zone trop large pour lister les arrêts — zoomez sur une vallée, ou cherchez la gare par son nom."
-      : "Arrêts de la zone indisponibles pour l'instant — cherchez la gare par son nom.";
+      ? "Zone trop large : zoomer."
+      : "Arrêts de la zone indisponibles.";
   } finally {
     state.loading = false;
     if (!state.stop) renderHome();
@@ -253,7 +253,7 @@ async function loadDepartures({ append = false } = {}) {
     render();
     el("train-deps")?.insertAdjacentHTML(
       "beforeend",
-      `<p class="muted train-empty">Horaires indisponibles pour l'instant (${escapeHtml(err.message)}) — réessayez dans quelques secondes.</p>`
+      `<p class="muted train-empty">Horaires indisponibles (${escapeHtml(err.message)}).</p>`
     );
   }
 }
@@ -334,7 +334,7 @@ function initSearch() {
         }
       } catch {
         if (c.signal.aborted) return;
-        box.innerHTML = `<div class="geo-empty">Recherche indisponible — réessayez.</div>`;
+        box.innerHTML = `<div class="geo-empty">Recherche indisponible.</div>`;
         box.classList.remove("hidden");
       }
     }, DEBOUNCE_MS);

@@ -19,7 +19,7 @@ test("plan de marche : étapes automatiques, et rien sans durée", () => {
 test("plan de marche : position datée avec son âge, aucune promesse d'envoi automatique", () => {
   const txt = planText({ trail: { name: "Tour", distance: 8 }, departMs: at, retourMs: at + 3600000,
     lastPos: { lat: 45, lon: 6, acc: 10, ts: at }, now: at + 12 * 60000, topic: "x", alertH: 5 });
-  ok(txt.includes("il y a 12 min à l'envoi") && txt.includes("aucune position ne part automatiquement"));
+  ok(txt.includes("il y a 12 min à l'envoi") && txt.includes("aucun envoi automatique"));
   ok(!txt.includes("undefined"));
   ok(planText({ trail: { name: "T" }, topic: "x", alertH: 5 }).includes("non disponible"));
   eq(age(3 * 3600000 + 5 * 60000), "3 h 05");

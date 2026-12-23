@@ -101,7 +101,7 @@ async function osrmTableMinutes(origin, dests) {
 export async function ensureDriveTimes() {
   if (driveBusy || state.driveMax == null) return;
   if (!state.userPos) {
-    driveStatus("Activez « ma position » pour filtrer par temps de route.");
+    driveStatus("Position requise.");
     return;
   }
   const q = state.search.trim().toLowerCase();
@@ -111,7 +111,7 @@ export async function ensureDriveTimes() {
   if (!pending.length) return;
   if (pending.length > DRIVE_LIMIT) {
     driveStatus(
-      `${pending.length} itinéraires : affinez d'abord les autres critères (≤ ${DRIVE_LIMIT}) pour calculer les temps de route.`
+      `Trop d'itinéraires : ${pending.length} (max ${DRIVE_LIMIT}).`
     );
     return;
   }

@@ -60,13 +60,11 @@ function openPackSheet(cfg) {
         <div class="pack-section">
           <div class="eyebrow">Niveau de détail</div>
           <div class="pack-chips" id="pack-zooms"></div>
-          <p class="pack-hint" id="pack-zoom-hint"></p>
         </div>
 
         <div class="pack-section" id="pack-layers-section">
           <div class="eyebrow">Calques détaillés · ${DEEP_MAX_LAYERS} maximum</div>
           <div class="pack-chips" id="pack-layers"></div>
-          <p class="pack-hint">Les 7 calques sont toujours embarqués jusqu'au zoom 15. Seuls ceux-ci descendent plus fin — c'est là qu'est tout le poids.</p>
         </div>
 
         <div class="pack-estimate">
@@ -89,9 +87,9 @@ function openPackSheet(cfg) {
 
     // « Standard » = deepMax 0 : aucun calque approfondi, pack z12–15 d'avant S-V2-ZOOM.
     const ZOOM_OPTS = [
-      { z: 0, label: "Standard", hint: "Zoom 15 — vue d'ensemble, pack le plus léger." },
-      { z: 16, label: "Détaillé", hint: "Zoom 16 — les sentiers et intersections se lisent." },
-      { z: 17, label: "Maximum", hint: "Zoom 17 — les lacets du sentier sont lisibles, à privilégier en navigation." },
+      { z: 0, label: "Standard" },
+      { z: 16, label: "Détaillé" },
+      { z: 17, label: "Maximum" },
     ].filter((o) => o.z === 0 || DEEP_ZOOMS.includes(o.z));
 
     for (const o of ZOOM_OPTS) {
@@ -112,7 +110,7 @@ function openPackSheet(cfg) {
         const i = choice.deepLayers.indexOf(name);
         if (i >= 0) choice.deepLayers.splice(i, 1);
         else if (choice.deepLayers.length >= DEEP_MAX_LAYERS) {
-          toast(`${DEEP_MAX_LAYERS} calques détaillés au maximum — désélectionnez-en un.`);
+          toast(`${DEEP_MAX_LAYERS} calques détaillés maximum.`);
           return;
         } else choice.deepLayers.push(name);
         render();
@@ -130,8 +128,7 @@ function openPackSheet(cfg) {
       const deep = choice.deepMax > 0 && choice.deepLayers.length > 0;
       zoomsEl.querySelectorAll(".chip").forEach((b) => b.classList.toggle("active", +b.dataset.z === choice.deepMax));
       layersEl.querySelectorAll(".chip").forEach((b) => b.classList.toggle("active", choice.deepLayers.includes(b.dataset.layer)));
-      el.querySelector("#pack-zoom-hint").textContent = ZOOM_OPTS.find((o) => o.z === choice.deepMax)?.hint || "";
-      // Le choix de calques n'a de sens qu'en mode approfondi.
+        // Le choix de calques n'a de sens qu'en mode approfondi.
       el.querySelector("#pack-layers-section").classList.toggle("pack-off", choice.deepMax === 0);
 
       const est = cfg.estimate(deep ? choice : {});
@@ -139,8 +136,8 @@ function openPackSheet(cfg) {
       el.querySelector("#pack-tiles").textContent = `· ${est.tiles.toLocaleString("fr-FR")} tuiles`;
 
       let problem = null;
-      if (est.overCap) problem = "Zone trop vaste pour un pack unique à ce niveau de détail — réduisez-la ou baissez le zoom.";
-      else if (choice.deepMax > 0 && !choice.deepLayers.length) problem = "Choisissez au moins un calque détaillé.";
+      if (est.overCap) problem = "Zone trop vaste à ce niveau de détail.";
+      else if (choice.deepMax > 0 && !choice.deepLayers.length) problem = "Aucun calque détaillé choisi.";
       else if (freeMB != null && est.mb > freeMB * 0.9) problem = `Il ne reste que ~${Math.round(freeMB)} Mo sur cet appareil.`;
 
       el.querySelector("#pack-free").textContent =

@@ -59,7 +59,6 @@ export function selectZone() {
       <div class="zone-bar">
         <div class="zone-bar-text">
           <span class="eyebrow">Zone à emporter</span>
-          <span class="zone-bar-hint">Déplacez la carte, tirez les coins</span>
         </div>
         <div class="zone-bar-actions">
           <button class="btn btn-ghost" id="zone-cancel">Annuler</button>

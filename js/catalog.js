@@ -90,7 +90,7 @@ function parseRelation(rel) {
     gradient: "linear-gradient(135deg, #222224, #6a6a70)",
     description:
       `Itinéraire balisé issu d'OpenStreetMap${tags.ref ? ` (réf. ${tags.ref})` : ""}` +
-      `${tags.network ? `, réseau ${tags.network}` : ""}. Tracé réel relevé par la communauté — exportable en GPX.`,
+      `${tags.network ? `, réseau ${tags.network}` : ""}.`,
     eau: "—",
     bivouacSpot: "—",
     periode: "—",
@@ -170,12 +170,12 @@ function showCachedInView() {
 async function loadZoneOnDemand() {
   if (busy) return;
   if (mapZoom() < MIN_ZOOM) {
-    setStatus("Zoomez sur un massif pour charger ses randos balisées.");
+    setStatus("Zoomer pour charger les randos.");
     return;
   }
   const cells = visibleCells();
   if (cells.length > MAX_CELLS) {
-    setStatus("Zone trop large — zoomez pour charger les randos.");
+    setStatus("Zone trop large : zoomer.");
     return;
   }
 
@@ -199,8 +199,8 @@ async function loadZoneOnDemand() {
   const n = countInView();
   if (!netOk) {
     setStatus(n
-      ? `${n} rando${n > 1 ? "s" : ""} — chargement partiel, réessayez.`
-      : "Chargement impossible — réessayez dans quelques secondes.");
+      ? `${n} rando${n > 1 ? "s" : ""} — chargement partiel.`
+      : "Chargement impossible.");
   } else {
     setStatus(n
       ? `${n} rando${n > 1 ? "s" : ""} balisée${n > 1 ? "s" : ""} vérifiée${n > 1 ? "s" : ""} dans la zone.`

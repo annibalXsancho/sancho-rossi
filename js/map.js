@@ -1080,7 +1080,7 @@ async function refreshPoi(kind) {
   if (!st.on || st.loading) return;
   if (mapZoom() < (def.minZoom || 10)) {
     st.group.clear();
-    poiHint.textContent = "Zoomez sur un massif : les points se chargent pour la zone affichée.";
+    poiHint.textContent = "Zoomer pour afficher les points.";
     return;
   }
   st.loading = true;
@@ -1113,7 +1113,7 @@ async function refreshPoi(kind) {
     });
     poiHint.textContent = `${elements.length} point(s) chargé(s) sur la zone affichée.`;
   } catch (err) {
-    poiHint.textContent = `Chargement impossible (${err.message}) — réessayez dans quelques secondes.`;
+    poiHint.textContent = `Chargement impossible (${err.message}).`;
   } finally {
     st.loading = false;
   }

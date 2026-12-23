@@ -194,7 +194,7 @@ function openAnnotEdit(a) {
       .map(([k, d]) => `<button type="button" class="annot-kind annot-kind-sm${k === a.kind ? " sel" : ""}" data-kind="${k}" title="${d.label}" aria-label="${d.label}">${icon(d.icon)}</button>`)
       .join("") +
     `</div>` +
-    `<input class="annot-note" type="text" maxlength="120" placeholder="${annotKind(a.kind).label} — ajouter une note…" value="${escapeHtml(a.note)}" />` +
+    `<input class="annot-note" type="text" maxlength="120" placeholder="${annotKind(a.kind).label} — note…" value="${escapeHtml(a.note)}" />` +
     `<div class="annot-pop-foot">` +
     `<button type="button" class="btn-ghost btn-ghost-danger annot-del">Supprimer</button>` +
     `<button type="button" class="btn annot-ok">OK</button>` +
@@ -207,7 +207,7 @@ function openAnnotEdit(a) {
     if (kindBtn) {
       a.kind = kindBtn.dataset.kind;
       div.querySelectorAll("[data-kind]").forEach((b) => b.classList.toggle("sel", b.dataset.kind === a.kind));
-      input.placeholder = `${annotKind(a.kind).label} — ajouter une note…`;
+      input.placeholder = `${annotKind(a.kind).label} — note…`;
       const ic = marker.getElement().querySelector(".plan-annot-i");
       if (ic) ic.innerHTML = icon(annotKind(a.kind).icon);
       renderAnnots();
@@ -463,7 +463,7 @@ function redraw() {
     }
   }
   planner.waypoints.forEach((w, i) => {
-    const element = makeIcon("plan-wp", `<span title="Glisser pour déplacer — cliquer pour retirer">${letterOf(i)}</span>`);
+    const element = makeIcon("plan-wp", `<span title="Point">${letterOf(i)}</span>`);
     const marker = domMarker(w.lat, w.lon, { element, draggable: true }).addTo(map);
     // Déplacer un point = le geste le plus direct pour corriger un itinéraire.
     let dragged = false;
@@ -542,13 +542,13 @@ function fitRoute() {
 function renderList() {
   const box = el("plan-steps");
   if (!planner.waypoints.length) {
-    box.innerHTML = `<p class="muted plan-hint">Cliquez sur la carte pour poser vos points de passage, ou cherchez un lieu ci-dessus.</p>`;
+    box.innerHTML = `<p class="muted plan-hint">Aucun point de passage.</p>`;
     return;
   }
   box.innerHTML = planner.waypoints
     .map(
       (w, i) => `<div class="plan-row" data-wp="${w.id}">
-        <button class="plan-grip" data-drag title="Glisser pour réordonner" aria-label="Réordonner">⠿</button>
+        <button class="plan-grip" data-drag aria-label="Réordonner">⠿</button>
         <span class="plan-letter">${letterOf(i)}</span>
         <span class="plan-name">${escapeHtml(w.name || `${w.lat.toFixed(4)}, ${w.lon.toFixed(4)}`)}</span>
         <button class="plan-rm" data-rm="${w.id}" title="Retirer ce point" aria-label="Retirer">✕</button>
@@ -895,11 +895,11 @@ function setEditingChrome(editing, name = "") {
   const save = el("plan-save");
   if (editing) {
     if (title) title.textContent = "Modifier l'itinéraire";
-    if (lead) lead.textContent = name ? `« ${name} » — ajustez les points de passage.` : "Ajustez les points de passage.";
+    if (lead) lead.textContent = name ? `« ${name} »` : "";
     if (save) save.textContent = "Enregistrer les modifications";
   } else {
-    if (title) title.textContent = "Planifier votre itinéraire";
-    if (lead) lead.textContent = "Cliquez sur la carte pour ajouter des points de passage.";
+    if (title) title.textContent = "Nouvel itinéraire";
+    if (lead) lead.textContent = "";
     if (save) save.textContent = "Enregistrer";
   }
 }
@@ -907,7 +907,7 @@ function setEditingChrome(editing, name = "") {
 export function openPlannerForEdit(trail) {
   if (!trail) return;
   const wps = seedWaypoints(trail);
-  if (wps.length < 2) { toast("Ce tracé n'a pas assez de points pour être réédité.", { type: "error" }); return; }
+  if (wps.length < 2) { toast("Tracé non modifiable : trop peu de points.", { type: "error" }); return; }
   const derived = !(Array.isArray(trail.waypoints) && trail.waypoints.length >= 2);
 
   switchTab("carte");     // le planificateur vit dans l'onglet Carte
@@ -944,7 +944,7 @@ export function openPlannerForEdit(trail) {
     { padding: 80, maxZoom: 14 }
   );
 
-  if (derived) toast("Tracé repris depuis ses points clés — ajustez les points de passage à votre guise.");
+  if (derived) toast("Tracé recalculé depuis ses points clés.");
 }
 
 function exitPlanner() {

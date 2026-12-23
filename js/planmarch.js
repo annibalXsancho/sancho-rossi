@@ -57,13 +57,13 @@ export function planText({ trail, gain, hours, departMs, retourMs, steps = [], s
     `Départ : ${when(departMs)}`,
     `Retour prévu : ${when(retourMs)}`,
     start ? `Point de départ : ${link(start[0], start[1])}` : "",
-    steps.length ? "Étapes (heures estimées, sans les pauses) :" : "",
+    steps.length ? "Étapes (heures estimées, hors pauses) :" : "",
     ...steps.map((s) => `- ${hm(s.t)} : ${s.label}, km ${km(s.km)}`),
     lastPos
       ? `Ma dernière position connue : ${link(lastPos.lat, lastPos.lon)} (relevée le ${when(lastPos.ts)}, il y a ${age(now - lastPos.ts)} à l'envoi, ±${lastPos.acc} m)`
       : "Ma dernière position connue : non disponible",
-    "Ce message ne se met pas à jour tout seul : aucune position ne part automatiquement, surtout téléphone éteint.",
-    `Canal d'alerte : https://ntfy.sh/${topic} (application ou site ntfy). Une alerte y part si je n'ai pas confirmé mon retour, mais seulement si mon téléphone est allumé, connecté, et l'appli ouverte : ne compte pas uniquement dessus.`,
-    `Sans nouvelles de moi ${alertH} h après l'heure de retour prévue, même sans aucune notification, appelle les secours : 112 (numéro d'urgence européen, secours en montagne inclus) en leur lisant ce message.`,
+    "Position non actualisée : aucun envoi automatique.",
+    `Alerte si retour non confirmé : https://ntfy.sh/${topic} (seulement si mon téléphone est allumé, connecté, appli ouverte).`,
+    `Sans nouvelles ${alertH} h après le retour prévu, même sans notification : appeler le 112 et lire ce message.`,
   ].filter(Boolean).join("\n");
 }

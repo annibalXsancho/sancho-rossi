@@ -351,7 +351,7 @@ export function renderPlacesList() {
   const list = allPlaces();
   if (!list.length) {
     host.innerHTML =
-      `<p class="muted">Aucun lieu épinglé. Sur la carte, appuyez longuement (ou clic droit) sur un point pour l'enregistrer.</p>`;
+      `<p class="muted">Aucun lieu.</p>`;
     return;
   }
   host.innerHTML = list

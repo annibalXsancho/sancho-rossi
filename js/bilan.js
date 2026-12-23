@@ -59,7 +59,7 @@ export async function openBilan(id, { restore = false } = {}) {
   // Jamais terminée (appli tuée, session périmée) : elle finit à son dernier point connu.
   // Sans trace ici et partie récemment : elle se déroule peut-être sur un autre appareil (synchro).
   if (!isDone(o) && !points.length && Date.now() - o.depart < 48 * 3600000) {
-    toast("Sortie en cours, peut-être sur un autre appareil : terminez-la là-bas.", { type: "info" });
+    toast("Sortie en cours sur un autre appareil : à terminer là-bas.", { type: "info" });
     return;
   }
   if (!isDone(o)) o = finishOuting(id, traceStats(points), points.at(-1)?.t || o.depart);
@@ -79,9 +79,9 @@ export async function openBilan(id, { restore = false } = {}) {
   const stat = (value, label, sub = "") =>
     `<div class="fiche-stat"><span>${value}</span><label>${label}</label>${sub ? `<small>${sub}</small>` : ""}</div>`;
   const note = !points.length
-    ? (stats?.points ? "La trace est restée sur l'appareil qui a enregistré la sortie." : "Aucune trace enregistrée pour cette sortie.")
+    ? (stats?.points ? "Trace sur l'autre appareil." : "Aucune trace.")
     : stats.gaps
-      ? `${stats.gaps} interruption${stats.gaps > 1 ? "s" : ""} (écran éteint ou pause) : ces passages ne sont ni dessinés ni comptés.`
+      ? `${stats.gaps} interruption${stats.gaps > 1 ? "s" : ""}  (écran éteint ou pause), non comptée${stats.gaps > 1 ? "s" : ""}`
       : "";
 
   panel.innerHTML = `
@@ -113,14 +113,13 @@ export async function openBilan(id, { restore = false } = {}) {
       </div>
 
       <h2 class="bl-head">Notes</h2>
-      <textarea id="bl-note" class="notes-area" rows="4" placeholder="Conditions, eau, passages délicats…">${esc(o.bilanNote || "")}</textarea>
+      <textarea id="bl-note" class="notes-area" rows="4" placeholder="Notes…">${esc(o.bilanNote || "")}</textarea>
 
       <h2 class="bl-head">Photos</h2>
       <div class="bl-photos" id="bl-photos"></div>
       <label class="btn bl-add">${icon("camera")}<span>Ajouter des photos</span>
         <input type="file" id="bl-file" accept="image/*" multiple hidden />
       </label>
-      <p class="bl-hint">La trace et les photos restent sur cet appareil.</p>
 
       <div class="bl-actions">
         <button type="button" class="btn" id="bl-gpx" ${points.length ? "" : "disabled"}>${icon("download")}<span>Exporter la trace (GPX)</span></button>
@@ -243,7 +242,7 @@ export function renderPastOutings() {
   const past = state.outings
     .filter((o) => isDone(o) || (stateOf(o) === "en-cours" && o.id !== active))
     .sort((a, b) => (b.depart || 0) - (a.depart || 0));
-  if (!past.length) { host.innerHTML = emptyState("route", "Vos sorties terminées apparaîtront ici."); return; }
+  if (!past.length) { host.innerHTML = emptyState("route", "Aucune sortie terminée."); return; }
   host.innerHTML = past.map((o) => {
     const meta = [
       isDone(o) ? "" : "Non terminée",

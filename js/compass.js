@@ -60,7 +60,7 @@ export async function startCompass(onHeading) {
   if (!hintShown) {
     noSignalTimer = setTimeout(() => {
       hintShown = true;
-      toast("Boussole indisponible — vérifiez que les capteurs de mouvement sont autorisés pour ce site dans les réglages du navigateur.", { type: "info" });
+      toast("Boussole indisponible : capteurs de mouvement non autorisés.", { type: "info" });
     }, NO_SIGNAL_MS);
   }
 }

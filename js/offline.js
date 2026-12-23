@@ -323,7 +323,7 @@ async function downloadTiles(id, tiles, onProgress, { resume = false, shouldStop
     }
   }
   await Promise.all(Array.from({ length: CONCURRENCY }, worker));
-  if (quotaHit) throw new Error("le stockage de l'appareil est plein. Supprimez un pack ou choisissez moins de calques détaillés.");
+  if (quotaHit) throw new Error("stockage plein : supprimer un pack.");
   return { bytes, measured, stopped, failed };
 }
 
@@ -348,7 +348,7 @@ async function assertRoomFor(tiles) {
   if (needMB > freeMB * 0.9) {
     throw new Error(
       `il faut ~${Math.round(needMB)} Mo et il ne reste que ~${Math.round(freeMB)} Mo. ` +
-      `Choisissez moins de calques détaillés ou supprimez un pack.`
+      `Supprimer un pack.`
     );
   }
 }
@@ -502,7 +502,7 @@ export async function resumePack(id, onProgress, shouldStop) {
     return buildZonePack(p.name, p.bbox, p, onProgress, { id, resume: true, createdAt: p.createdAt, shouldStop });
   }
   const trail = getTrail(id);
-  if (!trail) throw new Error("Itinéraire introuvable : supprimez ce pack.");
+  if (!trail) throw new Error("Itinéraire introuvable : pack à supprimer.");
   return buildPack(trail, p, onProgress, { shouldStop });
 }
 

@@ -63,16 +63,16 @@ const COLD_DELTA_C = 8;
 // le dernier relevé, pas n'importe quelle variation.
 function degradation(prev, next) {
   if (!STORM_CODES.has(prev.code) && STORM_CODES.has(next.code)) {
-    return { degraded: true, reason: `Orage/fortes précipitations désormais annoncés (${wmoInfo(next.code).label})` };
+    return { degraded: true, reason: `Annoncé : ${wmoInfo(next.code).label.toLowerCase()}` };
   }
   if (next.precip - prev.precip >= RAIN_DELTA_MM) {
-    return { degraded: true, reason: `Pluie revue nettement à la hausse (+${Math.round(next.precip - prev.precip)} mm)` };
+    return { degraded: true, reason: `Pluie en hausse (+${Math.round(next.precip - prev.precip)} mm)` };
   }
   if (next.wind - prev.wind >= WIND_DELTA_KMH) {
-    return { degraded: true, reason: `Vent revu nettement à la hausse (+${Math.round(next.wind - prev.wind)} km/h)` };
+    return { degraded: true, reason: `Vent en hausse (+${Math.round(next.wind - prev.wind)} km/h)` };
   }
   if (prev.tempMax - next.tempMax >= COLD_DELTA_C) {
-    return { degraded: true, reason: `Chute de température prévue (-${Math.round(prev.tempMax - next.tempMax)}°)` };
+    return { degraded: true, reason: `Température en baisse (-${Math.round(prev.tempMax - next.tempMax)}°)` };
   }
   return { degraded: false, reason: "" };
 }

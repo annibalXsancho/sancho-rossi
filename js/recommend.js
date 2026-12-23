@@ -136,7 +136,7 @@ export async function renderRecommendations() {
     .sort((a, b) => b.s - a.s);
 
   if (!scored.length) {
-    el.innerHTML = emptyState("compass", "Ouvrez la carte et chargez une zone pour voir des idées.");
+    el.innerHTML = emptyState("compass", "Aucune zone chargée.");
     return;
   }
 
