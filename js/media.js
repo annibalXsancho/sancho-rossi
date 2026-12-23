@@ -5,6 +5,7 @@ import { idbGet, idbGetAllKeys, idbDelete, putMeta } from "./storage.js";
 import { readExif, noGpsReason } from "./exif.js";
 import { openViewer, initViewer } from "./viewer.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
+import { showModal, hideModal } from "./modal.js";
 import { map, domMarker, makeIcon, markerGroup } from "./map.js";
 import { switchTab } from "./ui.js";
 import { planner } from "./planner.js";
@@ -114,17 +115,12 @@ function askPlacement(info, record) {
     const url = URL.createObjectURL(record.thumb);
     $("nogps-img").src = url;
     $("nogps-reason").textContent = noGpsReason(info);
-    $("nogps").classList.remove("hidden");
     let choice = false;
-    openOverlay("nogps", () => {
-      $("nogps").classList.add("hidden");
+    showModal($("nogps"), "nogps", () => {
       URL.revokeObjectURL(url);
-      $("nogps-place").onclick = $("nogps-skip").onclick = null;
-      // Après le retour d'historique : le placement peut alors poser sa propre entrée.
-      setTimeout(() => resolve(choice), 60);
+      resolve(choice);
     });
-    $("nogps-place").onclick = () => { choice = true; closeOverlay("nogps"); };
-    $("nogps-skip").onclick = () => closeOverlay("nogps");
+    $("nogps-place").onclick = () => { choice = true; hideModal("nogps"); };
   });
 }
 
@@ -137,7 +133,7 @@ function pickOnMap() {
     openOverlay("place", () => {
       $("place-banner").classList.add("hidden");
       map.off("click", onClick);
-      setTimeout(() => resolve(point), 60);
+      resolve(point);
     });
     map.on("click", onClick);
     $("place-cancel").onclick = () => closeOverlay("place");

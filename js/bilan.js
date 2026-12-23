@@ -9,9 +9,10 @@ import { segmentsOf, traceStats } from "./rectrace.js";
 import { loadPoints, loadPhotos, putPhoto, delPhoto } from "./recstore.js";
 import { toLatLngs, REC_COLOR } from "./recorder.js";
 import { buildRecordedGPX } from "./gpx.js";
-import { createFicheMap, drawTrackOn, TRACK_COLOR } from "./map.js";
-import { fmtDuration } from "./metrics.js";
-import { selfBack } from "./detail.js";
+import { createFicheMap, trackView, drawTrackOn, TRACK_COLOR } from "./map.js";
+import { fmtDuration, fmtKm } from "./metrics.js";
+import { pushEntry, dropEntries } from "./overlay.js";
+import { openViewer } from "./viewer.js";
 import { toast } from "./toast.js";
 
 const PHOTO_MAX = 1600;
@@ -24,7 +25,7 @@ let urls = [];
 let noteTimer = null;
 
 const $ = (s) => panel.querySelector(s);
-const fr = (v, digits = 0) => v.toLocaleString("fr-FR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const fr = (v) => Math.round(v).toLocaleString("fr-FR");
 const dur = (ms) => (ms == null ? "—" : fmtDuration(ms / 3600000));
 const nameOf = (o) => o.plan?.name || state.imported.find((t) => t.id === o.trailId)?.name || "Sortie";
 const dayLabel = (o) => {
@@ -41,7 +42,7 @@ export function closeBilan(fromPopstate = false) {
   panel.classList.add("hidden");
   freeResources();
   oid = null;
-  if (!fromPopstate && history.state?.srBilan) selfBack();
+  if (!fromPopstate) dropEntries((s) => (s?.srBilan ? 1 : 0));
   renderPastOutings();
 }
 
@@ -70,66 +71,62 @@ export async function openBilan(id, { restore = false } = {}) {
   if (!panel) {
     panel = document.createElement("div");
     panel.id = "bilan-panel";
-    panel.className = "detail-panel";
+    panel.className = "screen detail-panel";
     document.body.appendChild(panel);
   }
   const d = durations(o);
-  const km = stats?.km;
-  const delta = d.deltaMs == null ? "—" : `${d.deltaMs < 0 ? "−" : "+"}${dur(Math.abs(d.deltaMs))}`;
-  const stat = (value, label, sub = "") =>
-    `<div class="fiche-stat"><span>${value}</span><label>${label}</label>${sub ? `<small>${sub}</small>` : ""}</div>`;
+  // Prévu et parcouru côte à côte : l'écart se lit sans calcul.
+  const line = (label, planned, walked) => (planned || walked
+    ? `<tr><th scope="row">${label}</th><td>${planned || "—"}</td><td>${walked || "—"}</td></tr>` : "");
+  const km = (v) => (v != null ? `${fmtKm(v)} km` : "");
+  const m = (v) => (v != null ? `${fr(v)} m` : "");
   const note = !points.length
     ? (stats?.points ? "Trace sur l'autre appareil." : "Aucune trace.")
-    : stats.gaps
-      ? `${stats.gaps} interruption${stats.gaps > 1 ? "s" : ""}  (écran éteint ou pause), non comptée${stats.gaps > 1 ? "s" : ""}`
-      : "";
+    : stats.gaps ? `${stats.gaps} interruption${stats.gaps > 1 ? "s" : ""} non comptée${stats.gaps > 1 ? "s" : ""}` : "";
 
   panel.innerHTML = `
     <div class="detail-page">
       <div class="detail-topbar">
-        <button type="button" class="icon-btn" id="bl-back" aria-label="Retour">${icon("back")}</button>
-        <span class="dp-name">${esc(dayLabel(o))}</span>
+        <button type="button" class="icon-btn glass" id="bl-back" aria-label="Retour">${icon("back")}</button>
       </div>
-      <h1 class="dp-title">Bilan</h1>
-      <p class="fiche-sub">${esc(nameOf(o))}</p>
       <div class="bl-map" id="bl-map"></div>
-      <div class="bl-legend">
-        <span><i style="background:${TRACK_COLOR}"></i>Prévu</span>
-        <span><i style="background:${REC_COLOR}"></i>Parcouru</span>
+      <h1 class="detail-title">${esc(nameOf(o))}</h1>
+      <p class="fiche-sub">${esc(dayLabel(o))}</p>
+      <table class="compare">
+        <thead><tr><td></td>
+          <th scope="col"><i style="background:${TRACK_COLOR}"></i>Prévu</th>
+          <th scope="col"><i style="background:${REC_COLOR}"></i>Parcouru</th></tr></thead>
+        <tbody>
+          ${line("Distance", km(o.plan?.distance), km(stats?.km))}
+          ${line("Durée", d.plannedMs ? dur(d.plannedMs) : "", d.totalMs != null ? dur(d.totalMs) : "")}
+          ${line("En marche", "", stats?.movingMs != null ? dur(stats.movingMs) : "")}
+          ${line("Montée", m(o.plan?.gain), m(stats?.gain))}
+          ${line("Descente", "", m(stats?.loss))}
+        </tbody>
+      </table>
+      ${note ? `<p class="muted">${note}</p>` : ""}
+
+      <h2 class="section-title">Ressenti</h2>
+      <div class="segment bl-feel" role="group" aria-label="Ressenti">
+        ${FEELINGS.map((f, i) => `<button type="button" class="${o.ressenti === i + 1 ? "active" : ""}" data-feel="${i + 1}" aria-pressed="${o.ressenti === i + 1}">${f}</button>`).join("")}
       </div>
-      <div class="bl-stats">
-        ${stat(km != null ? `${fr(km, 1)} km` : "—", "parcourus", o.plan?.distance ? `prévu ${fr(o.plan.distance, 1)} km` : "")}
-        ${stat(dur(d.totalMs), "durée totale", d.plannedMs ? `prévu ${dur(d.plannedMs)}` : "")}
-        ${stat(dur(stats?.movingMs), "en mouvement")}
-        ${stat(stats?.gain != null ? `${fr(stats.gain)} m` : "—", "D+ (GPS)", o.plan?.gain != null ? `prévu ${fr(Math.round(o.plan.gain))} m` : "")}
-        ${stat(stats?.loss != null ? `${fr(stats.loss)} m` : "—", "D− (GPS)")}
-        ${stat(delta, "écart à la durée prévue")}
-      </div>
-      ${note ? `<p class="bl-hint">${note}</p>` : ""}
 
-      <h2 class="bl-head">Ressenti</h2>
-      <div class="bl-feel" role="group" aria-label="Ressenti">
-        ${FEELINGS.map((f, i) => `<button type="button" class="chip${o.ressenti === i + 1 ? " active" : ""}" data-feel="${i + 1}" aria-pressed="${o.ressenti === i + 1}">${f}</button>`).join("")}
-      </div>
+      <h2 class="section-title">Notes</h2>
+      <textarea id="bl-note" rows="4" placeholder="Notes…" aria-label="Notes">${esc(o.bilanNote || "")}</textarea>
 
-      <h2 class="bl-head">Notes</h2>
-      <textarea id="bl-note" class="notes-area" rows="4" placeholder="Notes…">${esc(o.bilanNote || "")}</textarea>
+      <h2 class="section-title">Photos</h2>
+      <div class="media-grid" id="bl-photos"></div>
+      <input type="file" id="bl-file" accept="image/*" multiple hidden />
 
-      <h2 class="bl-head">Photos</h2>
-      <div class="bl-photos" id="bl-photos"></div>
-      <label class="btn bl-add">${icon("camera")}<span>Ajouter des photos</span>
-        <input type="file" id="bl-file" accept="image/*" multiple hidden />
-      </label>
-
-      <div class="bl-actions">
-        <button type="button" class="btn" id="bl-gpx" ${points.length ? "" : "disabled"}>${icon("download")}<span>Exporter la trace (GPX)</span></button>
-        <button type="button" class="btn btn-ghost" id="bl-delete">Supprimer la sortie</button>
+      <div class="actions">
+        <button type="button" class="btn" id="bl-delete">Supprimer</button>
+        <button type="button" class="btn" id="bl-gpx" ${points.length ? "" : "disabled"}>Exporter GPX</button>
       </div>
       <div class="fiche-cta"><button type="button" class="btn btn-primary" id="bl-done">Terminé</button></div>
     </div>`;
   panel.classList.remove("hidden");
   if (!restore) panel.scrollTop = 0;
-  if (!(restore && history.state?.srBilan)) history.pushState({ srBilan: true }, "");
+  pushEntry((s) => (restore && s?.srBilan ? null : { srBilan: true }));
 
   $("#bl-back").addEventListener("click", () => closeBilan());
   $("#bl-done").addEventListener("click", () => closeBilan());
@@ -170,15 +167,11 @@ function drawMap(o, points) {
   const walked = toLatLngs(points);
   const planned = o.track || [];
   if (!planned.length && !walked.length) { $("#bl-map").remove(); return; }
-  const m = (miniMap = createFicheMap("bl-map", { attribution: true, layer: "topo" }));
-  m.on("load", () => {
+  const m = (miniMap = createFicheMap("bl-map", { attribution: true, view: trackView([...planned, ...walked], 32) }));
+  m.once("style.load", () => {
     if (miniMap !== m) return;
-    const lines = [];
-    if (planned.length) lines.push(drawTrackOn(m, planned));
-    if (walked.length) lines.push(drawTrackOn(m, walked, { color: REC_COLOR, weight: 4 }));
-    const bounds = lines[0].getBounds();
-    if (lines[1]) bounds.extend(lines[1].getBounds());
-    m.fitBounds(bounds, { padding: 32, animate: false });
+    if (planned.length) drawTrackOn(m, planned);
+    if (walked.length) drawTrackOn(m, walked, { color: REC_COLOR, weight: 4 });
   });
 }
 
@@ -188,17 +181,15 @@ async function paintPhotos(id) {
   urls.forEach((u) => URL.revokeObjectURL(u));
   urls = [];
   const host = $("#bl-photos");
-  host.innerHTML = photos.sort((a, b) => a.ts - b.ts).map((p) => {
-    const url = URL.createObjectURL(p.blob);
-    urls.push(url);
-    return `<figure><a href="${url}" target="_blank" rel="noopener"><img src="${url}" alt="Photo de la sortie" /></a>
-      <button type="button" data-photo="${esc(p.id)}" aria-label="Supprimer la photo">${icon("trash")}</button></figure>`;
-  }).join("");
-  host.querySelectorAll("[data-photo]").forEach((b) => b.addEventListener("click", async () => {
-    if (!confirm("Supprimer cette photo ?")) return;
-    await delPhoto(id, b.dataset.photo);
-    paintPhotos(id);
-  }));
+  host.innerHTML = photos.sort((a, b) => a.ts - b.ts).map((p, i) => {
+    urls.push(URL.createObjectURL(p.blob));
+    return `<button type="button" class="media-thumb" data-photo="${esc(p.id)}" aria-label="Photo ${i + 1}"><img src="${urls[i]}" alt=""></button>`;
+  }).join("") + `<button type="button" class="media-thumb media-add" id="bl-add">${icon("camera")}<span>Ajouter</span></button>`;
+  $("#bl-add").addEventListener("click", () => $("#bl-file").click());
+  host.querySelectorAll("[data-photo]").forEach((b, i) => b.addEventListener("click", () => openViewer({
+    url: URL.createObjectURL(photos[i].blob), // la visionneuse libère son adresse en se fermant
+    onDelete: () => delPhoto(id, b.dataset.photo).then(() => paintPhotos(id)),
+  })));
 }
 
 async function shrink(file) {
@@ -246,11 +237,12 @@ export function renderPastOutings() {
   host.innerHTML = past.map((o) => {
     const meta = [
       isDone(o) ? "" : "Non terminée",
-      o.stats?.points ? `${fr(o.stats.km, 1)} km` : "sans trace",
+      dayLabel(o),
+      o.stats?.points ? `${fmtKm(o.stats.km)} km` : "sans trace",
       o.retour && o.depart ? dur(o.retour - o.depart) : "",
     ].filter(Boolean).join(" · ");
-    return `<button type="button" class="past-item" data-outing="${esc(o.id)}">
-      <span class="past-main"><span class="past-date">${esc(dayLabel(o))}</span><span class="past-name">${esc(nameOf(o))}</span><span class="past-meta">${esc(meta)}</span></span>
+    return `<button type="button" class="row past-item" data-outing="${esc(o.id)}">
+      <span class="row-main">${esc(nameOf(o))}<span class="row-sub">${esc(meta)}</span></span>
     </button>`;
   }).join("");
   host.querySelectorAll("[data-outing]").forEach((b) => b.addEventListener("click", () => openBilan(b.dataset.outing)));

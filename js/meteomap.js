@@ -75,7 +75,7 @@ const SCALES = {
 // Étiquette lisible d'une valeur — utilisée par la légende et l'infobulle.
 const FORMATS = {
   temperature_2m: (v) => `${Math.round(v)} °C`,
-  precipitation: (v) => (v < 1 ? `${v.toFixed(1)} mm` : `${Math.round(v)} mm`),
+  precipitation: (v) => (v < 1 ? `${v.toFixed(1).replace(".", ",")} mm` : `${Math.round(v)} mm`),
   wind_gusts_10m: (v) => `${Math.round(v)} km/h`,
   cloud_cover: (v) => `${Math.round(v)} %`,
 };
@@ -312,7 +312,7 @@ function dayLabel(ts) {
   const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - new Date(today).setHours(0, 0, 0, 0)) / DAY_MS);
   if (diff === 0) return "Auj.";
   if (diff === 1) return "Dem.";
-  return capitalize(d.toLocaleDateString("fr-FR", { weekday: "short" }).replace(".", ""));
+  return capitalize(d.toLocaleDateString("fr-FR", { weekday: "short" }));
 }
 
 // Puces de jour + réglette d'heure : le grossier et le fin, comme demandé. Une puce saute à
@@ -401,12 +401,14 @@ function onFieldToggle(name, on) {
     active = name;
     el("meteo-field").textContent = LABELS[name];
     el("meteo-bar").classList.remove("hidden");
+    document.body.classList.add("meteo-on"); // la réglette prend la place de l'accueil
     paintLegend();
     if (grid && !needsGrid(grid)) { buildTimeControls(); draw(); }
     ensureGrid();
   } else if (active === name) {
     active = null;
     el("meteo-bar").classList.add("hidden");
+    document.body.classList.remove("meteo-on");
   }
 }
 

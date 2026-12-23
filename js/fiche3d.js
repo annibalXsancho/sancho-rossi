@@ -14,7 +14,7 @@
 //     le survol pilote la caméra image par image.
 //  3. UN SEUL MOTEUR. Three.js (~600 ko CDN) ne servait plus qu'à cet écran, avec sa dette
 //     propre (contextes WebGL à relâcher à la main).
-import { createFicheMap, enableTerrainOn, drawTrackOn, domMarker, makeIcon, layerTiles, DEM_EXAGGERATION } from "./map.js";
+import { createFicheMap, trackView, enableTerrainOn, drawTrackOn, domMarker, makeIcon, layerTiles, DEM_EXAGGERATION } from "./map.js";
 import { cumulativeKm } from "./metrics.js";
 import { loadDem } from "./dem.js";
 
@@ -77,7 +77,7 @@ export async function open(container, trail, track, eles = null, { onFrame = nul
   const km = cum.map((c) => c * scale);
   const totalKm = km[km.length - 1] || 1;
 
-  const map = createFicheMap(container, { layer: "satellite", attribution: true, maxPitch: 80 });
+  const map = createFicheMap(container, { layer: "satellite", attribution: true, maxPitch: 80, view: trackView(pts, 40) });
   map.dragRotate.enable();
   map.touchZoomRotate.enableRotation();
   map.touchPitch?.enable();

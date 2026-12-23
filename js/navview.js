@@ -12,23 +12,24 @@ import { renameImported, deleteImported } from "./trails.js";
 import { openPlannerForEdit } from "./planner.js";
 import { toast } from "./toast.js";
 import { renderPlacesList } from "./places.js";
-import { emptyState } from "./icons.js";
+import { emptyState, icon } from "./icons.js";
+import { fmtKm } from "./metrics.js";
 
-// Gestes d'ergonomie sur « Mes itinéraires » (façon apps pro) :
-//   • glisser vers la gauche  → révèle un bouton rouge poubelle → supprimer
-//   • maintenir (appui long)  → deux bulles à droite : ✎ renommer, ⤳ modifier le tracé
-//   • tap simple              → ouvre la fiche
-const DEL_W = 76;             // largeur du bouton poubelle révélé par le glissement
-const LONG_PRESS_MS = 450;    // durée d'appui avant les bulles d'action
-const AXIS_THRESHOLD = 8;     // px avant de trancher entre glissement horizontal et scroll
+// Gestes sur « Mes itinéraires » :
+//   glisser vers la gauche   révèle la corbeille
+//   maintenir (appui long)   deux boutons : renommer, modifier le tracé
+//   toucher                  ouvre la fiche
+const DEL_W = 76;             // largeur de la corbeille révélée par le glissement
+const LONG_PRESS_MS = 450;    // durée d'appui avant les boutons
+const AXIS_THRESHOLD = 8;     // px avant de trancher entre glissement horizontal et défilement
 
-// Un seul itinéraire « ouvert » à la fois (glissé OU bulles affichées).
+// Un seul itinéraire « ouvert » à la fois (glissé OU boutons affichés).
 let openItem = null;
 
 function closeOpenItem() {
   if (!openItem) return;
-  const card = openItem.querySelector(".itin-card");
-  if (card) { card.style.transition = ""; card.style.transform = ""; card.classList.remove("quick-open"); }
+  openItem.style.removeProperty("--x");
+  openItem.querySelector(".itin-card")?.classList.remove("quick-open");
   openItem._open = false;
   openItem = null;
 }
@@ -55,23 +56,19 @@ function renderSession() {
   const s = navSession();
   if (!s) { host.innerHTML = ""; return; }
 
-  const km = (v) => (v == null ? "—" : v.toFixed(1));
   host.innerHTML = `
-    <div class="nav-session">
-      <div class="info-block-head">
-        <span class="eyebrow">Session en cours</span>
-        <span class="nav-session-elapsed" id="nav-session-elapsed"></span>
+    <div class="settings-group">
+      <div class="section-head"><h3>En cours</h3><span class="muted" id="nav-session-elapsed"></span></div>
+      <p>${esc(s.name)}</p>
+      <div class="stats">
+        <div><span>${fmtKm(s.lastM?.done)}<small> km</small></span><label>Parcourus</label></div>
+        <div><span>${fmtKm(s.lastM?.remaining)}<small> km</small></span><label>Restants</label></div>
+        <div><span>${fmtKm(s.total)}<small> km</small></span><label>Total</label></div>
       </div>
-      <div class="nav-session-name">${esc(s.name)}</div>
-      <div class="nav-session-stats">
-        <div><span>${km(s.lastM?.done)}</span><label>km parcourus</label></div>
-        <div><span>${km(s.lastM?.remaining)}</span><label>km restants</label></div>
-        <div><span>${km(s.total)}</span><label>km au total</label></div>
-      </div>
-      <div class="nav-session-actions">
-        <button class="btn btn-primary" id="navview-map">Voir la carte</button>
-        <button class="btn" id="navview-primal">${ICON_PRIMAL} Primal mode</button>
-        <button class="btn btn-ghost btn-danger" id="navview-stop">Terminer</button>
+      <div class="actions">
+        <button type="button" class="btn btn-round" id="navview-primal" title="Primal mode" aria-label="Primal mode">${icon("primal")}</button>
+        <button type="button" class="btn" id="navview-stop">Terminer</button>
+        <button type="button" class="btn btn-primary" id="navview-map">Voir la carte</button>
       </div>
     </div>`;
 
@@ -96,13 +93,6 @@ function renderSession() {
   });
 }
 
-// ---------- Icônes (traits, remplis via currentColor) ----------
-// L'homme de Cro-Magnon à la massue : la signature du primal mode, partout où on y entre.
-const ICON_PRIMAL = `<svg class="primal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.4" cy="5.6" r="3" fill="currentColor" stroke="none"/><path d="M4.5 4.4 5.6 2.4 7 3.6 8.2 1.9 9.4 3.7 10.7 3z" fill="currentColor" stroke="none"/><path d="M5.2 9h4.6l1 5.4H4.6z" fill="currentColor" stroke="none"/><path d="M6.2 14.6 5.2 20.2" stroke-width="2.4"/><path d="M9 14.6l1.4 5.6" stroke-width="2.4"/><path d="M10 10.9 11.6 12.3" stroke-width="2.2"/><path d="M10.8 12 16.9 3.7a2.4 2.4 0 0 1 3.2 3.1L12.1 13.2Z" fill="currentColor" stroke="none"/></svg>`;
-const ICON_TRASH = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 13a1 1 0 0 0 1 1h8a1 1 0 0 0 1-1l1-13"/><line x1="10" y1="11" x2="10" y2="16.5"/><line x1="14" y1="11" x2="14" y2="16.5"/></svg>`;
-const ICON_PENCIL = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`;
-const ICON_ROUTE = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18.5 9.5 11l5 3.5L20 6"/><circle cx="4" cy="18.5" r="1.7" fill="currentColor" stroke="none"/><circle cx="20" cy="6" r="1.7" fill="currentColor" stroke="none"/></svg>`;
-
 // Le bouton GPX du bandeau n'existe pas sur téléphone : même sélecteur de fichier.
 const importGpx = () => document.getElementById("gpx-file-input").click();
 
@@ -114,14 +104,13 @@ function renderTrails() {
 
   if (!trails.length) {
     host.innerHTML = emptyState("signpost", "Aucune randonnée.") + `
-      <div class="empty-actions">
-        <button class="btn btn-primary" id="navview-plan">Créer un itinéraire</button>
-        <button class="btn" id="navview-gpx">Importer un GPX</button>
+      <div class="actions">
+        <button type="button" class="btn" id="navview-gpx">Importer un GPX</button>
+        <button type="button" class="btn btn-primary" id="navview-plan">Créer</button>
       </div>`;
     document.getElementById("navview-plan").addEventListener("click", () => {
       switchTab("carte");
-      const planner = document.getElementById("sheet-planner");
-      if (!planner.classList.contains("active")) planner.click();
+      document.getElementById("sheet-planner").click();
     });
     document.getElementById("navview-gpx").addEventListener("click", importGpx);
     return;
@@ -130,31 +119,24 @@ function renderTrails() {
   host.innerHTML = trails.map((t) => {
     const g = gainOf(t);
     const stats = [
-      `${esc(t.distance)} km`,
-      g != null ? `${Math.round(g)} m D+` : null,
+      `${fmtKm(t.distance)} km`,
+      g != null ? `${Math.round(g).toLocaleString("fr-FR")} m D+` : null,
       t.duration && t.duration !== "—" ? esc(t.duration) : null,
-      hasPack(t.id) ? (packInfo(t.id).incomplete ? "pack incomplet" : "hors-ligne") : null,
+      hasPack(t.id) ? (packInfo(t.id).incomplete ? "carte incomplète" : "hors ligne") : null,
     ].filter(Boolean).join(" · ");
     return `
       <div class="itin-item" data-id="${esc(t.id)}">
-        <div class="itin-swipe-bg">
-          <button class="itin-del" data-del="${esc(t.id)}" aria-label="Supprimer l'itinéraire" title="Supprimer">${ICON_TRASH}</button>
-        </div>
-        <div class="itin-card">
-          <div class="navview-info">
-            <strong>${esc(t.name)}</strong>
-            <span class="muted">${stats}</span>
-          </div>
-          <div class="itin-right">
-            <button class="btn navview-go" data-go="${esc(t.id)}">Suivre</button>
-            <div class="itin-quick" aria-hidden="true">
-              <button class="itin-bubble" data-act="rename" aria-label="Renommer" title="Renommer">${ICON_PENCIL}</button>
-              <button class="itin-bubble" data-act="edit" aria-label="Modifier le tracé" title="Modifier le tracé">${ICON_ROUTE}</button>
-            </div>
-          </div>
+        <button type="button" class="itin-del" data-del="${esc(t.id)}" aria-label="Supprimer l'itinéraire" title="Supprimer">${icon("trash")}</button>
+        <div class="row itin-card">
+          <span class="row-main"><span class="itin-name">${esc(t.name)}</span><span class="row-sub">${stats}</span></span>
+          <button type="button" class="btn btn-sm navview-go" data-go="${esc(t.id)}">Suivre</button>
+          <span class="itin-quick">
+            <button type="button" class="icon-btn" data-act="rename" aria-label="Renommer" title="Renommer">${icon("pencil")}</button>
+            <button type="button" class="icon-btn" data-act="edit" aria-label="Modifier le tracé" title="Modifier le tracé">${icon("trail")}</button>
+          </span>
         </div>
       </div>`;
-  }).join("") + `<div class="empty-actions"><button class="btn" id="navview-gpx">Importer un GPX</button></div>`;
+  }).join("") + `<button type="button" class="btn btn-block" id="navview-gpx">Importer un GPX</button>`;
 
   document.getElementById("navview-gpx").addEventListener("click", importGpx);
   host.querySelectorAll(".navview-go").forEach((b) =>
@@ -182,7 +164,8 @@ function bindItemGestures(item, trail) {
   let timer = null;
 
   const clearTimer = () => { clearTimeout(timer); timer = null; };
-  const setX = (x) => { curX = x; card.style.transform = x ? `translateX(${x}px)` : ""; };
+  // La ligne et la corbeille glissent ensemble (`--x`, lu par le CSS).
+  const setX = (x) => { curX = x; item.style.setProperty("--x", `${x}px`); };
 
   const openQuick = () => {
     longFired = true;
@@ -213,7 +196,7 @@ function bindItemGestures(item, trail) {
       if (axis === "x") {
         card.classList.remove("quick-open");
         if (openItem && openItem !== item) closeOpenItem();
-        card.style.transition = "none";
+        item.classList.add("dragging");
       } else return; // scroll vertical : on laisse la page défiler
     }
     if (axis !== "x") return;
@@ -226,7 +209,7 @@ function bindItemGestures(item, trail) {
     clearTimer();
     card.releasePointerCapture?.(e.pointerId);
     if (axis === "x") {
-      card.style.transition = "";
+      item.classList.remove("dragging");
       const open = curX < -DEL_W / 2;
       setX(open ? -DEL_W : 0);
       item._open = open;
@@ -270,7 +253,6 @@ function bindItemGestures(item, trail) {
     e.stopPropagation();
     if (deleting) return;
     deleting = true;
-    card.style.transition = "transform 180ms ease-out";
     setX(-item.offsetWidth); // la ligne sort par la gauche, puis on supprime
     setTimeout(() => {
       openItem = null;
@@ -290,7 +272,7 @@ function startInlineRename(item, trail) {
   card.classList.remove("quick-open");
   if (openItem === item) openItem = null;
 
-  const strong = card.querySelector(".navview-info strong");
+  const strong = card.querySelector(".itin-name");
   if (!strong || strong.isContentEditable) return;
   const original = trail.name;
   strong.setAttribute("contenteditable", "plaintext-only");
@@ -337,11 +319,10 @@ export function renderLayers() {
     const label = LAYER_META[name]?.label || name;
     const min = LAYER_META[name]?.min || 15;
     return `
-      <div class="layer-row${cfg.on ? " active" : ""}" data-layer="${name}">
-        <label class="switch"><input type="checkbox" ${cfg.on ? "checked" : ""} /><span class="slider-sw"></span></label>
-        <span class="layer-name">${label}</span>
-        <input type="range" class="layer-op" min="${min}" max="100" value="${cfg.op}" />
-        <span class="op-val">${cfg.op}%</span>
+      <div class="row layer-row${cfg.on ? " active" : ""}" data-layer="${name}">
+        <span class="row-main">${label}</span>
+        <label class="switch"><input type="checkbox" aria-label="${label}" ${cfg.on ? "checked" : ""} /><span class="slider-sw"></span></label>
+        <input type="range" class="layer-op" min="${min}" max="100" value="${cfg.op}" aria-label="Opacité ${label}" />
       </div>`;
   }).join("");
 

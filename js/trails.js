@@ -1,18 +1,18 @@
 // Sancho Rossi — rendu des cartes d'itinéraires, favoris, sélection, GPX import/export
 import { esc } from "./escape.js";
-import { state, getTrail, trackOf, trackDistanceKm, sampleTrack } from "./state.js";
+import { state, getTrail, trackDistanceKm, sampleTrack } from "./state.js";
 import { ensureElevation } from "./api.js";
-import { photoStyle } from "./photos.js";
+import { photoOf, photoStyle, trackShape } from "./photos.js";
 import { filteredTrails, updateFiltersBadge } from "./filters.js";
 import { map, markers, addMarker, drawActiveTrack, fitBoundsL, setMarkerVisible } from "./map.js";
-import { renderDetail, closeDetail } from "./detail.js";
+import { renderDetail, closeDetail, getDetailId } from "./detail.js";
 import { switchTab } from "./ui.js";
 import { saveTraces } from "./storage.js";
 import { toast } from "./toast.js";
 import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { touchPrefs, tombstoneTrace } from "./sync.js";
-import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
+import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm, sacRating } from "./metrics.js";
 import { emptyState, icon } from "./icons.js";
 import { buildGPX } from "./gpx.js";
 
@@ -20,28 +20,22 @@ import { buildGPX } from "./gpx.js";
 export function cardHTML(t) {
   const faved = state.favorites.has(t.id);
   const gain = t.elevationGain ?? state.elev[t.id]?.gain;
+  const meta = [
+    `${fmtKm(t.distance)} km`,
+    gain ? `${Math.round(gain).toLocaleString("fr-FR")} m D+` : "",
+    t.duration && t.duration !== "—" ? esc(t.duration) : "",
+  ].filter(Boolean).join(" · ");
+  const kind = t.imported ? (t.custom ? "Mon circuit" : "GPX") : t.osm ? "Balisé" : t.difficulty;
+  const place = [t.location, kind, t.bivouac ? "2 jours" : ""].filter(Boolean).map(esc).join(" · ");
   return `
   <article class="trail-card ${t.id === state.selectedId ? "selected" : ""}" data-id="${t.id}">
-    <div class="card-photo" style="${photoStyle(t)}">
-      <button class="card-fav ${faved ? "faved" : ""}" data-fav="${t.id}" title="${faved ? "Retirer" : "Enregistrer"}">${icon(faved ? "heartFull" : "heart")}</button>
-      ${t.imported
-        ? `<span class="card-badge badge-gpx">${t.custom ? "Mon circuit" : "GPX importé"}</span>`
-        : t.osm
-        ? `<span class="card-badge badge-gpx">Balisé officiel</span>`
-        : `<span class="card-badge badge-${esc(t.difficulty)}">${esc(t.difficulty)}</span>`}
-      ${t.bivouac ? `<span class="card-badge badge-bivouac">${icon("tent")} 2 j</span>` : ""}
-    </div>
+    <div class="card-photo" style="${photoStyle(t)}">${photoOf(t) ? "" : trackShape(t)}</div>
     <div class="card-body">
       <h3 class="card-title">${esc(t.name)}</h3>
-      <div class="card-location">${esc(t.location)}</div>
-      <div class="card-meta">
-        <span>${esc(t.distance)} km</span>
-        <span class="dot">•</span>
-        <span>${gain ? `${Math.round(gain)} m D+` : "D+ à calculer"}</span>
-        <span class="dot">•</span>
-        <span>${esc(t.duration)}</span>
-      </div>
+      <div class="card-location">${place}</div>
+      <div class="card-meta">${meta}</div>
     </div>
+    <button type="button" class="icon-btn card-fav${faved ? " faved" : ""}" data-fav="${t.id}" title="${faved ? "Retirer" : "Enregistrer"}" aria-label="${faved ? "Retirer" : "Enregistrer"}">${icon(faved ? "heartFull" : "heart")}</button>
   </article>`;
 }
 
@@ -62,10 +56,10 @@ export function renderList() {
   const listEl = document.getElementById("trail-list");
   const countEl = document.getElementById("results-count");
   const trails = filteredTrails();
-  countEl.textContent = `${trails.length} itinéraire${trails.length > 1 ? "s" : ""}`;
+  countEl.textContent = trails.length ? `${trails.length} itinéraire${trails.length > 1 ? "s" : ""}` : "Itinéraires";
   listEl.innerHTML = trails.length
     ? trails.slice(0, 80).map(cardHTML).join("") +
-      (trails.length > 80 ? `<p class="muted" style="text-align:center">… et ${trails.length - 80} autres</p>` : "")
+      (trails.length > 80 ? `<p class="muted">et ${trails.length - 80} autres</p>` : "")
     : emptyState("signpost", "Aucun itinéraire ne correspond.");
 
   // Les itinéraires exclus par les filtres disparaissent aussi de la carte
@@ -85,9 +79,10 @@ export function renderLists() {
 
 export function renderAll() {
   renderLists();
-  // Re-render de la fiche réservé aux actions volontaires (ex. cœur favori) : jamais
+  // Re-render de la fiche OUVERTE, réservé aux actions volontaires (ex. cœur favori) : jamais
   // déclenché par un chargement de zone en arrière-plan (voir renderLists / catalog.js).
-  if (state.selectedId && getTrail(state.selectedId)) renderDetail(state.selectedId);
+  const id = getDetailId();
+  if (id && getTrail(id)) renderDetail(id);
 }
 
 // ---------- Favoris / « Mes randos » ----------
@@ -188,7 +183,7 @@ export function selectTrail(id, { pan = true, openDetail = true } = {}) {
   const trail = getTrail(id);
 
   const line = drawActiveTrack(trail);
-  if (pan) fitBoundsL(line.getBounds(), { padding: 60, maxZoom: 14 });
+  if (pan) fitBoundsL(line.getBounds(), { maxZoom: 14 });
 
   renderList();
   if (openDetail) renderDetail(id);

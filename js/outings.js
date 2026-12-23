@@ -5,18 +5,18 @@
 // futures alertes météo par sortie (S-V2-VIGIE-B, backlog) pourront lister les
 // sorties datées sans charger les tracés (potentiellement lourds).
 import { icon } from "./icons.js";
+import { esc } from "./escape.js";
+import { askModal } from "./modal.js";
 import { state, getTrail, outingsFor, upcomingOutings, estDurationH, gainOf } from "./state.js";
 import { loadOutings, putOuting, delOuting, delPackMeta } from "./storage.js";
-import { cumulativeKm, hikeHours, fmtDuration } from "./metrics.js";
+import { cumulativeKm, hikeHours, fmtDuration, fmtKm } from "./metrics.js";
+import { getDepartShared } from "./hikeweather.js";
 import { touchOutings, tombstone } from "./sync.js";
 import { delRecords } from "./recstore.js";
 import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
 import { getVigilance } from "./vigie.js";
 import { pickOuting, startedOuting, finishedOuting, stateOf, localDay } from "./sortie.js";
-
-const escapeHtml = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // ---------- Chargement / persistance ----------
 export async function loadFieldOutings() {
@@ -45,7 +45,7 @@ export function saveOuting(outing) {
   if (i >= 0) state.outings[i] = rec; else state.outings.unshift(rec);
   putOuting(rec).catch((err) => {
     console.warn("Sortie non enregistrée :", err);
-    toast("Sortie non enregistrée — stockage indisponible.", { type: "error" });
+    toast("Sortie non enregistrée : stockage indisponible.", { type: "error" });
   });
   touchOutings();
   renderOutingsBlock();
@@ -127,15 +127,11 @@ export function outingsSectionHtml(trail) {
   if (!outing) return "";
   const steps = stepsWithStats(trail, outing.steps);
   return `
-    <div class="info-block outing-steps">
-      <div class="info-block-head"><span class="eyebrow">Étapes de la sortie</span></div>
-      <ol class="outing-steps-list">
-        ${steps.map((s, i) => `
-          <li>
-            <span class="outing-step-label">${i + 1}. ${escapeHtml(s.label || "Étape")}</span>
-            <span class="outing-step-stats">${s.distKm} km${s.gain != null ? ` · ${s.gain} m D+` : ""}</span>
-          </li>`).join("")}
-      </ol>
+    <h3 class="section-title">Étapes de la sortie</h3>
+    <div>${steps.map((s) => `
+      <div class="row">
+        <span class="row-main">${esc(s.label || "Étape")}<span class="row-sub">${fmtKm(s.distKm)} km${s.gain != null ? ` · ${s.gain} m D+` : ""}</span></span>
+      </div>`).join("")}
     </div>`;
 }
 
@@ -155,14 +151,15 @@ export function renderOutingsBlock() {
       ? o.date
       : d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" }) + (o.time ? ` · ${o.time}` : "");
     const vigie = getVigilance(o.id);
+    const sub = [stateOf(o) === "en-cours" ? "En cours" : "", dateLabel, vigie ? "météo dégradée" : ""].filter(Boolean).join(" · ");
     return `
-      <div class="outing-item" data-id="${o.id}" data-trail="${o.trailId}">
-        <div class="outing-item-main">
-          <div class="outing-item-date">${stateOf(o) === "en-cours" ? "En cours · " : ""}${dateLabel}</div>
-          <div class="outing-item-name">${escapeHtml(trail?.name || "Itinéraire supprimé")}${vigie ? ` <span class="pill pill-difficile outing-alert" title="${escapeHtml(vigie.reason)}">${icon("alert")} météo dégradée</span>` : ""}</div>
-          ${o.note ? `<div class="outing-item-note">${escapeHtml(o.note.length > 80 ? o.note.slice(0, 80) + "…" : o.note)}</div>` : ""}
-        </div>
-        <button class="btn-ghost outing-item-del" data-del="${o.id}" title="Annuler la réservation" aria-label="Annuler la réservation">${icon("trash")}</button>
+      <div class="row outing-item" data-id="${esc(o.id)}" data-trail="${esc(o.trailId)}">
+        ${vigie ? `<span class="row-ic" title="${esc(vigie.reason)}">${icon("alert")}</span>` : ""}
+        <button type="button" class="row-main">${esc(trail?.name || "Itinéraire supprimé")}
+          <span class="row-sub">${esc(sub)}</span>
+          ${o.note ? `<span class="row-sub">${esc(o.note.length > 80 ? o.note.slice(0, 80) + "…" : o.note)}</span>` : ""}
+        </button>
+        <button type="button" class="icon-btn" data-del="${esc(o.id)}" title="Supprimer la sortie" aria-label="Supprimer la sortie">${icon("trash")}</button>
       </div>`;
   }).join("");
 }
@@ -181,153 +178,99 @@ function bindOutingsList() {
   });
 }
 
-// ---------- Formulaire de réservation ----------
-// Résout la sortie enregistrée, ou null si annulé/supprimé. Patron `.pack-modal`
-// (packdialog.js) réutilisé tel quel.
+// ---------- Formulaire d'une sortie ----------
+// Résout la sortie enregistrée, ou null si on renonce ou si on la supprime.
 export function openOutingForm(trail, { existing = null } = {}) {
-  return new Promise((resolve) => {
-    // Reconstruit les points de rupture intermédiaires (le dernier segment va toujours
-    // jusqu'à l'arrivée, donc implicite — pas affiché comme une rupture éditable).
-    let breaks = existing?.steps?.length ? existing.steps.slice(0, -1).map((s) => ({ label: s.label, km: s.kmEnd })) : [];
+  // Étapes éditables : la dernière va toujours jusqu'à l'arrivée, elle n'est pas affichée.
+  let breaks = existing?.steps?.slice(0, -1).map((s) => ({ label: s.label, km: s.kmEnd })) || [];
+  // Par défaut, le départ déjà choisi sur la fiche.
+  const [date, time] = existing ? [existing.date || "", existing.time || ""] : getDepartShared().split("T");
+  return askModal({
+    title: existing ? "Sortie prévue" : "Planifier une sortie",
+    body: `
+      <div class="modal-section fields-2">
+        <label class="field">Date <input type="date" id="outing-date" value="${esc(date)}" /></label>
+        <label class="field">Heure <input type="time" id="outing-time" value="${esc(time)}" /></label>
+      </div>
+      <div class="modal-section">
+        <label class="field">Note <textarea id="outing-note" rows="3">${esc(existing?.note || "")}</textarea></label>
+      </div>
+      <div class="modal-section">
+        <div class="section-head"><h3>Étapes</h3>
+          <button type="button" class="btn btn-sm" id="outing-add-break">${icon("plus")}Ajouter</button></div>
+        <div id="outing-breaks"></div>
+      </div>
+      <div class="modal-section">
+        <label class="row"><span class="row-main">Ajouter à Google Agenda</span>
+          <span class="switch"><input type="checkbox" id="outing-gcal" /><span class="slider-sw"></span></span></label>
+      </div>`,
+    foot: `
+      ${existing ? `<button type="button" class="btn" id="outing-delete">Supprimer</button>`
+        : `<button type="button" class="btn" data-close>Annuler</button>`}
+      <button type="button" class="btn btn-primary" id="outing-save">Enregistrer</button>`,
+    wire(el, done) {
+      const $ = (sel) => el.querySelector(sel);
 
-    const el = document.createElement("div");
-    el.className = "pack-modal";
-    el.innerHTML = `
-      <div class="pack-sheet" role="dialog" aria-modal="true" aria-label="Réserver une sortie">
-        <div class="pack-head">
-          <div>
-            <div class="eyebrow">Réserver une sortie</div>
-            <h3 class="pack-title">${escapeHtml(trail.name)}</h3>
-          </div>
-          <button class="btn-ghost pack-close" aria-label="Fermer">✕</button>
-        </div>
-
-        <div class="pack-section">
-          <label class="eyebrow" for="outing-date">Date</label>
-          <div class="outing-datetime">
-            <input type="date" id="outing-date" />
-            <input type="time" id="outing-time" />
-          </div>
-        </div>
-
-        <div class="pack-section">
-          <label class="eyebrow" for="outing-note">Note</label>
-          <textarea id="outing-note" class="outing-note-input" rows="3" placeholder="Note…"></textarea>
-        </div>
-
-        <div class="pack-section">
-          <button class="btn-ghost outing-steps-toggle" id="outing-steps-toggle" type="button">＋ Découper en étapes</button>
-          <div class="outing-steps-editor hidden" id="outing-steps-editor">
-            <div id="outing-breaks"></div>
-            <button class="btn-ghost" id="outing-add-break" type="button">＋ Ajouter une étape</button>
-          </div>
-        </div>
-
-        <div class="pack-actions">
-          ${existing ? `<button class="btn-ghost btn-ghost-danger" id="outing-delete" type="button">Supprimer la réservation</button>` : ""}
-          <button class="btn btn-ghost pack-cancel">Annuler</button>
-          <button class="btn" id="outing-save">Enregistrer</button>
-          <button class="btn btn-primary" id="outing-save-gcal">Enregistrer + Google Agenda</button>
-        </div>
-      </div>`;
-
-    const dateEl = el.querySelector("#outing-date");
-    const timeEl = el.querySelector("#outing-time");
-    const noteEl = el.querySelector("#outing-note");
-    dateEl.value = existing?.date || "";
-    timeEl.value = existing?.time || "";
-    noteEl.value = existing?.note || "";
-
-    const breaksEl = el.querySelector("#outing-breaks");
-    const editorEl = el.querySelector("#outing-steps-editor");
-    const toggleEl = el.querySelector("#outing-steps-toggle");
-
-    function renderBreaks() {
-      breaksEl.innerHTML = breaks.map((b, i) => `
-        <div class="outing-break-row" data-i="${i}">
-          <input type="text" class="outing-break-label" placeholder="Étape" value="${escapeHtml(b.label || "")}" />
-          <input type="number" class="outing-break-km" min="0.1" max="${Math.max(trail.distance - 0.1, 0.1)}" step="0.1" value="${b.km ?? ""}" /> km
-          <button class="btn-ghost outing-break-del" type="button" aria-label="Retirer cette étape">✕</button>
-        </div>`).join("");
-      breaksEl.querySelectorAll(".outing-break-row").forEach((row) => {
-        const i = +row.dataset.i;
-        row.querySelector(".outing-break-label").addEventListener("input", (e) => { breaks[i].label = e.target.value; });
-        row.querySelector(".outing-break-km").addEventListener("input", (e) => { breaks[i].km = parseFloat(e.target.value) || 0; });
-        row.querySelector(".outing-break-del").addEventListener("click", () => { breaks.splice(i, 1); renderBreaks(); });
+      function renderBreaks() {
+        $("#outing-breaks").innerHTML = breaks.map((b, i) => `
+          <div class="row outing-break" data-i="${i}">
+            <input type="text" data-label placeholder="Étape ${i + 1}" aria-label="Nom de l'étape" value="${esc(b.label || "")}" />
+            <label class="field-unit"><input type="number" data-km min="0.1" max="${Math.max(trail.distance - 0.1, 0.1)}" step="0.1" value="${b.km ?? ""}" aria-label="Fin de l'étape, en km" /><span>km</span></label>
+            <button type="button" class="icon-btn" data-rm title="Retirer" aria-label="Retirer cette étape">${icon("close")}</button>
+          </div>`).join("");
+      }
+      $("#outing-breaks").addEventListener("input", (e) => {
+        const b = breaks[+e.target.closest("[data-i]").dataset.i];
+        if (e.target.matches("[data-km]")) b.km = parseFloat(e.target.value) || 0;
+        else b.label = e.target.value;
       });
-    }
-    if (breaks.length) { editorEl.classList.remove("hidden"); toggleEl.classList.add("hidden"); renderBreaks(); }
+      $("#outing-breaks").addEventListener("click", (e) => {
+        if (!e.target.closest("[data-rm]")) return;
+        breaks.splice(+e.target.closest("[data-i]").dataset.i, 1);
+        renderBreaks();
+      });
+      $("#outing-add-break").addEventListener("click", () => {
+        const last = breaks.at(-1);
+        const km = last ? Math.min(trail.distance - 0.1, last.km + 1) : trail.distance / 2;
+        breaks.push({ label: "", km: Math.round(km * 10) / 10 });
+        renderBreaks();
+      });
 
-    toggleEl.addEventListener("click", () => {
-      editorEl.classList.remove("hidden");
-      toggleEl.classList.add("hidden");
-      if (!breaks.length) { breaks.push({ label: "", km: Math.round((trail.distance / 2) * 10) / 10 }); renderBreaks(); }
-    });
-    el.querySelector("#outing-add-break").addEventListener("click", () => {
-      const last = breaks[breaks.length - 1];
-      const km = last ? Math.min(trail.distance - 0.1, last.km + 1) : Math.round((trail.distance / 2) * 10) / 10;
-      breaks.push({ label: "", km: Math.round(km * 10) / 10 });
+      function buildSteps() {
+        const sorted = breaks.filter((b) => b.km > 0 && b.km < trail.distance).sort((a, b) => a.km - b.km);
+        if (!sorted.length) return null;
+        let kmStart = 0;
+        return [...sorted, { km: trail.distance }].map((b, i) => {
+          const step = { label: b.label || (i === sorted.length ? "Arrivée" : `Étape ${i + 1}`), kmStart, kmEnd: b.km };
+          kmStart = b.km;
+          return step;
+        });
+      }
+
+      $("#outing-save").addEventListener("click", () => {
+        if (!$("#outing-date").value) { toast("Date manquante.", { type: "error" }); $("#outing-date").focus(); return; }
+        const rec = saveOuting({
+          id: existing?.id,
+          trailId: trail.id,
+          date: $("#outing-date").value,
+          time: $("#outing-time").value || null,
+          note: $("#outing-note").value.trim(),
+          steps: buildSteps(),
+          createdAt: existing?.createdAt,
+        });
+        // Dans le geste, sans quoi le navigateur bloque l'ouverture de l'onglet.
+        const url = $("#outing-gcal").checked && buildGCalUrl(rec, trail);
+        if (url) window.open(url, "_blank", "noopener");
+        toast("Sortie enregistrée.", { type: "success" });
+        done(rec);
+      });
+      $("#outing-delete")?.addEventListener("click", () => {
+        deleteOuting(existing.id);
+        toast("Sortie supprimée.");
+        done(null);
+      });
       renderBreaks();
-    });
-
-    function buildSteps() {
-      const sorted = breaks.filter((b) => b.km > 0 && b.km < trail.distance).sort((a, b) => a.km - b.km);
-      if (!sorted.length) return null;
-      const points = [...sorted.map((b) => b.km), trail.distance];
-      let kmStart = 0;
-      return points.map((km, i) => {
-        const step = { label: sorted[i]?.label || (i === points.length - 1 ? "Arrivée" : `Étape ${i + 1}`), kmStart, kmEnd: km };
-        kmStart = km;
-        return step;
-      });
-    }
-
-    function close(result) {
-      document.removeEventListener("keydown", onKey);
-      el.classList.add("pack-closing");
-      el.addEventListener("transitionend", () => el.remove(), { once: true });
-      setTimeout(() => el.remove(), 300);
-      resolve(result);
-    }
-    const onKey = (e) => { if (e.key === "Escape") close(null); };
-
-    el.querySelector(".pack-close").addEventListener("click", () => close(null));
-    el.querySelector(".pack-cancel").addEventListener("click", () => close(null));
-    el.addEventListener("click", (e) => { if (e.target === el) close(null); });
-
-    function commit() {
-      if (!dateEl.value) { toast("Choisissez une date.", { type: "error" }); return null; }
-      return saveOuting({
-        id: existing?.id,
-        trailId: trail.id,
-        date: dateEl.value,
-        time: timeEl.value || null,
-        note: noteEl.value.trim(),
-        steps: buildSteps(),
-        createdAt: existing?.createdAt,
-      });
-    }
-
-    el.querySelector("#outing-save").addEventListener("click", () => {
-      const rec = commit();
-      if (rec) { toast("Sortie enregistrée.", { type: "success" }); close(rec); }
-    });
-    el.querySelector("#outing-save-gcal").addEventListener("click", () => {
-      const rec = commit();
-      if (!rec) return;
-      const url = buildGCalUrl(rec, trail);
-      if (url) window.open(url, "_blank", "noopener");
-      close(rec);
-    });
-    el.querySelector("#outing-delete")?.addEventListener("click", () => {
-      deleteOuting(existing.id);
-      toast("Réservation annulée.");
-      close(null);
-    });
-
-    document.addEventListener("keydown", onKey);
-    document.body.appendChild(el);
-    setTimeout(() => el.classList.add("pack-open"), 0);
+    },
   });
 }
 

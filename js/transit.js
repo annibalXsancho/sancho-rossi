@@ -84,7 +84,7 @@ export const MODE_FILTERS = {
     label: "Trains",
     modes: ["HIGHSPEED_RAIL", "LONG_DISTANCE", "NIGHT_RAIL", "REGIONAL_FAST_RAIL", "REGIONAL_RAIL", "SUBURBAN", "RAIL"],
   },
-  bus: { label: "Bus & cars", modes: ["BUS", "COACH"] },
+  bus: { label: "Bus", modes: ["BUS", "COACH"] },
   // Pas de GONDOLA ici : le mot existe côté GTFS mais PAS dans l'énumération de l'API
   // MOTIS, qui répond 500 « unknown value GONDOLA » et fait tomber tout le filtre. Il
   // reste dans la table des libellés ci-dessus (une réponse peut le porter), jamais en

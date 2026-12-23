@@ -4,13 +4,12 @@
 // On propose toujours les deux, on ne force jamais — le brut reste le défaut.
 import { haversineKm } from "./state.js";
 import { brouterRoute } from "./brouter.js";
-import { createFicheMap, drawTrackOn, TRACK_COLOR } from "./map.js";
+import { createFicheMap, trackView, drawTrackOn, TRACK_COLOR } from "./map.js";
 import { toast } from "./toast.js";
+import { askModal } from "./modal.js";
+import { fmtKm } from "./metrics.js";
 
 const MIN_SEP_KM = 0.03; // même contrainte que brouter.js — deux points confondus refusés
-
-const escapeHtml = (s) =>
-  String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
 // Heuristique de géométrie suspecte, sans appel réseau — deux signaux :
 //  1. espacement moyen entre points > 150 m (export basse fréquence / tracé grossier) ;
@@ -64,118 +63,74 @@ export async function previewSnap(rawTrail) {
   return { before: rawTrail, after };
 }
 
-// Résout { mode: "raw" } | { mode: "snapped", routed } | null (annulé).
+// Résout { mode: "raw" } | { mode: "snapped", routed } | null (annulé). Deux temps dans la même
+// boîte : le choix, puis l'aperçu du tracé recalé.
 export function openImportChoice(rawTrail) {
-  return new Promise((resolve) => {
-    const suspect = looksOffTrail(rawTrail.track, rawTrail.distance);
+  const suspect = looksOffTrail(rawTrail.track, rawTrail.distance);
+  let previewMap = null;
+  return askModal({
+    title: rawTrail.name,
+    body: `
+      <div class="modal-section" id="import-step1">
+        <button type="button" class="row import-option active" data-mode="raw" aria-pressed="true">
+          <span class="row-main">Garder le tracé du fichier</span>
+        </button>
+        <button type="button" class="row import-option" data-mode="snap" aria-pressed="false">
+          <span class="row-main">Recaler sur les sentiers${suspect ? `<span class="row-sub">Tracé douteux : ${suspect.reason}</span>` : ""}</span>
+        </button>
+      </div>
+      <div class="modal-section hidden" id="import-step2">
+        <div class="import-map" id="import-preview-map"></div>
+        <p class="muted" id="import-delta">Calcul du recalage…</p>
+      </div>`,
+    foot: `
+      <button type="button" class="btn" id="import-back">Annuler</button>
+      <button type="button" class="btn btn-primary" id="import-go">Importer</button>`,
+    wire(el, done) {
+      const $ = (sel) => el.querySelector(sel);
+      let mode = "raw", step = 1, routed = null;
 
-    const el = document.createElement("div");
-    el.className = "pack-modal";
-    el.innerHTML = `
-      <div class="pack-sheet" role="dialog" aria-modal="true" aria-label="Importer le tracé GPX">
-        <div class="pack-head">
-          <div>
-            <div class="eyebrow">Trace importée</div>
-            <h3 class="pack-title">${escapeHtml(rawTrail.name)}</h3>
-          </div>
-          <button class="btn-ghost pack-close" aria-label="Fermer">✕</button>
-        </div>
-
-        <div class="import-choice" id="import-step1">
-          <button class="import-option active" data-mode="raw" type="button">
-            <div class="import-option-title">Importer brut</div>
-          </button>
-          <button class="import-option" data-mode="snap" type="button">
-            <div class="import-option-title">Recaler sur les sentiers${suspect ? ' <span class="pill pill-warn">suspect</span>' : ""}</div>
-            ${suspect ? `<p class="import-option-hint">Géométrie suspecte : ${suspect.reason}</p>` : ""}
-          </button>
-        </div>
-        <div class="pack-actions" id="import-step1-actions">
-          <button class="btn btn-ghost pack-cancel">Annuler</button>
-          <button class="btn btn-primary" id="import-go">Importer</button>
-        </div>
-
-        <div class="import-preview hidden" id="import-step2">
-          <div class="import-preview-map" id="import-preview-map"></div>
-          <p class="pack-hint" id="import-delta">Calcul du recalage…</p>
-          <div class="pack-actions">
-            <button class="btn btn-ghost" id="import-back">Revenir au brut</button>
-            <button class="btn btn-primary" id="import-confirm-snap" disabled>Valider le recalage</button>
-          </div>
-        </div>
-      </div>`;
-
-    let mode = "raw";
-    let snapResult = null;
-    let previewMap = null;
-
-    const step1 = el.querySelector("#import-step1");
-    const step1Actions = el.querySelector("#import-step1-actions");
-    const step2 = el.querySelector("#import-step2");
-
-    el.querySelectorAll(".import-option").forEach((b) => {
-      b.addEventListener("click", () => {
-        mode = b.dataset.mode;
-        el.querySelectorAll(".import-option").forEach((x) => x.classList.toggle("active", x === b));
-      });
-    });
-
-    function close(result) {
-      document.removeEventListener("keydown", onKey);
-      if (previewMap) { previewMap.remove(); previewMap = null; }
-      el.classList.add("pack-closing");
-      el.addEventListener("transitionend", () => el.remove(), { once: true });
-      setTimeout(() => el.remove(), 300); // filet si la transition ne se déclenche pas
-      resolve(result);
-    }
-    const onKey = (e) => { if (e.key === "Escape") close(null); };
-
-    el.querySelector(".pack-close").addEventListener("click", () => close(null));
-    el.querySelector(".pack-cancel").addEventListener("click", () => close(null));
-    el.addEventListener("click", (e) => { if (e.target === el) close(null); });
-
-    function renderPreview(before, after) {
-      previewMap = createFicheMap("import-preview-map", { inert: true });
-      previewMap.on("load", () => {
-        const before_l = drawTrackOn(previewMap, before.track, { color: "#7a7a82", weight: 3.5 });
-        drawTrackOn(previewMap, after.track, { color: TRACK_COLOR, weight: 3.5 });
-        previewMap.fitBounds(before_l.getBounds(), { padding: 24 });
-      });
-      const afterDist = Math.round(after.distance * 10) / 10;
-      el.querySelector("#import-delta").textContent =
-        `Distance : ${before.distance} km → ${afterDist} km` +
-        (after.ascend != null ? ` · D+ : ${Math.round(after.ascend)} m` : "");
-      el.querySelector("#import-confirm-snap").disabled = false;
-    }
-
-    el.querySelector("#import-go").addEventListener("click", async () => {
-      if (mode === "raw") { close({ mode: "raw" }); return; }
-      step1.classList.add("hidden");
-      step1Actions.classList.add("hidden");
-      step2.classList.remove("hidden");
-      try {
-        const { before, after } = await previewSnap(rawTrail);
-        snapResult = after;
-        renderPreview(before, after);
-      } catch (err) {
-        toast("Recalage impossible, import brut conservé (" + err.message + ")", { type: "error" });
-        close({ mode: "raw" });
+      function showStep(n) {
+        step = n;
+        $("#import-step1").classList.toggle("hidden", n !== 1);
+        $("#import-step2").classList.toggle("hidden", n !== 2);
+        $("#import-back").textContent = n === 1 ? "Annuler" : "Retour";
+        $("#import-go").disabled = n === 2 && !routed;
+        if (n === 1) { previewMap?.remove(); previewMap = null; }
       }
-    });
 
-    el.querySelector("#import-back").addEventListener("click", () => {
-      if (previewMap) { previewMap.remove(); previewMap = null; }
-      step2.classList.add("hidden");
-      step1.classList.remove("hidden");
-      step1Actions.classList.remove("hidden");
-    });
+      el.querySelectorAll(".import-option").forEach((b) => b.addEventListener("click", () => {
+        mode = b.dataset.mode;
+        el.querySelectorAll(".import-option").forEach((x) => {
+          x.classList.toggle("active", x === b);
+          x.setAttribute("aria-pressed", String(x === b));
+        });
+      }));
 
-    el.querySelector("#import-confirm-snap").addEventListener("click", () => {
-      close({ mode: "snapped", routed: snapResult });
-    });
-
-    document.addEventListener("keydown", onKey);
-    document.body.appendChild(el);
-    setTimeout(() => el.classList.add("pack-open"), 0);
-  });
+      $("#import-back").addEventListener("click", () => (step === 1 ? done(null) : showStep(1)));
+      $("#import-go").addEventListener("click", async () => {
+        if (step === 2) { done({ mode: "snapped", routed }); return; }
+        if (mode === "raw") { done({ mode: "raw" }); return; }
+        routed = null;
+        showStep(2);
+        try {
+          const { before, after } = await previewSnap(rawTrail);
+          if (step !== 2 || !el.isConnected) return;
+          routed = after;
+          const m = (previewMap = createFicheMap("import-preview-map", { inert: true, view: trackView(before.track, 24) }));
+          m.once("style.load", () => {
+            drawTrackOn(m, before.track, { color: "#7a7a82", weight: 3.5 });
+            drawTrackOn(m, after.track, { color: TRACK_COLOR, weight: 3.5 });
+          });
+          $("#import-delta").textContent = `${fmtKm(before.distance)} km → ${fmtKm(after.distance)} km` +
+            (after.ascend != null ? ` · ${Math.round(after.ascend)} m D+` : "");
+          $("#import-go").disabled = false;
+        } catch (err) {
+          if (!el.isConnected) return;
+          toast(`Recalage impossible : ${err.message}`, { type: "error" });
+          showStep(1);
+        }
+      });
+    },
+  }).finally(() => { previewMap?.remove(); });
 }

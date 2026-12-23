@@ -5,8 +5,11 @@
   <!-- Deuxième barrière après esc() : aucun gestionnaire écrit dans le HTML (onerror, onclick…)
        ne s'exécute, ni cadre ni objet embarqué. -->
   <meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Sancho Rossi — Bivouacs et randos en Europe</title>
+  <!-- Déclaré sombre : sans cela, le « thème sombre automatique » d'Android repeint l'appli
+       (le bouton blanc devenait gris). -->
+  <meta name="color-scheme" content="dark" />
   <meta name="theme-color" content="#050505" />
   <!-- Plein écran sur iOS (Safari n'honore pas display:fullscreen du manifeste) -->
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -17,8 +20,8 @@
   <link rel="apple-touch-icon" href="assets/icon-512.png" />
   <link rel="stylesheet" href="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=902" />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="css/style.css?v=1000" />
   <script type="importmap">
     {
       "imports": {
@@ -27,72 +30,75 @@
         "./js/state.js": "./js/state.js?v=900",
         "./js/storage.js": "./js/storage.js?v=902",
         "./js/net.js": "./js/net.js?v=501",
-        "./js/toast.js": "./js/toast.js?v=502",
+        "./js/toast.js": "./js/toast.js?v=1000",
         "./js/api.js": "./js/api.js?v=700",
-        "./js/photos.js": "./js/photos.js?v=516",
+        "./js/photos.js": "./js/photos.js?v=1000",
         "./js/mapillary.js": "./js/mapillary.js?v=502",
-        "./js/weather.js": "./js/weather.js?v=902",
-        "./js/hikeweather.js": "./js/hikeweather.js?v=902",
-        "./js/map.js": "./js/map.js?v=902",
+        "./js/weather.js": "./js/weather.js?v=1000",
+        "./js/hikeweather.js": "./js/hikeweather.js?v=1000",
+        "./js/map.js": "./js/map.js?v=1000",
         "./js/compass.js": "./js/compass.js?v=902",
-        "./js/filters.js": "./js/filters.js?v=902",
-        "./js/trails.js": "./js/trails.js?v=902",
+        "./js/filters.js": "./js/filters.js?v=1000",
+        "./js/trails.js": "./js/trails.js?v=1000",
         "./js/gpx.js": "./js/gpx.js?v=900",
         "./js/sharecodec.js": "./js/sharecodec.js?v=700",
-        "./js/detail.js": "./js/detail.js?v=902",
-        "./js/share.js": "./js/share.js?v=902",
+        "./js/detail.js": "./js/detail.js?v=1000",
+        "./js/share.js": "./js/share.js?v=1000",
         "./js/catalog.js": "./js/catalog.js?v=902",
-        "./js/depart.js": "./js/depart.js?v=902",
+        "./js/depart.js": "./js/depart.js?v=1000",
         "./js/brouter.js": "./js/brouter.js?v=521",
-        "./js/metrics.js": "./js/metrics.js?v=700",
+        "./js/metrics.js": "./js/metrics.js?v=1000",
         "./js/surface.js": "./js/surface.js?v=522",
-        "./js/profile.js": "./js/profile.js?v=700",
-        "./js/planner.js": "./js/planner.js?v=902",
+        "./js/profile.js": "./js/profile.js?v=1000",
+        "./js/planner.js": "./js/planner.js?v=1000",
         "./js/annotations.js": "./js/annotations.js?v=700",
         "./js/fieldmarks.js": "./js/fieldmarks.js?v=700",
-        "./js/places.js": "./js/places.js?v=902",
-        "./js/meteomap.js": "./js/meteomap.js?v=902",
-        "./js/loops.js": "./js/loops.js?v=902",
-        "./js/geosearch.js": "./js/geosearch.js?v=902",
-        "./js/nav.js": "./js/nav.js?v=902",
+        "./js/places.js": "./js/places.js?v=1000",
+        "./js/meteomap.js": "./js/meteomap.js?v=1000",
+        "./js/loops.js": "./js/loops.js?v=1000",
+        "./js/geosearch.js": "./js/geosearch.js?v=1000",
+        "./js/nav.js": "./js/nav.js?v=1000",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
-        "./js/navview.js": "./js/navview.js?v=902",
-        "./js/security.js": "./js/security.js?v=902",
+        "./js/navview.js": "./js/navview.js?v=1000",
+        "./js/security.js": "./js/security.js?v=1000",
         "./js/astro.js": "./js/astro.js?v=575",
-        "./js/conditions.js": "./js/conditions.js?v=902",
+        "./js/conditions.js": "./js/conditions.js?v=1000",
         "./js/vigie.js": "./js/vigie.js?v=902",
-        "./js/ui.js": "./js/ui.js?v=902",
-        "./js/offline.js": "./js/offline.js?v=902",
-        "./js/packdialog.js": "./js/packdialog.js?v=902",
-        "./js/zoneselect.js": "./js/zoneselect.js?v=902",
-        "./js/recommend.js": "./js/recommend.js?v=902",
-        "./js/explorer.js": "./js/explorer.js?v=902",
-        "./js/fiche3d.js": "./js/fiche3d.js?v=710",
+        "./js/ui.js": "./js/ui.js?v=1000",
+        "./js/offline.js": "./js/offline.js?v=1000",
+        "./js/packdialog.js": "./js/packdialog.js?v=1000",
+        "./js/zoneselect.js": "./js/zoneselect.js?v=1000",
+        "./js/recommend.js": "./js/recommend.js?v=1000",
+        "./js/explorer.js": "./js/explorer.js?v=1000",
+        "./js/fiche3d.js": "./js/fiche3d.js?v=1000",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=902",
-        "./js/outings.js": "./js/outings.js?v=902",
-        "./js/importgpx.js": "./js/importgpx.js?v=902",
+        "./js/outings.js": "./js/outings.js?v=1000",
+        "./js/importgpx.js": "./js/importgpx.js?v=1000",
         "./js/dem.js": "./js/dem.js?v=575",
         "./js/sun.js": "./js/sun.js?v=575",
         "./js/sunview.js": "./js/sunview.js?v=700",
-        "./js/transit.js": "./js/transit.js?v=582",
-        "./js/trains.js": "./js/trains.js?v=902",
-        "./js/ready.js": "./js/ready.js?v=902",
-        "./js/icons.js": "./js/icons.js?v=900",
+        "./js/transit.js": "./js/transit.js?v=1000",
+        "./js/trains.js": "./js/trains.js?v=1000",
+        "./js/ready.js": "./js/ready.js?v=1000",
+        "./js/icons.js": "./js/icons.js?v=1000",
         "./js/sortie.js": "./js/sortie.js?v=900",
         "./js/recorder.js": "./js/recorder.js?v=900",
         "./js/recstore.js": "./js/recstore.js?v=900",
         "./js/rectrace.js": "./js/rectrace.js?v=900",
-        "./js/bilan.js": "./js/bilan.js?v=902",
+        "./js/bilan.js": "./js/bilan.js?v=1000",
         "./js/planmarch.js": "./js/planmarch.js?v=902",
-        "./js/session.js": "./js/session.js?v=901",
+        "./js/session.js": "./js/session.js?v=1000",
         "./js/compassview.js": "./js/compassview.js?v=900",
-        "./js/overlay.js": "./js/overlay.js?v=900",
-        "./js/emergency.js": "./js/emergency.js?v=900",
+        "./js/overlay.js": "./js/overlay.js?v=1000",
+        "./js/emergency.js": "./js/emergency.js?v=1000",
         "./js/stopboard.js": "./js/stopboard.js?v=900",
         "./js/exif.js": "./js/exif.js?v=902",
-        "./js/media.js": "./js/media.js?v=902",
-        "./js/viewer.js": "./js/viewer.js?v=900"
+        "./js/media.js": "./js/media.js?v=1000",
+        "./js/viewer.js": "./js/viewer.js?v=1000",
+        "./js/sheet.js": "./js/sheet.js?v=1000",
+        "./js/panels.js": "./js/panels.js?v=1000",
+        "./js/modal.js": "./js/modal.js?v=1000"
       }
     }
   </script>
@@ -103,8 +109,8 @@
     window.SR_VERSION = "2.0.0";
   </script>
 </head>
-<body>
-  <!-- Écran de chargement : fond noir, logo seul, version en bas — retiré au boot (main.js) -->
+<body data-view="carte">
+  <!-- Écran de chargement : retiré au boot (main.js) -->
   <div id="splash" class="splash">
     <img src="assets/logo-t.png?v=2" alt="Sancho Rossinante" class="splash-mark" />
     <div class="splash-wordmark">
@@ -129,391 +135,316 @@
     setTimeout(window.srBootFailed, 12000);
     document.getElementById("splash-ver").textContent = "v" + (window.SR_VERSION || "");
   </script>
+
+  <!-- Pictogrammes : `data-ic="nom"`, dessinés par js/icons.js au démarrage. -->
   <header class="header">
     <div class="header-brand" id="go-home" title="Carte">
       <img src="assets/logo-t.png?v=2" alt="Sancho Rossi" class="brand-img" />
     </div>
 
-    <!-- Carte · Mes randos · Sécurité. Sur mobile la barre passe en bas ; sur desktop l'onglet
-         Carte est masqué (le logo du bandeau y ramène). Réglages : bouton à part. -->
+    <!-- Sur mobile, le bandeau devient la barre d'onglets du bas ; sur desktop l'onglet Carte
+         est masqué (le logo y ramène). -->
     <nav class="tab-nav" id="tab-nav">
-      <button class="tab-nav-btn tab-nav-logo active" data-view="carte">
-        <svg class="ic tab-map-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" aria-hidden="true"><path d="M9 4 3 6.5v13.5L9 17.5l6 2.5 6-2.5V4l-6 2.5L9 4z"/><path d="M9 4v13.5M15 6.5V20"/></svg>
-        <span class="tab-label">Carte</span>
-      </button>
-      <button class="tab-nav-btn" data-view="itineraires">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4.5 18.5 9.5 11l5 3.5L19.5 5.5"/><circle cx="4.5" cy="18.5" r="1.9" fill="currentColor" stroke="none"/><circle cx="19.5" cy="5.5" r="1.9" fill="currentColor" stroke="none"/></svg>
-        <span class="tab-label">Mes randos</span>
-      </button>
-      <button class="tab-nav-btn" data-view="securite">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3.6"/><path d="m5.6 5.6 3.9 3.9M14.5 14.5l3.9 3.9M18.4 5.6l-3.9 3.9M9.5 14.5l-3.9 3.9"/></svg>
-        <span class="tab-label">Sécurité</span>
-      </button>
+      <button class="tab-nav-btn tab-nav-logo active" data-view="carte" data-ic="map"><span class="tab-label">Carte</span></button>
+      <button class="tab-nav-btn" data-view="itineraires" data-ic="trail"><span class="tab-label">Mes randos</span></button>
+      <button class="tab-nav-btn" data-view="securite" data-ic="lifebuoy"><span class="tab-label">Sécurité</span></button>
     </nav>
 
     <nav class="header-nav">
-      <button id="btn-import-gpx" class="nav-btn" title="Importer un fichier GPX"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4"/><path d="m7.5 8.5 4.5-4.5 4.5 4.5"/><path d="M4.5 15v3.5A1.5 1.5 0 0 0 6 20h12a1.5 1.5 0 0 0 1.5-1.5V15"/></svg> GPX</button>
+      <button id="btn-import-gpx" class="nav-btn" title="Importer un fichier GPX" data-ic="upload"><span>GPX</span></button>
       <input id="gpx-file-input" type="file" accept=".gpx" multiple hidden />
-      <button id="btn-favorites" class="nav-btn" title="Mes itinéraires enregistrés">
-        <svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20s-7.2-4.4-7.2-9.3A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7.2 2.7C19.2 15.6 12 20 12 20z"/></svg><span id="fav-count" class="fav-count">0</span>
-      </button>
-      <button class="nav-btn" data-open-settings title="Réglages" aria-label="Réglages"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="8" r="2.4" fill="var(--bg)"/><circle cx="15" cy="16" r="2.4" fill="var(--bg)"/></svg></button>
+      <button id="btn-favorites" class="nav-btn" title="Mes itinéraires enregistrés" aria-label="Mes itinéraires enregistrés" data-ic="heart"><span id="fav-count" class="fav-count">0</span></button>
+      <button class="nav-btn" data-open-settings title="Réglages" aria-label="Réglages" data-ic="gear"></button>
     </nav>
   </header>
 
   <main>
-    <!-- ============ CARTE / EXPLORER (écran par défaut) ============ -->
+    <!-- ============ CARTE (écran par défaut) ============ -->
     <section id="view-carte" class="view">
       <div id="map"></div>
 
-      <!-- Échelle : barre graduée à segments alternés, façon AllTrails — c'est le contraste
-           noir/blanc du damier qui la rend lisible sur le topo comme sur le satellite.
-           Remplie par js/map.js (initScale). -->
+      <!-- Échelle, remplie par js/map.js (initScale). Posée au-dessus du volet du bas. -->
       <div class="map-scale" id="map-scale" aria-hidden="true">
         <div class="map-scale-ticks" id="map-scale-ticks"></div>
         <div class="map-scale-bar" id="map-scale-bar"></div>
       </div>
 
-      <!-- Recherche : loupe seule en bas à droite (portée du pouce), qui se déroule vers la
-           gauche au clic. Le bouton reste ancré à droite pendant l'ouverture : la cible ne
-           bouge pas sous le doigt. Les suggestions s'ouvrent vers le haut. -->
-      <div class="map-search map-search-dock" id="map-search">
+      <div class="map-search" id="map-search">
+        <button class="search-toggle" id="search-toggle" title="Rechercher un lieu" aria-label="Rechercher un lieu" aria-expanded="false" data-ic="search"></button>
+        <input id="search-input" type="search" placeholder="Rechercher un lieu" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
         <div id="search-suggest" class="search-suggest hidden" role="listbox"></div>
-        <input id="search-input" type="search" placeholder="Rechercher un lieu, un massif…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
-        <button class="search-toggle" id="search-toggle" title="Rechercher un lieu" aria-label="Rechercher un lieu" aria-expanded="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
-        </button>
       </div>
+      <button type="button" class="map-settings" data-open-settings title="Réglages" aria-label="Réglages" data-ic="gear"></button>
 
-      <button type="button" class="map-settings" data-open-settings title="Réglages" aria-label="Réglages"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="8" r="2.4" fill="var(--bg)"/><circle cx="15" cy="16" r="2.4" fill="var(--bg)"/></svg></button>
-
-      <!-- Bandeau météo (S-V3-METEO) : visible seulement quand un champ est allumé.
-           Placé EN HAUT : le bas de la carte est déjà pris par la tab-nav mobile, la
-           feuille Explorer et la recherche. Puces de jour (le grossier) + réglette d'heure
-           (le fin) + légende, sans quoi un aplat de couleur ne dit rien. -->
-      <section class="meteo-bar hidden" id="meteo-bar" aria-label="Météo affichée">
-        <div class="meteo-bar-head">
-          <span class="eyebrow" id="meteo-field">Météo</span>
-          <span class="meteo-when" id="meteo-when">—</span>
-          <button type="button" class="mark-close" id="meteo-close" title="Masquer la météo" aria-label="Masquer la météo">✕</button>
-        </div>
-        <div class="meteo-days" id="meteo-days"></div>
-        <input type="range" class="meteo-hour" id="meteo-hour" min="0" max="0" value="0" step="1" aria-label="Heure affichée" />
-        <div class="meteo-legend" id="meteo-legend"></div>
-        <p class="meteo-status hidden" id="meteo-status"></p>
-      </section>
-
-      <!-- Pile de contrôles à droite : filtres, liste, calques, position, circuit -->
-      <!-- Chrome de carte apaisée (S-V2-EXPLORER-B) : seuls calques, position, relief 3D et
-           planificateur flottent. Filtres, liste, boucle et « charger les randos » sont passés
-           dans le panneau glissant. -->
       <div class="layers-control map-stack" id="layers-control">
-        <button class="map-ctl layers-toggle" id="layers-toggle" title="Calques de carte" aria-label="Calques de carte">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>
-        </button>
-        <!-- Relief 3D : posé juste sous les calques (demande utilisateur). Togglable. -->
-        <button class="map-ctl" id="btn-3d" title="Relief 3D" aria-label="Basculer le relief 3D" aria-pressed="false">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19.5h18"/><path d="m5 19.5 5.2-10.5 3.1 6 2-3.4 3.7 7.9"/></svg>
-        </button>
-        <!-- Position : flèche de navigation inclinée façon AllTrails. -->
-        <button class="map-ctl" id="btn-locate" title="Ma position" aria-label="Ma position">
-          <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21 3 3.6 10.3c-.9.4-.8 1.7.1 2l6.7 2.2 2.2 6.7c.3.9 1.6 1 2 .1L21 3Z"/></svg>
-        </button>
-        <!-- Boussole : affichée en continu, suit l'orientation physique réelle du téléphone
-             (js/compass.js) ; le clic remet le nord de la carte si elle est pivotée. -->
+        <button class="map-ctl" id="layers-toggle" title="Calques de carte" aria-label="Calques de carte" data-ic="layers"></button>
+        <button class="map-ctl" id="btn-3d" title="Relief 3D" aria-label="Basculer le relief 3D" aria-pressed="false" data-ic="relief"></button>
+        <button class="map-ctl" id="btn-locate" title="Ma position" aria-label="Ma position" data-ic="locate"></button>
+        <!-- Boussole : l'aiguille suit l'orientation réelle du téléphone (js/compass.js). -->
         <button class="map-ctl" id="btn-compass" title="Boussole" aria-label="Boussole">
           <span class="compass-ring hidden"><span class="compass-ring-tick"></span></span>
           <svg class="compass-needle" viewBox="0 0 24 24" fill="none"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" opacity="0.5"/></svg>
         </button>
-
-        <!-- Sélecteur de calques (S-V3-CALQUES-UI) : GÉNÉRÉ par map.js depuis LAYER_GROUPS
-             + LAYER_META — groupes par intention, icônes SVG, repli mémorisé. Ajouter un
-             calque ne se fait plus ici mais dans map.js. Seul l'indice POI reste statique,
-             map.js le récupérant par son id. -->
-        <div class="layers-panel hidden" id="layers-panel">
-          <div class="lp-groups" id="lp-groups"></div>
-          <p class="muted poi-hint" id="poi-hint"></p>
-        </div>
       </div>
 
-      <!-- Vue de navigation (mode Avancé) — plein écran, façon Google Maps/AllTrails :
-           carte suivie au cap de marche, métriques glissables, profil lié (js/nav.js). -->
+      <!-- ============ NAVIGATION (js/nav.js) ============ -->
       <div id="nav-hud" class="nav-hud hidden">
         <!-- Haut : les deux chiffres qu'on cherche d'un coup d'œil, l'état du GPS, les alertes -->
         <div class="nav-top">
-          <div class="nav-head">
-            <div class="nav-title" id="nav-title"></div>
-            <div class="nav-big">
-              <div><span id="nav-remaining">—</span><label>km restants</label></div>
-              <div class="nav-big-end"><span id="nav-eta">—</span><label id="nav-eta-label">arrivée est.</label></div>
-            </div>
-            <div class="nav-gps" id="nav-gps" data-state="search">Recherche du signal GPS…</div>
+          <div class="nav-title" id="nav-title"></div>
+          <div class="nav-big">
+            <div><span id="nav-remaining">—</span><label>km restants</label></div>
+            <div class="nav-big-end"><span id="nav-eta">—</span><label id="nav-eta-label">arrivée est.</label></div>
           </div>
+          <div class="nav-gps" id="nav-gps" data-state="search">Recherche du signal GPS…</div>
           <div id="nav-offtrack" class="nav-offtrack hidden" role="alert">
             <svg id="nav-offarrow" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2 19 13h-4.5v9h-5v-9H5z"/></svg>
-            <span>Hors tracé, <span id="nav-offdist"></span> m · retour vers <span id="nav-offdir"></span></span>
+            <span>Hors tracé · <span id="nav-offdist"></span> m <span id="nav-offdir"></span></span>
           </div>
           <div id="nav-paused" class="nav-paused hidden" role="status">Trace en pause</div>
         </div>
 
-        <!-- Contrôles flottants : marquer · recentrer (si on a lâché le suivi) · orientation -->
         <div class="nav-fabs">
-          <button id="nav-layers" class="nav-fab" title="Calques de carte" aria-label="Calques de carte">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>
-          </button>
-          <button id="nav-mark" class="nav-fab nav-fab-mark" title="Marquer ce point (repère personnel)" aria-label="Marquer ce point">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11Z"/><path d="M12 7v6M9 10h6"/></svg>
-          </button>
-          <button id="nav-recenter" class="nav-fab hidden" title="Recentrer sur ma position" aria-label="Recentrer sur ma position">
-            <svg viewBox="0 0 24 24" fill="currentColor" stroke="none"><path d="M21 3 3.6 10.3c-.9.4-.8 1.7.1 2l6.7 2.2 2.2 6.7c.3.9 1.6 1 2 .1L21 3Z"/></svg>
-          </button>
+          <button id="nav-layers" class="nav-fab" title="Calques de carte" aria-label="Calques de carte" data-ic="layers"></button>
+          <button id="nav-mark" class="nav-fab nav-fab-mark" title="Marquer ce point (repère personnel)" aria-label="Marquer ce point" data-ic="pinPlus"></button>
+          <button id="nav-recenter" class="nav-fab hidden" title="Recentrer sur ma position" aria-label="Recentrer sur ma position" data-ic="locate"></button>
           <button id="nav-heading" class="nav-fab nav-fab-compass" title="Boussole" aria-label="Boussole" aria-pressed="true">
-            <svg class="nav-compass-needle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor" stroke="none"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" stroke="none" opacity="0.5"/></svg>
+            <svg class="nav-compass-needle" viewBox="0 0 24 24" fill="none"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" opacity="0.5"/></svg>
             <span class="compass-device-bar hidden"></span>
           </button>
         </div>
 
-        <!-- Feuille de métriques glissable (crans réduit / déployé, mécanique explorer.js) -->
-        <div id="nav-sheet" class="nav-sheet nav-sheet-collapsed">
-          <div class="nav-sheet-grip" id="nav-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir les métriques"></div>
-          <div class="nav-peek">
-            <div class="nav-peek-cell"><span id="nav-climb">—</span><label>montée restante</label></div>
-            <div class="nav-peek-cell"><span id="nav-alt">—</span><label>altitude</label></div>
-            <div class="nav-peek-cell"><span id="nav-water">—</span><label>prochaine eau</label></div>
+        <div id="nav-sheet" class="sheet nav-sheet sheet-collapsed">
+          <div class="sheet-grip" id="nav-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir les métriques"></div>
+          <div class="stats nav-peek">
+            <div><span id="nav-climb">—</span><label>montée restante</label></div>
+            <div><span id="nav-alt">—</span><label>altitude</label></div>
+            <div><span id="nav-water">—</span><label>prochaine eau</label></div>
           </div>
           <div class="nav-actions">
             <button type="button" id="nav-stop" class="nav-action">Terminer</button>
             <button type="button" id="nav-pause" class="nav-action nav-pause" aria-pressed="false">Pause</button>
             <button type="button" id="nav-sos" class="nav-action sos-btn">Urgence · 112</button>
           </div>
-          <div class="nav-sheet-body">
-            <div class="nav-grid">
-              <div class="nav-stat nav-stat-progress"><span><span id="nav-done">—</span><small> / </small><span id="nav-total">—</span></span><label>km parcourus</label></div>
-              <div class="nav-stat"><span id="nav-gain">—</span><label>D+ réalisé</label></div>
-              <div class="nav-stat"><span id="nav-speed">—</span><label>km/h</label></div>
-              <div class="nav-stat"><span id="nav-daylight">—</span><label>avant la nuit</label></div>
-              <div class="nav-stat"><span id="nav-remain-time">—</span><label>durée restante</label></div>
-              <div class="nav-stat"><span id="nav-recorded">—</span><label>trace enregistrée</label></div>
+          <div class="sheet-scroll nav-sheet-body">
+            <div class="stats nav-grid">
+              <div class="nav-stat-progress"><span><span id="nav-done">—</span><small> / </small><span id="nav-total">—</span></span><label>km parcourus</label></div>
+              <div><span id="nav-gain">—</span><label>D+ réalisé</label></div>
+              <div><span id="nav-speed">—</span><label>km/h</label></div>
+              <div><span id="nav-daylight">—</span><label>avant la nuit</label></div>
+              <div><span id="nav-remain-time">—</span><label>durée restante</label></div>
+              <div><span id="nav-recorded">—</span><label>trace enregistrée</label></div>
             </div>
             <div class="nav-profile" id="nav-profile"></div>
-            <button id="nav-mode" class="btn btn-ghost nav-eco-btn">
-              <svg class="primal-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.4" cy="5.6" r="3" fill="currentColor" stroke="none"/><path d="M4.5 4.4 5.6 2.4 7 3.6 8.2 1.9 9.4 3.7 10.7 3z" fill="currentColor" stroke="none"/><path d="M5.2 9h4.6l1 5.4H4.6z" fill="currentColor" stroke="none"/><path d="M6.2 14.6 5.2 20.2" stroke-width="2.4"/><path d="M9 14.6l1.4 5.6" stroke-width="2.4"/><path d="M10 10.9 11.6 12.3" stroke-width="2.2"/><path d="M10.8 12 16.9 3.7a2.4 2.4 0 0 1 3.2 3.1L12.1 13.2Z" fill="currentColor" stroke="none"/></svg>
-              Primal mode
-            </button>
+            <button type="button" id="nav-mode" class="btn nav-eco-btn" data-ic="primal"><span>Primal mode</span></button>
           </div>
         </div>
       </div>
 
-      <!-- Planificateur d'itinéraire (S-PLAN-A → S-PLAN-C : vue plein écran,
-           panneau latéral gauche + dock bas profil/stats, à la Outdooractive) -->
-      <!-- « Boucler » vit SUR la carte, pas dans la feuille (S-PLAN-MOBILE) : on pique ses
-           points sans jamais dérouler le panneau. Apparaît au 2e point, s'efface une fois
-           l'itinéraire refermé. Haut d'écran : la règle « rien ne flotte en bas » tient. -->
-      <button id="plan-loop-fab" class="plan-loop-fab hidden" title="Revenir au point de départ par les sentiers">
-        Boucler l'itinéraire
-      </button>
+      <!-- ============ VOLETS DE LA CARTE ============
+           Un seul à la fois (js/panels.js), tous bâtis pareil : `.panel.sheet`, un en-tête
+           `.panel-head` (titre, croix), un contenu. Sur téléphone ils montent du bas sur un
+           fondu noir ; sur ordinateur ils flottent à gauche. -->
 
-      <div id="plan-bar" class="plan-panel hidden">
-        <div class="plan-sheet-grip" id="plan-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le planificateur"></div>
-        <!-- Bandeau des 4 métriques : c'est LUI qui reste visible quand la feuille est
-             réduite (mobile), pour lire distance / durée / D± sans rien dérouler. Sur Mac
-             les mêmes chiffres vivent dans le dock bas — le bandeau y est masqué. -->
-        <div id="plan-peek" class="plan-peek hidden"></div>
-        <div class="plan-panel-head">
-          <div class="plan-head-row">
-            <span class="eyebrow">Planificateur</span>
-            <button class="plan-close" id="plan-cancel" title="Fermer le planificateur" aria-label="Fermer">✕</button>
+      <!-- Accueil : actions rapides, idées, itinéraires de la zone (js/explorer.js) -->
+      <div id="results-panel" class="panel sheet results-panel">
+        <div class="sheet-grip" id="sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le panneau"></div>
+        <div class="sheet-actions">
+          <button class="sheet-act sheet-act-main" id="sheet-planner" title="Créer un itinéraire"><span class="sheet-act-ic" data-ic="plus"></span><span>Créer</span></button>
+          <button class="sheet-act" id="sheet-loops" title="Générer une boucle"><span class="sheet-act-ic" data-ic="loop"></span><span>Boucle</span></button>
+          <button class="sheet-act" id="sheet-trains" title="Trains et transports publics"><span class="sheet-act-ic" data-ic="train"></span><span>Trains</span></button>
+          <button class="sheet-act" id="sheet-filters" title="Filtres"><span class="sheet-act-ic" data-ic="filter"></span><span>Filtres</span><span id="sheet-filters-badge" class="filters-badge hidden"></span></button>
+        </div>
+        <div class="sheet-scroll">
+          <div class="sheet-load">
+            <button class="btn" id="btn-load-trails" title="Charger les randos balisées de la zone affichée" data-ic="signpost">Randos de la zone</button>
+            <button class="btn" id="btn-pack-zone" title="Télécharger une zone entière pour le mode avion" data-ic="zone">Zone hors ligne</button>
           </div>
+          <div class="outing-block hidden" id="outings-block">
+            <h3 class="section-title">Sorties prévues</h3>
+            <div id="outings-list"></div>
+          </div>
+          <div class="section-head">
+            <h3 class="section-title" id="reco-title">Week-end</h3>
+            <button class="icon-btn reco-shuffle" id="reco-shuffle" title="Autre sélection" aria-label="Autre sélection" data-ic="refresh"></button>
+          </div>
+          <div id="home-suggestions" class="cards-grid reco-grid"></div>
+          <h3 class="section-title results-head" id="results-count"></h3>
+          <div id="osm-results"></div>
+          <div id="trail-list" class="cards-grid trail-list"></div>
+        </div>
+      </div>
+      <!-- Repli du volet d'accueil, sur ordinateur -->
+      <button class="panel-edge-toggle" id="panel-edge-toggle" title="Masquer le panneau des itinéraires" aria-label="Masquer ou afficher le panneau des itinéraires" data-ic="back"></button>
+
+      <!-- Planificateur (js/planner.js) -->
+      <div id="plan-bar" class="panel sheet plan-panel hidden">
+        <div class="sheet-grip" id="plan-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le planificateur"></div>
+        <div class="panel-head">
           <h2 class="plan-title">Nouvel itinéraire</h2>
-          <p class="plan-lead muted"></p>
+          <!-- Au 2e point, et jusqu'à ce que l'itinéraire soit refermé -->
+          <button type="button" id="plan-loop" class="btn btn-sm hidden" title="Revenir au point de départ par les sentiers">Boucler</button>
+          <button type="button" class="icon-btn" id="plan-cancel" title="Fermer le planificateur" aria-label="Fermer" data-ic="close"></button>
         </div>
-        <div class="plan-search-wrap" id="plan-search-wrap">
-          <span class="search-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
-          </span>
-          <input id="plan-search" type="text" placeholder="Ajouter un point…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
-          <div id="plan-suggest" class="search-suggest plan-suggest hidden" role="listbox"></div>
-        </div>
-        <div class="plan-panel-scroll">
+        <!-- Les chiffres restent visibles quand la feuille est réduite -->
+        <div id="plan-peek" class="stats plan-peek hidden"></div>
+        <div class="sheet-scroll">
+          <div class="search-field" id="plan-search-wrap">
+            <span data-ic="search"></span>
+            <input id="plan-search" type="text" placeholder="Lieu ou point sur la carte" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+            <div id="plan-suggest" class="search-suggest hidden" role="listbox"></div>
+          </div>
           <div id="plan-steps" class="plan-steps"></div>
-          <!-- Deux outils, pas cinq : boucler est passé sur la carte, annuler/refaire restent
-               au clavier (⌘Z / ⇧⌘Z) et « tout effacer » se fait en fermant le planificateur. -->
-          <div class="plan-tools" id="plan-tools">
-            <button class="btn" id="plan-reverse" title="Inverser le sens de parcours"><span aria-hidden="true">⇅</span> Inverser</button>
-            <button class="btn" id="plan-fit" title="Cadrer l'itinéraire"><span aria-hidden="true">⤢</span> Recadrer</button>
+          <p id="plan-status" class="muted hidden"></p>
+          <div class="actions" id="plan-tools">
+            <button type="button" class="btn" id="plan-reverse" title="Inverser le sens de parcours" data-ic="swap">Inverser</button>
+            <button type="button" class="btn" id="plan-fit" title="Cadrer l'itinéraire" data-ic="frame">Recadrer</button>
           </div>
-          <p id="plan-status" class="loops-status muted hidden"></p>
-          <div class="plan-sec-head">
-            <span class="eyebrow">Mes repères</span>
-            <button class="btn plan-annot-btn" id="plan-annot" title="Poser un repère"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> Annoter</button>
+          <div class="section-head" id="plan-annot-head">
+            <h3 class="section-title">Repères</h3>
+            <button type="button" class="btn btn-sm" id="plan-annot" title="Poser un repère" data-ic="pin">Annoter</button>
           </div>
-          <p class="plan-annot-hint muted hidden" id="plan-annot-hint">Placer le repère sur la carte</p>
           <div id="plan-annots" class="plan-annots"></div>
           <div id="plan-wx"></div>
           <div id="plan-cond"></div>
         </div>
         <div id="plan-result" class="plan-dock hidden">
-          <span id="plan-sac" class="plan-sac hidden"></span>
+          <p id="plan-sac" class="plan-sac hidden"></p>
           <div id="plan-profile" class="plan-profile"></div>
           <div class="plan-dock-bar">
-            <div id="plan-metrics" class="plan-dock-stats"></div>
-            <button class="btn-ghost" id="plan-gpx" title="Exporter ce brouillon en GPX, sans l'enregistrer">⤓ GPX</button>
-            <button class="btn-ghost" id="plan-share" title="Partager un lien vers ce brouillon, sans l'enregistrer">↗ Partager</button>
-            <button class="btn btn-primary" id="plan-save">Enregistrer</button>
+            <div id="plan-metrics" class="stats plan-dock-stats"></div>
+            <button type="button" class="btn btn-round" id="plan-gpx" title="Exporter en GPX" aria-label="Exporter en GPX" data-ic="download"></button>
+            <button type="button" class="btn btn-round" id="plan-share" title="Partager un lien" aria-label="Partager un lien" data-ic="share"></button>
+            <button type="button" class="btn btn-primary" id="plan-save">Enregistrer</button>
           </div>
         </div>
       </div>
 
-      <!-- Trains & transports (S-V3-TRAIN-A) : chercher une gare, lire ses départs.
-           Même primitive de panneau que le planificateur (.plan-panel) : latéral sur Mac,
-           bottom-sheet glissable sur téléphone. Rempli par js/trains.js. -->
-      <div id="train-panel" class="plan-panel train-panel hidden">
-        <div class="plan-sheet-grip" id="train-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le panneau"></div>
-        <div class="plan-panel-head">
-          <div class="plan-head-row">
-            <span class="eyebrow">Trains &amp; transports</span>
-            <button class="plan-close" id="train-close" title="Fermer" aria-label="Fermer">✕</button>
-          </div>
-          <h2 class="plan-title">Prochains départs</h2>
+      <!-- Trains (js/trains.js) -->
+      <div id="train-panel" class="panel sheet train-panel hidden">
+        <div class="sheet-grip" id="train-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le panneau"></div>
+        <div class="panel-head">
+          <button type="button" class="icon-btn hidden" id="train-back" title="Autre arrêt" aria-label="Autre arrêt" data-ic="back"></button>
+          <h2 id="train-title">Trains</h2>
+          <button type="button" class="icon-btn" id="train-close" title="Fermer" aria-label="Fermer" data-ic="close"></button>
         </div>
-        <div class="plan-search-wrap" id="train-search-wrap">
-          <span class="search-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
-          </span>
-          <input id="train-search" type="text" placeholder="Gare, arrêt, village…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
-          <div id="train-suggest" class="search-suggest plan-suggest hidden" role="listbox"></div>
+        <div class="search-field" id="train-search-wrap">
+          <span data-ic="search"></span>
+          <input id="train-search" type="text" placeholder="Gare, arrêt, village" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+          <div id="train-suggest" class="search-suggest hidden" role="listbox"></div>
         </div>
-        <div class="plan-panel-scroll" id="train-scroll"></div>
+        <div class="sheet-scroll" id="train-scroll"></div>
       </div>
 
-      <!-- Générateur de boucle clef en main -->
-      <div id="loops-bar" class="builder-bar loops-bar hidden">
-        <div class="builder-head">
-          <span>Générer une boucle</span>
+      <!-- Boucle clef en main (js/loops.js) -->
+      <div id="loops-bar" class="panel sheet loops-bar hidden">
+        <div class="panel-head">
+          <h2>Boucle</h2>
+          <button type="button" class="icon-btn" id="loops-cancel" title="Fermer" aria-label="Fermer" data-ic="close"></button>
         </div>
-        <p id="loops-start" class="loops-start muted">Départ : non défini</p>
+        <p id="loops-start" class="muted">Départ : non défini</p>
         <div class="loops-controls">
-          <input id="loops-target" type="number" min="2" step="1" value="12" title="Distance de marche visée" />
-          <span class="loops-unit">km de marche</span>
-          <button class="btn btn-primary" id="loops-generate">Génère</button>
+          <label class="field-unit"><input id="loops-target" type="number" min="2" step="1" value="12" title="Distance de marche visée" aria-label="Distance de marche visée" /><span>km</span></label>
+          <button type="button" class="btn btn-primary" id="loops-generate">Générer</button>
         </div>
-        <p id="loops-status" class="loops-status muted hidden"></p>
+        <p id="loops-status" class="muted hidden"></p>
         <div id="loops-result" class="loops-result hidden">
-          <div id="loops-metrics" class="loops-metrics"></div>
-          <div class="loops-actions">
-            <button class="btn" id="loops-another">↻ Autre proposition</button>
-            <button class="btn btn-primary" id="loops-save">⏎ Enregistrer</button>
-          </div>
-        </div>
-        <div class="builder-foot">
-          <button class="btn" id="loops-cancel">Fermer</button>
-        </div>
-      </div>
-
-      <!-- Prévisualisation d'un parcours cliqué sur la carte -->
-      <div id="trail-preview" class="trail-preview hidden">
-        <button class="preview-close" id="preview-close" title="Fermer">✕</button>
-        <div class="preview-photo" id="preview-photo"></div>
-        <div class="preview-body">
-          <div class="preview-title" id="preview-title"></div>
-          <div class="preview-meta" id="preview-meta"></div>
-          <div class="preview-access" id="preview-access"></div>
-          <div class="preview-actions">
-            <button class="btn btn-primary" id="preview-open">Fiche complète</button>
-            <button class="btn" id="preview-follow">Suivre</button>
+          <div id="loops-metrics" class="stats"></div>
+          <div class="actions">
+            <button type="button" class="btn" id="loops-another" data-ic="refresh">Autre</button>
+            <button type="button" class="btn btn-primary" id="loops-save">Enregistrer</button>
           </div>
         </div>
       </div>
 
-      <!-- Panneau glissant d'Explorer (bottom-sheet façon AllTrails, mécanique S-PLAN-C sur
-           mobile) : actions rapides, idées du week-end, itinéraires de la zone. Garde l'id
-           #results-panel (règles de masquage en nav/loops/planner) + reçoit explorer.js. -->
-      <div id="results-panel" class="results-panel explorer-sheet">
-        <div class="sheet-grip" id="sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le panneau"></div>
-        <button class="btn btn-primary sheet-primary" id="sheet-planner"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Créer un itinéraire</span></button>
-        <div class="sheet-actions">
-          <button class="sheet-act" id="sheet-loops" title="Générer une boucle">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4a8 8 0 1 1-5.66 2.34"/><path d="M6 3.5 6.3 6.6 9.4 6.3"/></svg>
-            <span>Boucle</span>
-          </button>
-          <button class="sheet-act" id="sheet-trains" title="Trains et transports publics">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z"/><path d="M5 9h14"/><path d="m8 19-1.5 2M16 19l1.5 2"/><circle cx="8.6" cy="12.3" r="1" fill="currentColor" stroke="none"/><circle cx="15.4" cy="12.3" r="1" fill="currentColor" stroke="none"/></svg>
-            <span>Trains</span>
-          </button>
-          <button class="sheet-act sheet-act-badged" id="sheet-filters" title="Filtres">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5h18l-7 8v6l-4 2v-8z"/></svg>
-            <span>Filtres</span>
-            <span id="sheet-filters-badge" class="filters-badge hidden"></span>
-          </button>
-          <button class="sheet-act" id="sheet-library" title="Mes itinéraires enregistrés">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h11a2 2 0 0 1 2 2v14l-4-2-4 2-4-2V6a2 2 0 0 1 2-2Z"/></svg>
-            <span>Mes randos</span>
-          </button>
+      <!-- Champ météo affiché (js/meteomap.js) : jour, heure, légende -->
+      <section class="panel sheet meteo-bar hidden" id="meteo-bar" aria-label="Météo affichée">
+        <div class="panel-head">
+          <h2 id="meteo-field">Météo</h2>
+          <span class="meteo-when" id="meteo-when">—</span>
+          <button type="button" class="icon-btn" id="meteo-close" title="Masquer la météo" aria-label="Masquer la météo" data-ic="close"></button>
+        </div>
+        <div class="meteo-days" id="meteo-days"></div>
+        <input type="range" class="meteo-hour" id="meteo-hour" min="0" max="0" value="0" step="1" aria-label="Heure affichée" />
+        <div class="meteo-legend" id="meteo-legend"></div>
+        <p class="meteo-status muted hidden" id="meteo-status"></p>
+      </section>
+
+      <!-- Parcours touché sur la carte (js/map.js) -->
+      <div id="trail-preview" class="panel sheet trail-preview hidden">
+        <div class="preview-head">
+          <div class="preview-photo" id="preview-photo"></div>
+          <div class="preview-text">
+            <div class="preview-title" id="preview-title"></div>
+            <div class="preview-meta" id="preview-meta"></div>
+          </div>
+          <button type="button" class="icon-btn" id="preview-close" title="Fermer" aria-label="Fermer" data-ic="close"></button>
+        </div>
+        <div class="preview-access" id="preview-access"></div>
+        <div class="actions">
+          <button type="button" class="btn" id="preview-follow">Suivre</button>
+          <button type="button" class="btn btn-primary" id="preview-open">Voir la fiche</button>
+        </div>
+      </div>
+
+      <!-- Point épinglé : appui long ou clic droit sur la carte (js/places.js) -->
+      <section id="place-sheet" class="panel sheet place-sheet hidden" aria-label="Point épinglé">
+        <div class="panel-head">
+          <h2 id="place-eyebrow">Point épinglé</h2>
+          <button type="button" id="place-close" class="icon-btn" title="Fermer" aria-label="Fermer" data-ic="close"></button>
+        </div>
+        <input id="place-name" class="place-name" type="text" maxlength="60" placeholder="Nom du lieu" aria-label="Nom du lieu" />
+        <div class="place-coords" id="place-coords"></div>
+        <div class="place-meta muted hidden" id="place-meta"></div>
+        <div class="actions">
+          <button type="button" class="btn btn-round hidden" id="place-del" title="Supprimer" aria-label="Supprimer" data-ic="trash"></button>
+          <button type="button" class="btn" id="place-copy">Copier</button>
+          <button type="button" class="btn btn-primary" id="place-save">Enregistrer</button>
+        </div>
+      </section>
+
+      <!-- Calques : généré par map.js depuis LAYER_GROUPS + LAYER_META. Passe par-dessus le
+           volet en place, sans le fermer. -->
+      <section class="panel sheet layers-panel hidden" id="layers-panel" aria-label="Calques de carte">
+        <div class="panel-head">
+          <h2>Calques</h2>
+          <button type="button" class="icon-btn" id="layers-close" title="Fermer" aria-label="Fermer" data-ic="close"></button>
         </div>
         <div class="sheet-scroll">
-          <div class="sheet-reco-head">
-            <span class="eyebrow" id="reco-title">Idées pour le week-end</span>
-            <button class="btn btn-ghost reco-shuffle" id="reco-shuffle" title="Autre sélection"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19.6 11.2A7.8 7.8 0 1 0 18.9 15"/><path d="M19.9 4.8v6.4h-6.4"/></svg> Autre</button>
-          </div>
-          <div id="home-suggestions" class="cards-grid reco-grid"></div>
-          <div class="info-block outing-block hidden" id="outings-block">
-            <div class="info-block-head"><span class="eyebrow">Sorties prévues</span></div>
-            <div id="outings-list"></div>
-          </div>
-          <button class="btn sheet-load" id="btn-load-trails" title="Charger les randos balisées de la zone affichée">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18c4 0 3-4 6-4s3-4 6-8" stroke-dasharray="1 3.2"/><circle cx="5" cy="18" r="1.5" fill="currentColor" stroke="none"/><circle cx="17" cy="6" r="1.5" fill="currentColor" stroke="none"/></svg>
-            Charger les randos de cette zone
-          </button>
-          <button class="btn sheet-load" id="btn-pack-zone" title="Télécharger une zone entière pour le mode avion">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3M12 9v6m0 0-2.5-2.5M12 15l2.5-2.5"/></svg>
-            Télécharger cette zone (hors-ligne)
-          </button>
-          <div class="results-head">
-            <span id="results-count"></span>
-            <button id="panel-collapse" title="Replier">⌄</button>
-          </div>
-          <div id="osm-results"></div>
-          <div id="trail-list" class="trail-list"></div>
+          <div class="lp-groups" id="lp-groups"></div>
+          <p class="muted poi-hint" id="poi-hint"></p>
         </div>
-      </div>
-
-      <!-- Poignée de repli desktop : ancrée au bord du panneau, reste joignable même
-           quand le panneau est glissé hors écran (pour le rouvrir). Masquée en mobile
-           (la feuille se replie par la poignée #sheet-grip). -->
-      <button class="panel-edge-toggle" id="panel-edge-toggle" title="Masquer le panneau des itinéraires" aria-label="Masquer ou afficher le panneau des itinéraires">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
-      </button>
+      </section>
     </section>
 
-    <!-- ============ ITINÉRAIRES — bibliothèque perso (Mes randos, session, calques) ============ -->
+    <!-- ============ MES RANDOS ============ -->
     <section id="view-itineraires" class="view hidden">
       <h2 class="view-title">Mes randos</h2>
       <div id="nav-session"></div>
+      <div class="settings-group">
+        <h3>Randos enregistrées</h3>
+        <div id="navview-trails"></div>
+      </div>
       <div class="settings-group">
         <h3>Sorties passées</h3>
         <div id="past-outings"></div>
       </div>
       <div class="settings-group">
-        <h3>Mes randos enregistrées</h3>
-        <div id="navview-trails"></div>
-      </div>
-      <div class="settings-group">
-        <h3>Mes photos</h3>
+        <h3>Photos</h3>
         <div id="media-photos"></div>
-        <button type="button" class="btn" id="btn-import-photos">Importer des photos</button>
+        <button type="button" class="btn btn-block" id="btn-import-photos">Importer des photos</button>
         <input id="photo-input" type="file" accept="image/*" multiple hidden />
       </div>
       <div class="settings-group">
-        <h3>Mes lieux</h3>
+        <h3>Lieux</h3>
         <div id="navview-places"></div>
       </div>
       <div class="settings-group">
-        <h3>Packs hors-ligne (terrain)</h3>
+        <h3>Cartes hors ligne</h3>
         <div id="offline-gauge" class="offline-gauge"></div>
         <div id="pending-list" class="packs-list"></div>
         <div id="packs-list" class="packs-list"></div>
       </div>
-
     </section>
 
     <!-- ============ SÉCURITÉ ============ -->
@@ -525,84 +456,78 @@
       </div>
 
       <div class="settings-group">
-        <h3>Mes contacts de confiance</h3>
+        <h3>Ma position</h3>
+        <div class="row">
+          <span id="last-pos" class="row-main">Position inconnue</span>
+          <button class="btn btn-sm" id="btn-refresh-pos">Actualiser</button>
+        </div>
+        <div class="row">
+          <span id="pos-status" class="row-main">Suivi GPS désactivé</span>
+          <button class="btn btn-sm" id="btn-track-pos">Activer</button>
+        </div>
+        <button type="button" class="btn btn-primary btn-block" id="btn-sos-position" data-ic="broadcast">Partager ma position</button>
+        <p id="sos-queue-status" class="muted hidden"></p>
+      </div>
+
+      <div class="settings-group">
+        <h3>Contacts de confiance</h3>
         <div id="contacts-list"></div>
         <div class="contact-form">
-          <input id="contact-name" type="text" placeholder="Nom" />
-          <select id="contact-channel">
+          <input id="contact-name" type="text" placeholder="Nom" aria-label="Nom" />
+          <select id="contact-channel" aria-label="Canal">
             <option value="whatsapp">WhatsApp</option>
             <option value="sms">SMS</option>
             <option value="email">E-mail</option>
           </select>
-          <input id="contact-addr" type="text" placeholder="+33… ou e-mail" />
+          <input id="contact-addr" type="text" placeholder="+33… ou e-mail" aria-label="Numéro ou e-mail" />
           <button class="btn" id="btn-add-contact">Ajouter</button>
         </div>
       </div>
 
       <div class="settings-group">
-        <h3>Ma position</h3>
-        <div class="settings-row">
-          <span id="pos-status" class="muted">Suivi GPS désactivé.</span>
-          <button class="btn" id="btn-track-pos">Activer le suivi</button>
-        </div>
-        <div class="settings-row">
-          <span id="last-pos" class="muted">Aucune position enregistrée.</span>
-          <button class="btn" id="btn-refresh-pos"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> Actualiser maintenant</button>
-        </div>
-        <div class="settings-row">
-          <span id="sos-queue-status" class="muted hidden"></span>
-          <button class="btn btn-primary" id="btn-sos-position"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><path d="M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 15.9a5.5 5.5 0 0 0 0-7.8"/><path d="M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 18.7a9.5 9.5 0 0 0 0-13.4"/></svg> Partager ma position</button>
-        </div>
-      </div>
-
-      <div class="settings-group">
         <h3>Veille automatique</h3>
-        <p class="muted">Alerte ntfy 5 h après le retour prévu. Active seulement appli ouverte et réseau.</p>
-        <div class="settings-row">
-          <span>Canal d'alerte : <a id="watch-topic-link" href="#" target="_blank" rel="noopener"></a></span>
-          <button class="btn" id="btn-copy-topic">Copier le lien</button>
+        <p class="muted">Alerte 5 h après le retour prévu. Appli ouverte et réseau requis.</p>
+        <div class="row">
+          <span id="watch-status" class="row-main">Veille désarmée</span>
+          <button class="btn btn-sm" id="btn-arm-watch">Armer</button>
         </div>
-        <div class="settings-row">
-          <span id="watch-status" class="muted">Veille désarmée.</span>
-          <button class="btn btn-primary" id="btn-arm-watch">Armer la veille</button>
+        <div class="row">
+          <span class="row-main">Canal d'alerte <a id="watch-topic-link" class="row-sub" href="#" target="_blank" rel="noopener"></a></span>
+          <button class="btn btn-sm" id="btn-copy-topic">Copier</button>
         </div>
       </div>
 
       <div class="settings-group">
-        <h3>Plan de marche à partager</h3>
+        <h3>Plan de marche</h3>
         <div class="plan-form">
-          <select id="plan-trail"></select>
-          <input id="plan-date" type="date" />
-          <label class="plan-time">Départ <input id="plan-depart" type="time" value="08:00" /></label>
-          <label class="plan-time">Retour <input id="plan-retour" type="time" value="18:00" /></label>
+          <select id="plan-trail" aria-label="Itinéraire"></select>
+          <input id="plan-date" type="date" aria-label="Date" />
+          <label class="field">Départ <input id="plan-depart" type="time" value="08:00" /></label>
+          <label class="field">Retour <input id="plan-retour" type="time" value="18:00" /></label>
         </div>
-        <textarea id="plan-preview" class="notes-area" rows="7" readonly></textarea>
+        <textarea id="plan-preview" rows="7" readonly aria-label="Message"></textarea>
         <div id="plan-share-buttons" class="plan-share"></div>
       </div>
     </section>
 
     <!-- ============ RÉGLAGES (ouverts depuis la carte ou le bandeau) ============ -->
     <section id="view-reglages" class="view hidden">
-      <div class="view-col settings-head">
-        <button type="button" class="icon-btn" id="settings-back" aria-label="Retour"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+      <div class="settings-head">
+        <button type="button" class="icon-btn" id="settings-back" aria-label="Retour" data-ic="back"></button>
         <h2 class="view-title">Réglages</h2>
       </div>
 
       <div class="settings-group">
-        <h3>Apparence</h3>
-        <label class="settings-row">
-          Thème
+        <h3>Affichage</h3>
+        <label class="row">
+          <span class="row-main">Thème</span>
           <select id="setting-theme">
             <option value="light">Clair</option>
             <option value="dark">Sombre</option>
           </select>
         </label>
-      </div>
-
-      <div class="settings-group">
-        <h3>Carte</h3>
-        <label class="settings-row">
-          Fond de carte par défaut
+        <label class="row">
+          <span class="row-main">Fond de carte</span>
           <select id="setting-baselayer">
             <option value="plan">Plan (OSM)</option>
             <option value="topo">Topographique</option>
@@ -610,194 +535,179 @@
             <option value="sombre">Sombre</option>
           </select>
         </label>
-        <div class="settings-row">
-          Cache des tuiles hors-ligne <span id="tiles-count" class="muted"></span>
-          <button class="btn" id="btn-clear-tiles">Vider</button>
-        </div>
       </div>
 
       <div class="settings-group">
         <h3>Calques de carte</h3>
         <div id="navview-layers"></div>
       </div>
+
       <div class="settings-group">
-        <h3>Photos</h3>
-        <div class="settings-row">
-          Cache des photos de lieux (Wikipédia)
-          <button class="btn" id="btn-clear-photos">Vider et recharger</button>
+        <h3>Synchronisation</h3>
+        <div class="plan-form">
+          <input id="sync-repo" type="text" placeholder="compte/dépôt privé" autocomplete="off" aria-label="Dépôt GitHub" />
+          <input id="sync-token" type="password" placeholder="Jeton GitHub" autocomplete="off" aria-label="Jeton GitHub" />
+          <button class="btn" id="sync-connect">Connecter</button>
         </div>
+        <div class="row">
+          <span class="row-main"><span id="sync-status">Non configuré.</span><span id="sync-last" class="row-sub"></span></span>
+          <button class="btn btn-sm" id="sync-now">Synchroniser</button>
+        </div>
+        <a class="btn btn-block" href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton GitHub</a>
       </div>
 
       <div class="settings-group">
-        <h3>Mes données</h3>
-        <div class="settings-row">
-          Favoris, notes, contacts et tracés GPX importés
-          <span>
-            <button class="btn" id="btn-export-data">Exporter (JSON)</button>
-            <button class="btn" id="btn-import-data">Importer</button>
+        <h3>Données</h3>
+        <div class="row">
+          <span class="row-main">Mes données <span class="row-sub">Favoris, notes, contacts, tracés</span></span>
+          <span class="row-actions">
+            <button class="btn btn-sm" id="btn-export-data">Exporter</button>
+            <button class="btn btn-sm" id="btn-import-data">Importer</button>
             <input id="data-file-input" type="file" accept=".json" hidden />
           </span>
         </div>
-        <div class="settings-row">
-          <span class="danger-text">Réinitialiser toutes mes données</span>
-          <button class="btn btn-danger" id="btn-reset-data">Tout effacer</button>
+        <div class="row">
+          <span class="row-main">Tuiles de carte <span id="tiles-count" class="row-sub"></span></span>
+          <button class="btn btn-sm" id="btn-clear-tiles">Vider</button>
         </div>
-      </div>
-
-      <div class="settings-group">
-        <h3>Synchronisation entre appareils</h3>
-        <div class="plan-form">
-          <input id="sync-repo" type="text" placeholder="compte/dépôt privé" autocomplete="off" />
-          <input id="sync-token" type="password" placeholder="Jeton GitHub" autocomplete="off" />
-          <button class="btn btn-primary" id="sync-connect">Connecter</button>
+        <div class="row">
+          <span class="row-main">Photos de lieux <span class="row-sub">Wikipédia</span></span>
+          <button class="btn btn-sm" id="btn-clear-photos">Vider</button>
         </div>
-        <div class="settings-row">
-          <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">Créer un jeton GitHub</a>
-        </div>
-        <div class="settings-row">
-          <span id="sync-status" class="muted">Non configuré.</span>
-        </div>
-        <div class="settings-row">
-          <span id="sync-last" class="muted"></span>
-          <button class="btn" id="sync-now">Synchroniser maintenant</button>
+        <div class="row">
+          <span class="row-main">Tout effacer</span>
+          <button class="btn btn-sm" id="btn-reset-data">Effacer</button>
         </div>
       </div>
 
       <div class="settings-group">
         <h3>Application</h3>
-        <div class="settings-row">
-          Version
-          <span id="setting-version" class="muted">Sancho Rossinante</span>
+        <div class="row">
+          <span class="row-main">Version</span>
+          <span id="setting-version" class="muted"></span>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Panneau de filtres partagé (Carte + Itinéraires) -->
-  <section id="filters-modal" class="filters-modal hidden">
-    <div class="filters-sheet">
-      <div class="filters-head">
-        <span>Filtres</span>
-        <button id="filters-close" title="Fermer">✕</button>
+  <!-- Filtres -->
+  <section id="filters-modal" class="modal hidden">
+    <div class="sheet modal-card">
+      <div class="panel-head">
+        <h2>Filtres</h2>
+        <button type="button" class="icon-btn" data-close title="Fermer" aria-label="Fermer" data-ic="close"></button>
       </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Durée</div>
-        <div class="filter-group" id="filter-days">
-          <button class="chip active" data-value="">Tous</button>
-          <button class="chip" data-value="2"><svg class="chip-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 20.3h18"/><path d="M13.4 3.7 4.6 20.3"/><path d="M10.6 3.7l8.8 16.6"/><path d="m9.2 20.3 2.8-5.4 2.8 5.4"/></svg>2 j · bivouac</button>
-          <button class="chip" data-value="1">1 jour</button>
+      <div class="sheet-scroll">
+        <div class="modal-section">
+          <h3>Durée</h3>
+          <div class="filter-group" id="filter-days">
+            <button class="chip active" data-value="">Toutes</button>
+            <button class="chip" data-value="1">1 jour</button>
+            <button class="chip" data-value="2" data-ic="tent">2 j · bivouac</button>
+          </div>
         </div>
-      </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Difficulté</div>
-        <div class="filter-group" id="filter-difficulty">
-          <button class="chip active" data-value="">Toutes</button>
-          <button class="chip" data-value="facile">Facile</button>
-          <button class="chip" data-value="modéré">Modéré</button>
-          <button class="chip" data-value="difficile">Difficile</button>
+        <div class="modal-section">
+          <h3>Difficulté</h3>
+          <div class="filter-group" id="filter-difficulty">
+            <button class="chip active" data-value="">Toutes</button>
+            <button class="chip" data-value="facile">Facile</button>
+            <button class="chip" data-value="modéré">Modéré</button>
+            <button class="chip" data-value="difficile">Difficile</button>
+          </div>
         </div>
-      </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Source des tracés</div>
-        <div class="filter-group" id="filter-source">
-          <button class="chip active" data-value="">Toutes</button>
-          <button class="chip" data-value="bivouac">Sélection bivouac</button>
-          <button class="chip" data-value="osm">Balisés officiels</button>
+        <div class="modal-section">
+          <h3>Source des tracés</h3>
+          <div class="filter-group" id="filter-source">
+            <button class="chip active" data-value="">Toutes</button>
+            <button class="chip" data-value="bivouac">Bivouac</button>
+            <button class="chip" data-value="osm">Balisés</button>
+          </div>
         </div>
-      </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Sur le terrain</div>
-        <div class="filter-group" id="filter-terrain">
-          <button class="chip" data-terrain="water"><svg class="chip-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3.2c3.6 4 5.6 6.8 5.6 9.4a5.6 5.6 0 0 1-11.2 0C6.4 10 8.4 7.2 12 3.2Z"/></svg>Point d'eau</button>
-          <button class="chip" data-terrain="shelter"><svg class="chip-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3.2 11.2 8.8-7 8.8 7"/><path d="M6 10v9.5h12V10"/><path d="M10.2 19.5V14h3.6v5.5"/></svg>Refuge / abri</button>
+        <div class="modal-section">
+          <h3>Sur le terrain</h3>
+          <div class="filter-group" id="filter-terrain">
+            <button class="chip" data-terrain="water" data-ic="drop">Point d'eau</button>
+            <button class="chip" data-terrain="shelter" data-ic="home">Refuge, abri</button>
+          </div>
+          <p class="muted">Sélection bivouac uniquement.</p>
         </div>
-        <p class="filters-hint">Sélection bivouac uniquement.</p>
-      </div>
-
-      <div class="filters-section filters-grid-2">
-        <label>Massif
-          <select id="filter-region"><option value="">Tous</option></select>
-        </label>
-        <label>Type
-          <select id="filter-type">
-            <option value="">Tous</option>
-            <option value="boucle">Boucle</option>
-            <option value="aller-retour">Aller-retour</option>
-            <option value="traversée">Traversée</option>
-            <option value="circuit">Mes circuits</option>
-          </select>
-        </label>
-        <label>Distance min (km)
-          <input id="filter-dist-min" type="number" min="0" placeholder="0" />
-        </label>
-        <label>Distance max (km)
-          <input id="filter-dist-max" type="number" min="0" placeholder="∞" />
-        </label>
-        <label>D+ min (m)
-          <input id="filter-gain-min" type="number" min="0" step="100" placeholder="0" />
-        </label>
-        <label>D+ max (m)
-          <input id="filter-gain-max" type="number" min="0" step="100" placeholder="∞" />
-        </label>
-        <label>Durée max (h)
-          <input id="filter-dur-max" type="number" min="0" step="0.5" placeholder="∞" />
-        </label>
-        <label>Trier par
-          <select id="sort-by">
-            <option value="reco">Bivouacs d'abord</option>
-            <option value="distance-asc">Distance ↑</option>
-            <option value="distance-desc">Distance ↓</option>
-            <option value="duration-asc">Durée ↑</option>
-            <option value="elevation">Dénivelé ↓</option>
-          </select>
-        </label>
-      </div>
-
-      <div class="filters-section">
-        <div class="filters-label">Temps de route depuis ma position</div>
-        <div class="drive-filter">
-          <button class="btn btn-ic" id="filter-drive-pos" title="Utiliser ma position GPS"><svg class="chip-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s6.6-6.3 6.6-11.2a6.6 6.6 0 1 0-13.2 0C5.4 15.2 12 21.5 12 21.5Z"/><circle cx="12" cy="10.1" r="2.4"/></svg>Ma position</button>
-          <label class="drive-max">Max
-            <input id="filter-drive-max" type="number" min="0" step="0.5" placeholder="∞" /> h
+        <div class="modal-section fields-2">
+          <label class="field">Massif
+            <select id="filter-region"><option value="">Tous</option></select>
+          </label>
+          <label class="field">Type
+            <select id="filter-type">
+              <option value="">Tous</option>
+              <option value="boucle">Boucle</option>
+              <option value="aller-retour">Aller-retour</option>
+              <option value="traversée">Traversée</option>
+              <option value="circuit">Mes circuits</option>
+            </select>
+          </label>
+          <label class="field">Distance min (km)
+            <input id="filter-dist-min" type="number" min="0" placeholder="0" />
+          </label>
+          <label class="field">Distance max (km)
+            <input id="filter-dist-max" type="number" min="0" placeholder="∞" />
+          </label>
+          <label class="field">D+ min (m)
+            <input id="filter-gain-min" type="number" min="0" step="100" placeholder="0" />
+          </label>
+          <label class="field">D+ max (m)
+            <input id="filter-gain-max" type="number" min="0" step="100" placeholder="∞" />
+          </label>
+          <label class="field">Durée max (h)
+            <input id="filter-dur-max" type="number" min="0" step="0.5" placeholder="∞" />
+          </label>
+          <label class="field">Trier par
+            <select id="sort-by">
+              <option value="reco">Bivouac</option>
+              <option value="distance-asc">Plus court</option>
+              <option value="distance-desc">Plus long</option>
+              <option value="duration-asc">Plus rapide</option>
+              <option value="elevation">Plus de D+</option>
+            </select>
           </label>
         </div>
-        <p class="filters-hint" id="filter-drive-status"></p>
+        <div class="modal-section">
+          <h3>Temps de route</h3>
+          <div class="drive-filter">
+            <button type="button" class="btn" id="filter-drive-pos" title="Utiliser ma position GPS" data-ic="pin">Ma position</button>
+            <label class="field-unit"><input id="filter-drive-max" type="number" min="0" step="0.5" placeholder="∞" aria-label="Temps de route maximal, en heures" /><span>h max</span></label>
+          </div>
+          <p class="muted" id="filter-drive-status"></p>
+        </div>
       </div>
-
-      <div class="filters-foot">
-        <button class="btn" id="filters-reset">Réinitialiser</button>
-        <button class="btn btn-primary" id="filters-apply">Voir <span id="filters-count"></span></button>
+      <div class="actions modal-foot">
+        <button type="button" class="btn" id="filters-reset">Effacer</button>
+        <button type="button" class="btn btn-primary" data-close><span>Voir <span id="filters-count"></span></span></button>
       </div>
     </div>
   </section>
 
-  <!-- Import d'un itinéraire reçu par lien de partage (S-V2-PARTAGE) -->
-  <section id="share-import-modal" class="filters-modal hidden">
-    <div class="filters-sheet">
-      <div class="filters-head">
-        <span>Itinéraire reçu</span>
-        <button id="share-import-cancel" title="Fermer">✕</button>
+  <!-- Itinéraire reçu par lien de partage (js/share.js) -->
+  <section id="share-import-modal" class="modal hidden">
+    <div class="sheet modal-card">
+      <div class="panel-head">
+        <h2>Itinéraire reçu</h2>
+        <button type="button" class="icon-btn" data-close title="Fermer" aria-label="Fermer" data-ic="close"></button>
       </div>
-      <div class="filters-section">
-        <div class="filters-label" id="share-import-name">Itinéraire partagé</div>
-        <p class="filters-hint" id="share-import-meta"></p>
+      <div class="modal-section">
+        <h3 id="share-import-name">Itinéraire partagé</h3>
+        <p class="muted" id="share-import-meta"></p>
       </div>
-      <div class="filters-foot">
-        <button class="btn" id="share-import-cancel-2">Annuler</button>
-        <button class="btn btn-primary" id="share-import-confirm">Importer dans Mes itinéraires</button>
+      <div class="actions modal-foot">
+        <button type="button" class="btn" data-close>Annuler</button>
+        <button type="button" class="btn btn-primary" id="share-import-confirm">Importer</button>
       </div>
     </div>
   </section>
 
   <!-- Pré-alerte de la veille automatique -->
-  <section id="prealert" class="prealert hidden">
+  <section id="prealert" class="screen prealert hidden">
     <div class="prealert-title">Tout va bien ?</div>
     <p class="prealert-text" id="prealert-text"></p>
-    <button class="prealert-ok" id="prealert-ok">Je vais bien — lever la veille</button>
+    <button type="button" class="btn btn-primary btn-xl" id="prealert-ok">Je vais bien, lever la veille</button>
     <div class="prealert-links" id="prealert-links"></div>
     <div class="prealert-links">
       <button type="button" class="btn" id="prealert-sos">Urgence · 112</button>
@@ -805,38 +715,27 @@
     </div>
   </section>
 
-  <!-- Primal mode (S-V2-CAVEMAN) : vue de haut minimale — carte du pack + tracé + ping de
-       position relevé à cadence adaptative (~20 s en marche, jusqu'à 5 min à l'arrêt).
-       Écran STATIQUE : ce sont les TUILES qui s'éteignent (setLayersDim, map.js), pas
-       l'écran — le tracé et le ping gardent tout leur éclat. La carte revient à pleine
-       lumière quand on rallume l'écran ou qu'on la tape, c'est-à-dire aux seuls moments
-       où on la regarde. Deux chiffres, rien d'autre : le mode d'emploi est derrière le
-       « i ». Le centre laisse passer les gestes, la carte reste déplaçable. -->
+  <!-- Primal mode : vue minimale à cadence adaptative. Ce sont les TUILES qui s'éteignent
+       (setLayersDim, map.js) ; le tracé et la position gardent leur éclat. Le centre laisse
+       passer les gestes, la carte reste déplaçable. -->
   <section id="primal-hud" class="primal-hud hidden">
-    <div class="primal-head">
-      <div class="primal-top">
-        <!-- L'homme de Cro-Magnon signe le mode : la barre d'onglets étant masquée en
-             plein écran, c'est lui qui dit où l'on est. -->
-        <svg class="primal-icon primal-mark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.4" cy="5.6" r="3" fill="currentColor" stroke="none"/><path d="M4.5 4.4 5.6 2.4 7 3.6 8.2 1.9 9.4 3.7 10.7 3z" fill="currentColor" stroke="none"/><path d="M5.2 9h4.6l1 5.4H4.6z" fill="currentColor" stroke="none"/><path d="M6.2 14.6 5.2 20.2" stroke-width="2.4"/><path d="M9 14.6l1.4 5.6" stroke-width="2.4"/><path d="M10 10.9 11.6 12.3" stroke-width="2.2"/><path d="M10.8 12 16.9 3.7a2.4 2.4 0 0 1 3.2 3.1L12.1 13.2Z" fill="currentColor" stroke="none"/></svg>
-        <div class="primal-title" id="primal-title"></div>
-        <!-- Marquer sans réveiller la puce : le repère se pose sur le DERNIER relevé. -->
-        <button id="primal-mark-btn" class="primal-info-btn primal-mark-btn" title="Marquer ce point" aria-label="Marquer ce point">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.3 7-11a7 7 0 1 0-14 0c0 4.7 7 11 7 11Z"/><path d="M12 7v6M9 10h6"/></svg>
-        </button>
-      </div>
+    <div class="primal-top">
+      <span class="primal-mark" data-ic="primal"></span>
+      <div class="primal-title" id="primal-title"></div>
+      <button type="button" id="primal-mark-btn" class="icon-btn glass" title="Marquer ce point" aria-label="Marquer ce point" data-ic="pinPlus"></button>
     </div>
-    <div class="primal-panel">
+    <div class="sheet primal-panel" id="primal-panel">
       <div class="primal-metrics">
-        <div class="primal-cell"><span id="primal-done">—</span><label>km parcourus</label></div>
-        <div class="primal-cell"><span id="primal-remaining">—</span><label>km restants</label></div>
+        <div><span id="primal-done">—</span><label>km parcourus</label></div>
+        <div><span id="primal-remaining">—</span><label>km restants</label></div>
       </div>
       <div id="primal-status" class="primal-status"></div>
       <div id="primal-off" class="primal-off hidden">Hors tracé</div>
       <div id="primal-gps" class="primal-gps hidden">Signal GPS perdu</div>
       <button type="button" id="primal-sos" class="nav-action sos-btn">Urgence · 112</button>
-      <div class="primal-actions">
-        <button id="primal-full" class="primal-btn">Advanced mode</button>
-        <button id="primal-stop" class="primal-btn primal-btn-danger">Terminer</button>
+      <div class="actions">
+        <button type="button" id="primal-stop" class="nav-action">Terminer</button>
+        <button type="button" id="primal-full" class="nav-action">Mode complet</button>
       </div>
     </div>
   </section>
@@ -844,212 +743,136 @@
   <!-- Photos et plans (js/media.js, js/viewer.js) -->
   <section id="viewer" class="viewer hidden" role="dialog" aria-modal="true" aria-label="Image">
     <div class="viewer-stage" id="viewer-stage"><img id="viewer-img" alt="" draggable="false"></div>
-    <button type="button" id="viewer-close" class="sos-close" aria-label="Fermer">✕</button>
+    <button type="button" id="viewer-close" class="icon-btn glass" aria-label="Fermer" data-ic="close"></button>
     <div class="viewer-foot">
       <span id="viewer-caption"></span>
-      <button type="button" id="viewer-delete" class="btn">Supprimer</button>
+      <button type="button" id="viewer-delete" class="btn btn-sm">Supprimer</button>
     </div>
   </section>
-  <section id="nogps" class="nogps hidden" role="dialog" aria-modal="true" aria-labelledby="nogps-title">
-    <div class="nogps-card">
+  <section id="nogps" class="modal nogps hidden" role="dialog" aria-modal="true" aria-labelledby="nogps-title">
+    <div class="sheet modal-card">
+      <h2 id="nogps-title">Photo sans position</h2>
       <img id="nogps-img" alt="">
-      <h3 id="nogps-title">Photo sans position</h3>
-      <p id="nogps-reason"></p>
-      <button type="button" class="btn btn-primary" id="nogps-place">Placer sur la carte</button>
-      <button type="button" class="btn" id="nogps-skip">Ignorer</button>
+      <p class="muted" id="nogps-reason"></p>
+      <div class="actions modal-foot">
+        <button type="button" class="btn" data-close>Ignorer</button>
+        <button type="button" class="btn btn-primary" id="nogps-place">Placer sur la carte</button>
+      </div>
     </div>
   </section>
   <div id="place-banner" class="place-banner hidden">
     <span>Placer la photo sur la carte</span>
-    <button type="button" class="btn" id="place-cancel">Annuler</button>
+    <button type="button" class="btn btn-sm" id="place-cancel">Annuler</button>
   </div>
 
   <!-- Urgence : au-dessus de TOUT, ouverte en un geste depuis la navigation. Les
        coordonnées en grand servent à être dictées au 112. -->
-  <section id="sos-panel" class="sos-panel hidden" role="dialog" aria-modal="true" aria-labelledby="sos-title">
+  <section id="sos-panel" class="screen sos-panel hidden" role="dialog" aria-modal="true" aria-labelledby="sos-title">
     <div class="sos-body">
-      <div class="sos-head">
+      <div class="panel-head">
         <h2 id="sos-title">Urgence</h2>
-        <button type="button" id="sos-close" class="sos-close" aria-label="Fermer">✕</button>
+        <button type="button" id="sos-close" class="icon-btn" aria-label="Fermer" data-ic="close"></button>
       </div>
       <div class="sos-pos">
-        <span class="eyebrow">Ma position</span>
+        <span class="muted">Ma position</span>
         <div class="sos-coords" id="sos-coords">inconnue</div>
         <div class="sos-alt" id="sos-alt">Altitude inconnue</div>
-        <div class="sos-age" id="sos-age"></div>
+        <div class="sos-age muted" id="sos-age"></div>
       </div>
       <div class="sos-actions">
-        <a id="sos-call" class="sos-action sos-action-primary" href="tel:112">Appeler le 112</a>
-        <button type="button" id="sos-share" class="sos-action">Partager ma position</button>
+        <a id="sos-call" class="btn btn-primary btn-xl" href="tel:112">Appeler le 112</a>
+        <button type="button" id="sos-share" class="btn btn-xl">Partager ma position</button>
         <div id="sos-numbers" class="em-list"></div>
-        <p class="sos-hint">Sans réseau mobile : ni appel ni SMS.</p>
+        <p class="muted">Sans réseau mobile : ni appel ni SMS.</p>
       </div>
     </div>
   </section>
 
   <!-- Fin de sortie avec veille armée : « Je suis rentré » en une touche -->
-  <section id="returned-sheet" class="mark-sheet hidden" aria-label="Fin de sortie">
-    <div class="mark-scrim"></div>
-    <div class="mark-card">
-      <div class="returned-title">Vous êtes rentré ?</div>
-      <p class="returned-text" id="returned-text"></p>
-      <button type="button" class="sos-action sos-action-primary" id="returned-ok">Je suis rentré</button>
-      <button type="button" class="sos-action" id="returned-later">Pas encore</button>
+  <section id="returned-sheet" class="modal modal-low hidden" aria-label="Fin de sortie">
+    <div class="sheet modal-card">
+      <h2>Vous êtes rentré ?</h2>
+      <p class="muted" id="returned-text"></p>
+      <button type="button" class="btn btn-primary btn-xl" id="returned-ok">Je suis rentré</button>
+      <button type="button" class="btn btn-xl" data-close>Pas encore</button>
     </div>
   </section>
 
-  <!-- Feuille « repère » (S-V2-ANNOT-TERRAIN) : poser un repère en marchant, en 2 gestes.
-       Le tap sur un type POSE le repère ; la note qui suit est facultative. -->
-  <section id="mark-sheet" class="mark-sheet hidden" aria-label="Poser un repère">
-    <div class="mark-scrim" id="mark-scrim"></div>
-    <div class="mark-card">
-      <div class="mark-head">
-        <span class="eyebrow" id="mark-eyebrow">Marquer ici</span>
-        <button id="mark-close" class="mark-close" title="Fermer" aria-label="Fermer">✕</button>
+  <!-- Repère posé en marchant, en 2 gestes : toucher un type le POSE, la note est facultative. -->
+  <section id="mark-sheet" class="modal modal-low hidden" aria-label="Poser un repère">
+    <div class="sheet modal-card">
+      <div class="panel-head">
+        <h2 id="mark-eyebrow">Marquer ici</h2>
+        <button type="button" class="icon-btn" data-close title="Fermer" aria-label="Fermer" data-ic="close"></button>
       </div>
-      <!-- Étape 1 — le type (rempli par fieldmarks/annotations : un seul vocabulaire) -->
       <div class="mark-kinds" id="mark-kinds"></div>
-      <!-- Étape 2 — c'est posé : on le dit, et on offre la note -->
       <div class="mark-saved hidden" id="mark-saved">
-        <div class="mark-saved-head">
-          <span class="mark-saved-ic" id="mark-saved-ic"></span>
-          <div class="mark-saved-body">
-            <div class="mark-saved-name" id="mark-saved-name"></div>
-            <div class="mark-saved-meta" id="mark-saved-meta"></div>
-          </div>
+        <div class="row">
+          <span class="row-ic" id="mark-saved-ic"></span>
+          <span class="row-main"><span id="mark-saved-name"></span><span class="row-sub" id="mark-saved-meta"></span></span>
         </div>
-        <input id="mark-note" class="annot-note" type="text" maxlength="120" placeholder="Ajouter une note…" />
-        <div class="mark-foot">
-          <button type="button" class="btn-ghost btn-ghost-danger" id="mark-del">Supprimer</button>
-          <button type="button" class="btn" id="mark-ok">OK</button>
+        <input id="mark-note" type="text" maxlength="120" placeholder="Ajouter une note" aria-label="Note" />
+        <div class="actions">
+          <button type="button" class="btn" id="mark-del">Supprimer</button>
+          <button type="button" class="btn btn-primary" data-close>OK</button>
         </div>
       </div>
     </div>
   </section>
 
-  <!-- Point épinglé (S-V3-LIEUX) : appui long / clic droit sur la carte. Réutilise
-       l'habillage de la feuille « repère » (.mark-*) — même geste, même grammaire, aucun
-       CSS dupliqué : bottom-sheet sur téléphone, carte flottante en bas à gauche au Mac. -->
-  <section id="place-sheet" class="mark-sheet hidden" aria-label="Point épinglé">
-    <div class="mark-scrim" id="place-scrim"></div>
-    <div class="mark-card">
-      <div class="mark-head">
-        <span class="eyebrow" id="place-eyebrow">Point épinglé</span>
-        <button id="place-close" class="mark-close" title="Fermer" aria-label="Fermer">✕</button>
-      </div>
-      <input id="place-name" class="annot-note place-name" type="text" maxlength="60"
-             placeholder="Nom du lieu" aria-label="Nom du lieu" />
-      <div class="place-meta hidden" id="place-meta"></div>
-      <div class="place-coords" id="place-coords"></div>
-      <div class="mark-foot">
-        <div class="place-foot-left">
-          <button type="button" class="btn-ghost" id="place-copy">Copier</button>
-          <button type="button" class="btn-ghost btn-ghost-danger hidden" id="place-del">Supprimer</button>
-        </div>
-        <button type="button" class="btn" id="place-save">Enregistrer</button>
-      </div>
-    </div>
-  </section>
-
-  <!-- Fiche itinéraire plein écran, façon AllTrails -->
-  <section id="detail-panel" class="detail-panel hidden">
+  <!-- ============ FICHE (js/detail.js) ============ -->
+  <section id="detail-panel" class="screen detail-panel hidden">
     <div class="detail-page">
       <div class="detail-topbar">
-        <button type="button" id="detail-close" class="icon-btn" aria-label="Retour"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button>
+        <button type="button" id="detail-close" class="icon-btn glass" aria-label="Retour" data-ic="back"></button>
         <nav id="detail-breadcrumb" class="breadcrumb"></nav>
-        <button type="button" id="detail-more" class="icon-btn" aria-label="Autres actions : partager, exporter, renommer, supprimer"><svg class="ic" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8"/><circle cx="12" cy="12" r="1.8"/><circle cx="19" cy="12" r="1.8"/></svg></button>
+        <button type="button" id="detail-more" class="icon-btn glass" aria-label="Autres actions : partager, exporter, renommer, supprimer" data-ic="more"></button>
       </div>
       <div id="detail-content"></div>
     </div>
   </section>
 
-  <!-- Carte plein écran de la fiche (clic sur la carte de la fiche) : vue de consultation
-       complète — calques, relief 3D, boussole, modification du tracé, et bandeau bas
-       métriques + profil altimétrique dépliable. -->
+  <!-- Carte plein écran de la fiche : calques, relief 3D, boussole, modification du tracé,
+       métriques et profil dépliable. -->
   <section id="fullmap-overlay" class="fullmap-overlay hidden" aria-label="Carte plein écran">
     <div id="fullmap"></div>
-    <button id="fullmap-close" class="fullmap-close" title="Fermer (Échap)" aria-label="Fermer">✕</button>
-    <div class="fullmap-topbar"><span id="fullmap-title" class="fullmap-title"></span></div>
+    <div class="fullmap-topbar">
+      <button type="button" id="fullmap-close" class="icon-btn glass" title="Fermer (Échap)" aria-label="Fermer" data-ic="close"></button>
+      <span id="fullmap-title" class="fullmap-title"></span>
+    </div>
 
     <div class="map-stack fullmap-stack">
-      <button class="map-ctl" id="fm-layers" title="Calques de carte" aria-label="Calques de carte" aria-expanded="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3 3 8l9 5 9-5-9-5Z"/><path d="M3 12l9 5 9-5"/><path d="M3 16l9 5 9-5"/></svg>
-      </button>
-      <button class="map-ctl" id="fm-3d" title="Relief 3D" aria-label="Basculer le relief 3D" aria-pressed="false">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 19.5h18"/><path d="m5 19.5 5.2-10.5 3.1 6 2-3.4 3.7 7.9"/></svg>
-      </button>
+      <button class="map-ctl" id="fm-layers" title="Calques de carte" aria-label="Calques de carte" aria-expanded="false" data-ic="layers"></button>
+      <button class="map-ctl" id="fm-3d" title="Relief 3D" aria-label="Basculer le relief 3D" aria-pressed="false" data-ic="relief"></button>
       <button class="map-ctl" id="fm-compass" title="Boussole" aria-label="Boussole">
         <span class="compass-ring hidden"><span class="compass-ring-tick"></span></span>
         <svg class="compass-needle" viewBox="0 0 24 24" fill="none"><path d="M12 3 8.4 12 12 10.4 15.6 12Z" fill="currentColor"/><path d="M12 10.4 15.6 12 12 21 8.4 12Z" fill="currentColor" opacity="0.5"/></svg>
       </button>
-      <button class="map-ctl" id="fm-edit" title="Modifier l'itinéraire" aria-label="Modifier l'itinéraire">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17v3Z"/><path d="M14.5 6.5l3 3"/></svg>
-      </button>
+      <button class="map-ctl" id="fm-edit" title="Modifier l'itinéraire" aria-label="Modifier l'itinéraire" data-ic="pencil"></button>
+    </div>
 
-      <!-- Sélecteur de calques de la vue plein écran : fonds en aperçus + surcouches.
-           Distinct de celui de la carte principale — il ne pilote que cette instance. -->
-      <div class="layers-panel hidden" id="fm-layers-panel">
-        <div class="layers-title">Fond de carte</div>
-        <div class="layer-cards">
-          <div class="layer-card" data-fmbase="plan">
-            <div class="layer-thumb" role="button" tabindex="0" aria-label="Plan" style="background-image:url('assets/layer-previews/plan.png')"><span class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span></div>
-            <div class="layer-card-name">Plan</div>
-          </div>
-          <div class="layer-card" data-fmbase="topo">
-            <div class="layer-thumb" role="button" tabindex="0" aria-label="Topographique" style="background-image:url('assets/layer-previews/topo.png')"><span class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span></div>
-            <div class="layer-card-name">Topo</div>
-          </div>
-          <div class="layer-card" data-fmbase="satellite">
-            <div class="layer-thumb" role="button" tabindex="0" aria-label="Satellite" style="background-image:url('assets/layer-previews/satellite.jpg')"><span class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span></div>
-            <div class="layer-card-name">Satellite</div>
-          </div>
-          <div class="layer-card" data-fmbase="sombre">
-            <div class="layer-thumb" role="button" tabindex="0" aria-label="Sombre" style="background-image:url('assets/layer-previews/sombre.png')"><span class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span></div>
-            <div class="layer-card-name">Sombre</div>
-          </div>
-          <div class="layer-card" data-fmbase="terrainhd">
-            <div class="layer-thumb" role="button" tabindex="0" aria-label="Terrain" style="background-image:url('assets/layer-previews/terrainhd.jpg')"><span class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span></div>
-            <div class="layer-card-name">Terrain</div>
-          </div>
-        </div>
-        <div class="layers-title">Surcouches</div>
-        <div class="overlay-list">
-          <div class="overlay-row" data-fmov="noms">
-            <span class="lp-ic"><svg class="lp-ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.6 17.2 12 4.8l6.4 12.4"/><path d="M8.2 13h7.6"/><path d="M3.5 20.4h17"/></svg></span>
-            <span class="overlay-name">Noms des lieux<em class="overlay-hint" hidden>Déjà fournis par ce fond de carte</em></span>
-            <label class="switch"><input type="checkbox" /><span class="slider-sw"></span></label>
-          </div>
-          <div class="overlay-row" data-fmov="hillshade">
-            <span class="lp-ic"><svg class="lp-ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m2.5 18.5 6-9 4 5.5 2.5-3.5 6.5 7z"/><path d="m8.5 9.5 2.2 3.3"/></svg></span>
-            <span class="overlay-name">Relief (ombrage)</span>
-            <label class="switch"><input type="checkbox" /><span class="slider-sw"></span></label>
-          </div>
-          <div class="overlay-row" data-fmov="trails">
-            <span class="lp-ic"><svg class="lp-ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 21c0-3.6 7-3.6 7-7.5s-3.5-3.9-3.5-7.5"/><path d="M12 3.2v2.6"/><path d="M8.5 21h7"/></svg></span>
-            <span class="overlay-name">Sentiers balisés</span>
-            <label class="switch"><input type="checkbox" /><span class="slider-sw"></span></label>
-          </div>
-        </div>
+    <div class="sheet fullmap-panel" id="fullmap-panel">
+      <button type="button" class="fullmap-toggle" id="fullmap-toggle" aria-expanded="false" aria-controls="fullmap-profile"><span>Profil</span><span class="fullmap-chev" data-ic="chevron"></span></button>
+      <div id="fullmap-stats" class="stats"></div>
+      <div class="sheet-scroll">
+        <div id="fullmap-profile"></div>
+        <div id="fullmap-detail" class="fullmap-detail hidden"></div>
       </div>
     </div>
 
-    <div class="fullmap-panel" id="fullmap-panel">
-      <div class="fullmap-bar">
-        <div id="fullmap-stats" class="fullmap-stats"></div>
-        <button class="fullmap-toggle" id="fullmap-toggle" aria-expanded="false" aria-controls="fullmap-profile">
-          <span>Profil altimétrique</span>
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 15 6-6 6 6"/></svg>
-        </button>
+    <!-- Calques de cette carte seule, remplis par detail.js -->
+    <section class="sheet layers-panel hidden" id="fm-layers-panel" aria-label="Calques de carte">
+      <div class="panel-head">
+        <h2>Calques</h2>
+        <button type="button" class="icon-btn" id="fm-layers-close" title="Fermer" aria-label="Fermer" data-ic="close"></button>
       </div>
-      <div id="fullmap-profile" class="fullmap-profile"></div>
-      <div id="fullmap-detail" class="fullmap-detail hidden"></div>
-    </div>
+      <div class="sheet-scroll" id="fm-lp-groups"></div>
+    </section>
   </section>
 
-  <!-- Boussole plein écran (clic sur #btn-compass quand la carte est déjà au nord) :
-       cadran fixe + aiguille au cap capteur, position actuelle, partage (S-V2-SOS). -->
-  <section id="compass-view" class="compass-view hidden" aria-label="Boussole">
-    <button id="compass-view-close" class="fullmap-close" title="Fermer" aria-label="Fermer">✕</button>
+  <!-- Boussole plein écran (js/compassview.js) -->
+  <section id="compass-view" class="screen compass-view hidden" aria-label="Boussole">
+    <button type="button" id="compass-view-close" class="icon-btn glass" title="Fermer" aria-label="Fermer" data-ic="close"></button>
     <div class="compass-view-heading">
       <span id="compass-view-deg" class="is-empty">Cap indisponible</span><span id="compass-view-card" class="compass-view-card"></span>
     </div>
@@ -1062,10 +885,10 @@
           <line x1="120" y1="224" x2="120" y2="212" />
           <line x1="16" y1="120" x2="28" y2="120" />
         </g>
-        <text x="120" y="40" text-anchor="middle" fill="var(--text)" font-size="15" font-weight="800">N</text>
-        <text x="204" y="126" text-anchor="middle" fill="var(--text-soft)" font-size="13" font-weight="700">E</text>
-        <text x="120" y="208" text-anchor="middle" fill="var(--text-soft)" font-size="13" font-weight="700">S</text>
-        <text x="36" y="126" text-anchor="middle" fill="var(--text-soft)" font-size="13" font-weight="700">O</text>
+        <text x="120" y="46" text-anchor="middle" fill="var(--text)" font-size="17" font-weight="700">N</text>
+        <text x="202" y="125" text-anchor="middle" fill="var(--text-soft)" font-size="15" font-weight="600">E</text>
+        <text x="120" y="206" text-anchor="middle" fill="var(--text-soft)" font-size="15" font-weight="600">S</text>
+        <text x="38" y="125" text-anchor="middle" fill="var(--text-soft)" font-size="15" font-weight="600">O</text>
         <g id="compass-view-needle" style="transform-origin: 120px 120px;">
           <path d="M120 40 108 128 120 118 132 128Z" fill="currentColor" />
           <path d="M120 118 132 128 120 200 108 128Z" fill="currentColor" opacity="0.5" />
@@ -1073,19 +896,19 @@
       </svg>
     </div>
     <div class="compass-view-coords" id="compass-view-coords">Position inconnue</div>
-    <dl class="compass-view-facts">
-      <div><dt>Altitude</dt><dd id="compass-view-alt">—</dd></div>
-      <div><dt>Précision</dt><dd id="compass-view-acc">—</dd></div>
-      <div><dt>Âge du point</dt><dd id="compass-view-age">—</dd></div>
-    </dl>
-    <div class="compass-view-actions">
-      <button type="button" id="compass-view-copy" class="btn">Copier</button>
-      <button id="compass-view-share" class="btn btn-primary compass-view-share"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2.4"/><path d="M8.1 8.1a5.5 5.5 0 0 0 0 7.8M15.9 15.9a5.5 5.5 0 0 0 0-7.8"/><path d="M5.3 5.3a9.5 9.5 0 0 0 0 13.4M18.7 18.7a9.5 9.5 0 0 0 0-13.4"/></svg> Partager ma position</button>
-      <button type="button" id="compass-view-orient" class="btn btn-ghost hidden"></button>
+    <div class="stats compass-view-facts">
+      <div><span id="compass-view-alt">—</span><label>Altitude</label></div>
+      <div><span id="compass-view-acc">—</span><label>Précision</label></div>
+      <div><span id="compass-view-age">—</span><label>Âge du point</label></div>
     </div>
+    <div class="actions">
+      <button type="button" id="compass-view-copy" class="btn">Copier</button>
+      <button type="button" id="compass-view-share" class="btn btn-primary" data-ic="broadcast">Partager</button>
+    </div>
+    <button type="button" id="compass-view-orient" class="btn hidden"></button>
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=902"></script>
+  <script type="module" src="js/main.js?v=1000"></script>
 </body>
 </html>

@@ -23,6 +23,8 @@ import { pingSearchResult } from "./places.js";
 import { switchTab } from "./ui.js";
 import { renderList } from "./trails.js";
 import { fetchRetry } from "./net.js";
+import { esc } from "./escape.js";
+import { icon } from "./icons.js";
 
 const GEO_URL = "https://nominatim.openstreetmap.org/search";
 const DEBOUNCE_MS = 500;
@@ -30,17 +32,6 @@ const MIN_CHARS = 3;
 const FIT_MIN_ZOOM = 11;  // en deçà, le catalogue ne charge pas (catalog.js MIN_ZOOM 10)
 const FIT_MAX_ZOOM = 13;  // au-delà, on dépasserait le détail utile d'un point de départ
 
-const escapeHtml = (s) =>
-  String(s).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
-  );
-
-const PIN_SVG =
-  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" ' +
-  'stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11Z"/>' +
-  '<circle cx="12" cy="10" r="2.4"/></svg>';
-
-// Résultat Nominatim → { name court, sub région/pays, lat, lon, bounds }.
 function shape(r) {
   const a = r.address || {};
   const name = r.name || String(r.display_name).split(",")[0].trim();
@@ -96,19 +87,16 @@ export function createGeoSuggest({ input, box, onPick, container = input?.parent
 
   function render(q) {
     if (!results.length) {
-      box.innerHTML = `<div class="geo-empty">Aucun lieu « ${escapeHtml(q)} ».</div>`;
+      box.innerHTML = `<div class="geo-empty">Aucun lieu « ${esc(q)} ».</div>`;
       box.classList.remove("hidden");
       input.setAttribute("aria-expanded", "true");
       return;
     }
     box.innerHTML = results
       .map(
-        (r, i) => `<button type="button" class="geo-item${i === activeIdx ? " active" : ""}" data-i="${i}" role="option">
-          <span class="geo-pin">${PIN_SVG}</span>
-          <span class="geo-text">
-            <span class="geo-name">${escapeHtml(r.name)}</span>
-            ${r.sub ? `<span class="geo-sub">${escapeHtml(r.sub)}</span>` : ""}
-          </span>
+        (r, i) => `<button type="button" class="row geo-item${i === activeIdx ? " active" : ""}" data-i="${i}" role="option">
+          <span class="row-ic">${icon("pin")}</span>
+          <span class="row-main">${esc(r.name)}${r.sub ? `<span class="row-sub">${esc(r.sub)}</span>` : ""}</span>
         </button>`
       )
       .join("");

@@ -3,7 +3,9 @@ import { esc } from "./escape.js";
 import { state } from "./state.js";
 import { map, layersConfig, applyLayer, addMarker, markers, promptGeolocation } from "./map.js";
 import { renderAll, renderFavCount } from "./trails.js";
-import { isDetailOpen, closeDetail, isFullMapOpen, closeFullMap, consumeSelfBack } from "./detail.js";
+import { isDetailOpen, closeDetail, isFullMapOpen, closeFullMap } from "./detail.js";
+import { typing } from "./overlay.js";
+import { icon, emptyState } from "./icons.js";
 import { isDepartOpen, closeDepart } from "./depart.js";
 import { renderSafety, saveContacts } from "./security.js";
 import { loadWikiPhotos } from "./photos.js";
@@ -28,7 +30,10 @@ function bboxAreaKm2({ s, w, n, e }) {
 
 // ---------- Thème ----------
 function applyTheme(theme) {
+  const dark = theme !== "light";
   document.documentElement.dataset.theme = theme;
+  document.querySelector('meta[name="theme-color"]').content = dark ? "#050505" : "#fafafa";
+  document.querySelector('meta[name="color-scheme"]').content = dark ? "dark" : "only light";
   localStorage.setItem("sr-theme", theme);
   document.getElementById("setting-theme").value = theme;
 }
@@ -43,6 +48,7 @@ export function switchTab(name) {
   if (isDetailOpen()) closeDetail();
   closeBilan();
   state.view = name;
+  document.body.dataset.view = name;
   document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
   document.getElementById(`view-${name}`).classList.remove("hidden");
   document.querySelectorAll(".tab-nav-btn").forEach((b) =>
@@ -68,29 +74,26 @@ export function switchTab(name) {
 }
 
 // ---------- Mes randos : packs offline + jauge de stockage (S5, S-V2-PACKS-ZONE) ----------
+const packFacts = (p) => [
+  p.kind === "zone" && p.bbox ? `${Math.round(bboxAreaKm2(p.bbox)).toLocaleString("fr-FR")} km²` : "",
+  `${p.tileCount.toLocaleString("fr-FR")} tuiles`,
+  new Date(p.createdAt).toLocaleDateString("fr-FR", { day: "numeric", month: "short" }),
+];
+const packRow = (name, facts, action, del) => `
+  <div class="row">
+    <span class="row-main">${esc(name)}<span class="row-sub">${esc(facts.filter(Boolean).join(" · "))}</span></span>
+    ${action}
+    <button type="button" class="icon-btn" ${del} title="Supprimer" aria-label="Supprimer ${esc(name)}">${icon("trash")}</button>
+  </div>`;
+
 export async function renderOffline() {
   // Téléchargements de zone interrompus, reprenables (S-V2-PACKS-ZONE).
   const pendEl = document.getElementById("pending-list");
   if (pendEl) {
     const pend = listPending();
-    pendEl.innerHTML = pend.length
-      ? `<div class="eyebrow pending-head">Téléchargements à reprendre</div>` +
-        pend
-          .map(
-            (p) => `
-      <div class="pack-row pack-row-pending">
-        <div class="pack-info">
-          <strong>${esc(p.name)} <span class="pack-badge">zone · interrompu</span></strong>
-          <span class="muted">${p.tileCount.toLocaleString("fr-FR")} tuiles · ${new Date(p.createdAt).toLocaleDateString("fr-FR")}</span>
-        </div>
-        <div class="pack-row-actions">
-          <button class="btn btn-primary" data-resume-pack="${p.id}">Reprendre</button>
-          <button class="btn btn-ghost" data-drop-pack="${p.id}">Supprimer</button>
-        </div>
-      </div>`
-          )
-          .join("")
-      : "";
+    pendEl.innerHTML = pend.map((p) => packRow(p.name, ["Interrompu", ...packFacts(p)],
+      `<button type="button" class="btn btn-sm" data-resume-pack="${esc(p.id)}">Reprendre</button>`,
+      `data-drop-pack="${esc(p.id)}"`)).join("");
     pendEl.querySelectorAll("[data-resume-pack]").forEach((b) =>
       b.addEventListener("click", async () => {
         const id = b.dataset.resumePack;
@@ -120,28 +123,10 @@ export async function renderOffline() {
   if (listEl) {
     const packs = listPacks();
     listEl.innerHTML = packs.length
-      ? packs
-          .map((p) => {
-            const badge = p.kind === "zone" ? ` <span class="pack-badge">zone</span>` : "";
-            const tail =
-              p.kind === "zone" && p.bbox
-                ? ` · ~${Math.round(bboxAreaKm2(p.bbox)).toLocaleString("fr-FR")} km²`
-                : p.weatherAt ? " · météo" : "";
-            return `
-      <div class="pack-row">
-        <div class="pack-info">
-          <strong>${esc(p.name)}${badge}</strong>
-          ${p.incomplete ? `<span>${esc(packWarning(p))}</span>` : ""}
-          <span class="muted">${p.tileCount.toLocaleString("fr-FR")} tuiles · zoom ${p.deepMax || 15}${p.poiCount ? ` · ${p.poiCount} POI` : ""}${tail} · ${new Date(p.createdAt).toLocaleDateString("fr-FR")}</span>
-        </div>
-        <div class="pack-row-actions">
-          ${p.incomplete ? `<button class="btn btn-primary" data-retry-pack="${p.id}">Reprendre</button>` : ""}
-          <button class="btn btn-danger" data-del-pack="${p.id}">Supprimer</button>
-        </div>
-      </div>`;
-          })
-          .join("")
-      : `<p class="muted">Aucun pack.</p>`;
+      ? packs.map((p) => packRow(p.name, [p.incomplete ? packWarning(p) : "", ...packFacts(p)],
+          p.incomplete ? `<button type="button" class="btn btn-sm" data-retry-pack="${esc(p.id)}">Reprendre</button>` : "",
+          `data-del-pack="${esc(p.id)}"`)).join("")
+      : emptyState("download", "Aucune carte téléchargée.");
     listEl.querySelectorAll("[data-retry-pack]").forEach((b) =>
       b.addEventListener("click", async () => {
         const id = b.dataset.retryPack;
@@ -171,7 +156,7 @@ export async function renderOffline() {
     const est = await storageEstimate();
     g.innerHTML = est
       ? `<div class="gauge-track"><div class="gauge-fill" style="width:${est.pct.toFixed(1)}%"></div></div>
-         <span class="muted">${est.usedMB.toFixed(0)} Mo utilisés${est.quotaMB ? ` sur ${(est.quotaMB / 1024).toFixed(1)} Go disponibles` : ""}</span>`
+         <span class="row-sub">${Math.round(est.usedMB).toLocaleString("fr-FR")} Mo${est.quotaMB ? ` sur ${(est.quotaMB / 1024).toLocaleString("fr-FR", { maximumFractionDigits: 1 })} Go` : ""}</span>`
       : "";
   }
 }
@@ -182,7 +167,7 @@ export async function refreshTilesCount() {
   try {
     const cache = await caches.open("sr-tiles-v1");
     const keys = await cache.keys();
-    el.textContent = `(${keys.length} tuiles)`;
+    el.textContent = `${keys.length.toLocaleString("fr-FR")} tuiles`;
   } catch {
     el.textContent = "";
   }
@@ -193,24 +178,19 @@ export function initUi() {
   applyTheme(document.documentElement.dataset.theme || "light");
   themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
 
-  // Échap : referme la carte plein écran, puis la fiche, puis le panneau de calques
+  // Échap et retour matériel : l'écran du dessus d'abord, jamais l'appli. Les volets et les
+  // boîtes ont déjà eu leur tour (overlay.js).
+  const closeTop = (fromPopstate) => {
+    if (isBilanOpen()) closeBilan(fromPopstate);
+    else if (isDepartOpen()) closeDepart(fromPopstate);
+    else if (isFullMapOpen()) closeFullMap(fromPopstate);
+    else if (isDetailOpen()) closeDetail(fromPopstate);
+  };
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (isDepartOpen()) closeDepart();
-    else if (isFullMapOpen()) closeFullMap();
-    else if (isDetailOpen()) closeDetail();
-    else document.getElementById("layers-panel").classList.add("hidden");
+    if (typing(e)) e.target.blur(); else closeTop(false);
   });
-
-  // Bouton retour du navigateur : dépile carte plein écran puis fiche, jamais l'app.
-  // Un popstate que l'app s'est provoqué à elle-même (Échap, ✕) est déjà traité.
-  window.addEventListener("popstate", () => {
-    if (consumeSelfBack()) return;
-    if (isBilanOpen()) closeBilan(true);
-    else if (isDepartOpen()) closeDepart(true);
-    else if (isFullMapOpen()) closeFullMap(true);
-    else if (isDetailOpen()) closeDetail(true);
-  });
+  window.addEventListener("popstate", () => closeTop(true));
 
   document.querySelectorAll(".tab-nav-btn").forEach((b) =>
     b.addEventListener("click", () => switchTab(b.dataset.view))

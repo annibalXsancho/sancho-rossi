@@ -6,7 +6,8 @@ import { state, getTrail } from "./state.js";
 import { statusLine, lightLine, lightInfo, weatherLine, offlineLine } from "./ready.js";
 import { getDepartChosen, setDepartShared } from "./hikeweather.js";
 import { preparePlan, contactHref, armWatch, getWatch, ALERT_DELAY_H } from "./security.js";
-import { downloadPack, closeDetail, selfBack } from "./detail.js";
+import { downloadPack, closeDetail } from "./detail.js";
+import { pushEntry, dropEntries } from "./overlay.js";
 import { initNav, startNavigation } from "./nav.js";
 import { switchTab } from "./ui.js";
 
@@ -57,21 +58,24 @@ export function openDepart(id, restore = null) {
   if (!panel) {
     panel = document.createElement("div");
     panel.id = "depart-panel";
-    panel.className = "detail-panel";
+    panel.className = "screen detail-panel";
     document.body.appendChild(panel);
   }
   panel.innerHTML = `
     <div class="detail-page">
       <div class="detail-topbar">
-        <button type="button" class="icon-btn" id="dp-back" aria-label="Retour">${icon("back")}</button>
-        <span class="dp-name">${esc(trail.name)}</span>
+        <button type="button" class="icon-btn glass" id="dp-back" aria-label="Retour">${icon("back")}</button>
       </div>
-      <h1 class="dp-title">Avant de partir</h1>
-      <p class="fiche-sub" id="dp-summary" aria-live="polite">Vérification…</p>
-      <label class="st-depart">Départ
-        <input type="datetime-local" id="dp-depart" value="${localInput(depart)}" />
-      </label>
+      <h1 class="detail-title">Avant de partir</h1>
+      <p class="fiche-sub">${esc(trail.name)}</p>
       <div class="st-list">
+        <label class="row"><span class="row-main">Départ</span>
+          <input type="datetime-local" id="dp-depart" value="${localInput(depart)}" /></label>
+        <label class="row"><span class="row-main">Retour</span>
+          <input type="datetime-local" id="dp-retour" value="${localInput(retour)}" /></label>
+      </div>
+      <h2 class="section-title" id="dp-summary" aria-live="polite">Vérification…</h2>
+      <div class="st-list" id="dp-lines">
         <div id="dp-pack"></div>
         <div id="dp-weather">${statusLine({ ic: "cloud", level: "unknown", title: "Météo", sub: "Chargement…" })}</div>
         <div id="dp-light"></div>
@@ -86,15 +90,24 @@ export function openDepart(id, restore = null) {
   panel.classList.remove("hidden");
   panel.scrollTop = 0;
   // Entrée d'historique propre : le retour matériel referme cet écran, pas la fiche.
-  if (!(restore && history.state?.srDepart)) history.pushState({ srDetail: true, srDepart: true }, "");
+  pushEntry((s) => (restore && s?.srDepart ? null : { srDetail: true, srDepart: true }));
   el("#dp-back").addEventListener("click", () => closeDepart());
   el("#dp-depart").addEventListener("change", (e) => {
     const d = new Date(e.target.value);
     if (isNaN(d)) return;
     depart = d;
     setDepartShared(e.target.value);
-    if (!retourEdited) retour = suggestRetour();
+    if (!retourEdited) {
+      retour = suggestRetour();
+      el("#dp-retour").value = localInput(retour);
+    }
     paint();
+  });
+  el("#dp-retour").addEventListener("change", (e) => {
+    const d = new Date(e.target.value);
+    retour = isNaN(d) ? null : d;
+    retourEdited = true;
+    paintContact(); paintWatch(); summarize();
   });
   el("#dp-start").addEventListener("click", () => {
     const tid = trail.id;
@@ -112,18 +125,18 @@ export function closeDepart(fromPopstate = false) {
   if (!isDepartOpen()) return;
   panel.classList.add("hidden");
   seq++;
-  if (!fromPopstate && history.state?.srDepart) selfBack();
+  if (!fromPopstate) dropEntries((s) => (s?.srDepart ? 1 : 0));
 }
 
 // Résumé recompté à partir des lignes affichées : jamais de « tout est prêt » sur une inconnue.
 function summarize() {
-  const n = (c) => panel.querySelectorAll(`.st-list .st-${c}`).length;
+  const n = (c) => panel.querySelectorAll(`#dp-lines .st-${c}`).length;
   const ok = n("ok"), todo = n("todo"), unknown = n("unknown");
   el("#dp-summary").textContent = [
-    `${ok} point${ok > 1 ? "s" : ""} prêt${ok > 1 ? "s" : ""}`,
+    ok ? `${ok} prêt${ok > 1 ? "s" : ""}` : "",
     todo ? `${todo} à régler` : "",
     unknown ? `${unknown} inconnu${unknown > 1 ? "s" : ""}` : "",
-  ].filter(Boolean).join(", ");
+  ].filter(Boolean).join(" · ");
 }
 
 function paint() {
@@ -154,28 +167,20 @@ function paintPack() {
 // « préparé », jamais « prévenu ».
 function paintContact() {
   const done = prepared?.key === planKey();
-  const links = state.contacts.map((c) =>
-    `<a class="btn st-btn" data-contact="${esc(c.id)}" target="_blank" rel="noopener" href="#">${esc(c.name)}</a>`).join("");
-  const actions = !retour ? ""
-    : (links || `<button type="button" class="btn st-btn" id="dp-add-contact">Ajouter un contact</button>`)
-      + (navigator.share ? `<button type="button" class="btn st-btn" id="dp-share">${state.contacts.length ? "Autre…" : "Partager…"}</button>` : "");
-  el("#dp-contact").innerHTML = `<div class="st-card ${done ? "" : "st-card-todo"}">
-    ${statusLine(done
-      ? { ic: "check", title: "Plan de marche préparé", sub: `${prepared.name ? `${prepared.name} · ` : ""}envoi non vérifié` }
-      : { ic: "share", level: retour ? "todo" : "unknown", title: retour ? "Plan de marche à envoyer" : "Heure de retour inconnue",
-          sub: retour && !state.contacts.length ? "Aucun contact" : "" })}
-    <label class="st-depart">Retour prévu
-      <input type="datetime-local" id="dp-retour" value="${localInput(retour)}" />
-    </label>
-    <div class="st-actions">${actions}</div>
-  </div>`;
+  const buttons = !retour ? [] : [
+    ...state.contacts.map((c) =>
+      `<a class="btn btn-sm" data-contact="${esc(c.id)}" target="_blank" rel="noopener" href="#">${esc(c.name)}</a>`),
+    state.contacts.length ? "" : `<button type="button" class="btn btn-sm" id="dp-add-contact">Ajouter</button>`,
+    navigator.share ? `<button type="button" class="btn btn-sm" id="dp-share">${state.contacts.length ? "Autre…" : "Partager…"}</button>` : "",
+  ].filter(Boolean);
+  // Un seul bouton tient dans la ligne ; à partir de deux, ils passent dessous.
+  const inline = buttons.length === 1 ? buttons[0] : "";
+  el("#dp-contact").innerHTML = statusLine(done
+    ? { ic: "check", title: "Plan de marche préparé", sub: `${prepared.name ? `${prepared.name} · ` : ""}envoi non vérifié`, action: inline }
+    : { ic: "share", level: retour ? "todo" : "unknown", title: retour ? "Plan de marche à envoyer" : "Heure de retour inconnue",
+        sub: retour && !state.contacts.length ? "Aucun contact" : "", action: inline })
+    + (buttons.length > 1 ? `<div class="st-actions">${buttons.join("")}</div>` : "");
 
-  el("#dp-retour").addEventListener("change", (e) => {
-    const d = new Date(e.target.value);
-    retour = isNaN(d) ? null : d;
-    retourEdited = true;
-    paintContact(); paintWatch(); summarize();
-  });
   // Le message est bâti tout de suite : les liens sont prêts avant le clic, et le
   // partage système part dans le geste, sans attente.
   const msg = retour ? preparePlan(trail.id, retour, depart) : "";
@@ -203,8 +208,8 @@ function paintWatch() {
   const on = !!w?.armed;
   const here = on && (w.trailId ? w.trailId === trail.id : w.trailName === trail.name);
   const current = here && (!retour || w.retour === retour.getTime());
-  const limits = "Active seulement appli ouverte et réseau";
-  const button = (label) => `<button type="button" class="btn st-btn" id="dp-arm">${label}</button>`;
+  const limits = "Appli ouverte et réseau requis";
+  const button = (label) => `<button type="button" class="btn btn-sm" id="dp-arm">${label}</button>`;
   el("#dp-watch").innerHTML = statusLine(current
     ? { ic: "lifebuoy", title: `Veille armée pour ${hourLabel(w.retour)}`,
         sub: `Alerte ${hourLabel(w.retour + ALERT_DELAY_H * 3600000)} · ${limits}` }
@@ -212,8 +217,8 @@ function paintWatch() {
       ? { ic: "lifebuoy", level: "todo", title: `Veille armée pour ${hourLabel(w.retour)}`,
           sub: `Retour modifié · ${limits}`, action: button("Mettre à jour") }
       : on
-        ? { ic: "lifebuoy", level: "todo", title: "Veille armée pour une autre randonnée",
-            sub: `« ${w.trailName} », retour ${hourLabel(w.retour)}.`, action: retour ? button("Remplacer") : "" }
+        ? { ic: "lifebuoy", level: "todo", title: "Veille armée ailleurs",
+            sub: `${w.trailName}, retour ${hourLabel(w.retour)}`, action: retour ? button("Remplacer") : "" }
         : { ic: "lifebuoy", level: retour ? "todo" : "unknown", title: "Veille non armée",
             sub: limits, action: retour ? button("Armer") : "" });
   el("#dp-arm")?.addEventListener("click", () => {

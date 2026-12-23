@@ -5,6 +5,7 @@
 // écran sont projetés en géo (`map.unproject`) → bbox {s,w,n,e}. Choix utilisateur du
 // 21/07 : rectangle ajustable plutôt que « toute la vue » seule.
 import { map } from "./map.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 let active = false;
 
@@ -20,19 +21,19 @@ export function runZonePackJob({ label, job }) {
     chip.className = "zone-progress";
     chip.innerHTML =
       `<span class="zone-progress-label"></span>` +
-      `<button class="btn btn-ghost zone-progress-cancel" type="button">Annuler</button>`;
+      `<button class="btn btn-sm zone-progress-cancel" type="button">Annuler</button>`;
     const labelEl = chip.querySelector(".zone-progress-label");
-    labelEl.textContent = `${label} — préparation…`;
+    labelEl.textContent = `${label} · préparation…`;
     chip.querySelector(".zone-progress-cancel").addEventListener("click", () => {
       stop = true;
-      labelEl.textContent = `${label} — arrêt…`;
+      labelEl.textContent = `${label} · arrêt…`;
     });
     document.body.appendChild(chip);
 
     const onProgress = (p) => {
-      if (p.phase === "tiles") labelEl.textContent = `${label} — carte ${Math.round((p.done / p.total) * 100) || 0} %`;
-      else if (p.phase === "poi") labelEl.textContent = `${label} — points d'intérêt…`;
-      else if (p.phase === "prepare") labelEl.textContent = `${label} — préparation…`;
+      if (p.phase === "tiles") labelEl.textContent = `${label} · ${Math.round((p.done / p.total) * 100) || 0} %`;
+      else if (p.phase === "poi") labelEl.textContent = `${label} · points d'intérêt…`;
+      else if (p.phase === "prepare") labelEl.textContent = `${label} · préparation…`;
     };
     const finish = (result, err) => { chip.remove(); resolve({ result, err }); };
     job(onProgress, () => stop).then((result) => finish(result, null)).catch((err) => finish(null, err));
@@ -56,13 +57,11 @@ export function selectZone() {
         <span class="zone-handle" data-corner="se"></span>
         <span class="zone-handle" data-corner="sw"></span>
       </div>
-      <div class="zone-bar">
-        <div class="zone-bar-text">
-          <span class="eyebrow">Zone à emporter</span>
-        </div>
-        <div class="zone-bar-actions">
-          <button class="btn btn-ghost" id="zone-cancel">Annuler</button>
-          <button class="btn btn-primary" id="zone-next">Suivant</button>
+      <div class="sheet zone-bar">
+        <div class="panel-head"><h2>Zone hors ligne</h2></div>
+        <div class="actions">
+          <button type="button" class="btn" id="zone-cancel">Annuler</button>
+          <button type="button" class="btn btn-primary" id="zone-next">Suivant</button>
         </div>
       </div>`;
     host.appendChild(overlay);
@@ -74,7 +73,10 @@ export function selectZone() {
     // bords → se lit « la vue courante, ajustable ».
     const r0 = host.getBoundingClientRect();
     const insetX = Math.round(r0.width * 0.12), insetY = Math.round(r0.height * 0.16);
-    const geo = { left: insetX, top: insetY, right: r0.width - insetX, bottom: r0.height - insetY };
+    // La zone s'arrête au-dessus de la barre du bas : ses poignées restent visibles.
+    const bar = overlay.querySelector(".zone-bar");
+    const floor = () => bar.offsetTop - 36;
+    const geo = { left: insetX, top: insetY, right: r0.width - insetX, bottom: Math.min(r0.height - insetY, floor()) };
     function apply() {
       box.style.left = `${geo.left}px`;
       box.style.top = `${geo.top}px`;
@@ -93,7 +95,7 @@ export function selectZone() {
         const move = (ev) => {
           const b = host.getBoundingClientRect();
           const x = Math.max(0, Math.min(b.width, ev.clientX - b.left));
-          const y = Math.max(0, Math.min(b.height, ev.clientY - b.top));
+          const y = Math.max(0, Math.min(floor(), ev.clientY - b.top));
           if (corner.includes("n")) geo.top = Math.min(y, geo.bottom - MIN);
           if (corner.includes("s")) geo.bottom = Math.max(y, geo.top + MIN);
           if (corner.includes("w")) geo.left = Math.min(x, geo.right - MIN);
@@ -116,21 +118,22 @@ export function selectZone() {
     function clampToView() {
       const b = host.getBoundingClientRect();
       geo.right = Math.min(geo.right, b.width);
-      geo.bottom = Math.min(geo.bottom, b.height);
+      geo.bottom = Math.min(geo.bottom, floor());
       geo.left = Math.max(0, Math.min(geo.left, geo.right - MIN));
       geo.top = Math.max(0, Math.min(geo.top, geo.bottom - MIN));
       apply();
     }
 
     function close(result) {
-      document.removeEventListener("keydown", onKey);
+      if (!active) return;
+      active = false;
       window.removeEventListener("resize", clampToView);
       host.classList.remove("zone-selecting");
       overlay.remove();
-      active = false;
+      closeOverlay("zone");
       resolve(result);
     }
-    const onKey = (e) => { if (e.key === "Escape") close(null); };
+    openOverlay("zone", () => close(null)); // Échap et retour matériel annulent le cadrage
 
     overlay.querySelector("#zone-cancel").addEventListener("click", () => close(null));
     overlay.querySelector("#zone-next").addEventListener("click", () => {
@@ -146,7 +149,6 @@ export function selectZone() {
         w: Math.min(tl.lng, br.lng), e: Math.max(tl.lng, br.lng),
       });
     });
-    document.addEventListener("keydown", onKey);
     window.addEventListener("resize", clampToView);
   });
 }

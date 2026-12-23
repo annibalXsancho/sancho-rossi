@@ -1,6 +1,7 @@
 // Sancho Rossi — météo Open-Meteo : 7 jours + heure par heure + météo sur la route
 import { icon } from "./icons.js";
 import { esc } from "./escape.js";
+import { fmtKm } from "./metrics.js";
 import { trackOf } from "./state.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
 import { fetchRetry } from "./net.js";
@@ -50,9 +51,9 @@ function renderHourly(el, data, dayIndex) {
         <span class="hour-h">${String(h).padStart(2, "0")} h</span>
         <span class="hour-icon">${ico}</span>
         <span class="hour-t">${Math.round(data.hourly.temperature_2m[i])}°</span>
-        <span class="hour-rain ${data.hourly.precipitation[i] >= 1 ? "warn" : ""}">${icon("drop")} ${data.hourly.precipitation[i].toFixed(1)}</span>
-        <span class="hour-cloud">${icon("cloud")} ${data.hourly.cloud_cover[i]} %</span>
-        <span class="hour-wind">${icon("wind")} ${Math.round(data.hourly.wind_speed_10m[i])}</span>
+        <span class="hour-rain ${data.hourly.precipitation[i] >= 1 ? "warn" : ""}">${icon("drop")}${fmtKm(data.hourly.precipitation[i])}</span>
+        <span class="hour-cloud">${icon("cloud")}${data.hourly.cloud_cover[i]} %</span>
+        <span class="hour-wind">${icon("wind")}${Math.round(data.hourly.wind_speed_10m[i])}</span>
       </div>`);
   }
   el.innerHTML = rows.join("");
@@ -66,15 +67,15 @@ function renderWeatherInto(el, data) {
     const rain = daily.precipitation_sum[i];
     return `
       <button class="weather-day ${rain >= 5 ? "weather-alert" : ""} ${i === 0 ? "active" : ""}" data-day="${i}">
-        <div class="weather-date">${d.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric" })}</div>
+        <div class="weather-date">${d.toLocaleDateString("fr-FR", { weekday: "short" })}<span>${d.getDate()}</span></div>
         <div class="weather-icon" title="${label}">${ico}</div>
-        <div class="weather-temp">${Math.round(daily.temperature_2m_max[i])}° <span>/ ${Math.round(daily.temperature_2m_min[i])}°</span></div>
-        <div class="weather-rain">${icon("drop")} ${rain.toFixed(1)} mm</div>
+        <div class="weather-temp">${Math.round(daily.temperature_2m_max[i])}°<span>${Math.round(daily.temperature_2m_min[i])}°</span></div>
+        <div class="weather-rain">${icon("drop")}${fmtKm(rain)}</div>
       </button>`;
   });
   el.innerHTML = `
     <div class="weather-row">${days.join("")}</div>
-    <h3 class="section-title">Heure par heure — <span id="hourly-day-label">aujourd'hui</span></h3>
+    <h3 class="section-title" id="hourly-day-label">Aujourd'hui</h3>
     <div id="hourly-rows"></div>
     <p class="muted">Open-Meteo · départ : ${esc(el.dataset.spot)}</p>`;
 
@@ -86,7 +87,7 @@ function renderWeatherInto(el, data) {
       btn.classList.add("active");
       const i = Number(btn.dataset.day);
       el.querySelector("#hourly-day-label").textContent = new Date(daily.time[i])
-        .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+        .toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" }).replace(/^./, (c) => c.toUpperCase());
       renderHourly(hourlyEl, data, i);
     });
   });
@@ -158,10 +159,10 @@ function routeWeatherHTML(trail) {
   return `
     <h3 class="section-title">Météo sur la route</h3>
     <div class="route-form">
-      <input id="route-origin" type="text" placeholder="Ville de départ" />
-      <button class="btn btn-ic" id="route-mypos" title="Partir de ma position" aria-label="Partir de ma position"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg></button>
-      <input id="route-depart" type="datetime-local" value="${defaultDate}" />
-      <button class="btn btn-primary" id="route-go">Calculer</button>
+      <input id="route-origin" type="text" placeholder="Ville de départ" aria-label="Ville de départ" />
+      <button type="button" class="btn btn-round" id="route-mypos" title="Partir de ma position" aria-label="Partir de ma position">${icon("pin")}</button>
+      <input id="route-depart" type="datetime-local" value="${defaultDate}" aria-label="Départ" />
+      <button type="button" class="btn" id="route-go">Calculer</button>
     </div>
     <div id="route-result"></div>`;
 }
@@ -170,12 +171,13 @@ function bindRouteWeather(trail, container) {
   const resultEl = container.querySelector("#route-result");
   let myPos = null;
 
-  container.querySelector("#route-mypos").addEventListener("click", (e) => {
+  const posBtn = container.querySelector("#route-mypos");
+  posBtn.addEventListener("click", () => {
     navigator.geolocation?.getCurrentPosition(
       (pos) => {
         myPos = { lat: pos.coords.latitude, lon: pos.coords.longitude, label: "Ma position" };
         container.querySelector("#route-origin").value = "Ma position";
-        e.target.classList.add("faved");
+        posBtn.classList.add("active");
       },
       (err) => (resultEl.innerHTML = `<p class="muted">Position indisponible : ${err.message}</p>`)
     );
@@ -183,7 +185,7 @@ function bindRouteWeather(trail, container) {
 
   container.querySelector("#route-origin").addEventListener("input", () => {
     myPos = null;
-    container.querySelector("#route-mypos").classList.remove("faved");
+    posBtn.classList.remove("active");
   });
 
   container.querySelector("#route-go").addEventListener("click", async (e) => {
@@ -209,11 +211,12 @@ function bindRouteWeather(trail, container) {
           <span class="route-eta">${s.eta.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}</span>
           <span class="route-ico" title="${s.label}">${s.icon}</span>
           <span class="route-t">${s.temp}°</span>
-          <span class="route-rain ${s.rain >= 0.5 ? "warn" : ""}">${icon("drop")} ${s.rain.toFixed(1)} mm</span>
+          <span class="route-rain ${s.rain >= 0.5 ? "warn" : ""}">${icon("drop")}${fmtKm(s.rain)} mm</span>
         </div>`).join("");
       resultEl.innerHTML = `
-        <p class="route-summary">${icon("road")} ${esc(origin.label)} → ${esc(trail.location)} :
-        <strong>${distKm} km · ${Math.floor(durMin / 60)} h ${String(durMin % 60).padStart(2, "0")}</strong></p>
+        <div class="row"><span class="row-ic">${icon("road")}</span>
+          <span class="row-main">${distKm} km · ${Math.floor(durMin / 60)} h ${String(durMin % 60).padStart(2, "0")}
+            <span class="row-sub">${esc(origin.label)} vers ${esc(trail.location)}</span></span></div>
         ${rows}
         <p class="muted">OSRM · Open-Meteo</p>`;
     } catch (err) {

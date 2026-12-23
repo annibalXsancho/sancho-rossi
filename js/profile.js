@@ -17,7 +17,7 @@
 //
 // Le rendu est fait à la largeur MESURÉE (pas de `preserveAspectRatio="none"`) : le
 // non-uniforme étirait les textes et les traits. ResizeObserver redessine au besoin.
-import { iconPaths } from "./icons.js";
+import { icon, iconPaths } from "./icons.js";
 import { sampleTrack } from "./state.js";
 import { cumulativeKm } from "./metrics.js";
 import { surfaceBands, surfaceTotals, SURFACE_LABEL, SURFACE_HINT } from "./surface.js";
@@ -106,7 +106,7 @@ export function createProfile(container, {
       <div class="prof-plot">
         <svg class="prof-svg" role="img"></svg>
         <div class="prof-tip hidden"></div>
-        <button class="prof-unzoom hidden" type="button" title="Revoir tout le tracé">↺</button>
+        <button class="prof-unzoom hidden" type="button" title="Revoir tout le tracé" aria-label="Revoir tout le tracé">${icon("frame")}</button>
       </div>
       ${totals.length ? `<div class="prof-legend">${totals
         .map(({ cls, km: k }) => `<span class="prof-leg" title="${SURFACE_HINT[cls]}">
@@ -142,6 +142,22 @@ export function createProfile(container, {
     clamp(view[0] + ((x - PAD_L) / (W - PAD_L - PAD_R)) * (view[1] - view[0]), view[0], view[1]);
 
   const classAtKm = (k) => bands?.find((b) => k >= b.startKm && k <= b.endKm)?.cls ?? null;
+
+  // Altitude basse : à gauche ou à droite si la courbe laisse la place, sinon sous le sommet.
+  function lowLabelAt(i0, i1) {
+    const free = (from, to) => {
+      for (let i = i0; i <= i1; i++) {
+        const x = xOf(km[i]);
+        if (x >= from && x <= to && yOf(eles[i]) > plotBot - 20) return false;
+      }
+      return true;
+    };
+    if (free(0, PAD_L + 62)) return `x="${PAD_L + 3}"`;
+    if (free(W - PAD_R - 62, W)) return `x="${W - PAD_R - 3}" text-anchor="end"`;
+    let top = i0;
+    for (let i = i0; i <= i1; i++) if (eles[i] > eles[top]) top = i;
+    return `x="${clamp(xOf(km[top]), PAD_L + 34, W - PAD_R - 34).toFixed(1)}" text-anchor="middle"`;
+  }
 
   function paint() {
     W = Math.round(plot.clientWidth);
@@ -214,7 +230,7 @@ export function createProfile(container, {
       bandsSvg +
       marksSvg +
       `<text class="prof-alt" x="${PAD_L + 3}" y="${plotTop + 11}">${fr(Math.round(hi))} m</text>` +
-      (compact ? "" : `<text class="prof-alt prof-alt-min" x="${PAD_L + 3}" y="${plotBot - 4}">${fr(Math.round(lo))} m</text>`);
+      (compact ? "" : `<text class="prof-alt prof-alt-min" ${lowLabelAt(i0, i1)} y="${plotBot - 5}">${fr(Math.round(lo))} m</text>`);
 
     gCursor.querySelector("line").setAttribute("y1", plotTop);
     gCursor.querySelector("line").setAttribute("y2", plotBot);

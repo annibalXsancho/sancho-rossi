@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 import { state, trackOf } from "./state.js";
 import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
-import { buildTimeline, buildSamples, hourAtKm, defaultDepart, getDepartShared } from "./hikeweather.js";
+import { buildTimeline, buildSamples, defaultDepart, getDepartShared } from "./hikeweather.js";
 import { sunTimes } from "./astro.js";
 
 const SNAPSHOT_DAYS = 7;
@@ -173,12 +173,12 @@ const LEVEL_CLASS = { warn: "pill-warn", danger: "pill-difficile" };
 function renderBadges(badges) {
   if (!badges.length) return "";
   return `<div class="cond-badges">${badges
-    .map((b) => `<span class="pill ${LEVEL_CLASS[b.level] || ""}" title="${b.text}">${icon(b.icon)} ${b.text}</span>`)
+    .map((b) => `<span class="pill ${LEVEL_CLASS[b.level] || ""}">${icon(b.icon)}${b.text}</span>`)
     .join("")}</div>`;
 }
 
 /**
- * Bandeau « Conditions & nuit » — même moule `.info-block` que createRouteWeather,
+ * Bandeau « Conditions » — même moule que createRouteWeather,
  * sans sélecteur de date propre (raccroché à l'heure de départ partagée).
  * @param {HTMLElement} container
  * @param {object} trail   — sert de clé de snapshot offline (`cond:<id>`)
@@ -192,10 +192,10 @@ export function createRouteConditions(container, trail, { eles = null, track = n
   const samples = buildSamples(tl, cells);
 
   container.innerHTML = `
-    <div class="info-block cond hidden">
-      <div class="info-block-head"><span class="eyebrow">Conditions &amp; nuit</span></div>
+    <div class="cond hidden">
+      <h3 class="section-title">Conditions</h3>
       <div class="cond-body"></div>
-      <p class="info-block-foot cond-foot muted"></p>
+      <p class="cond-foot muted"></p>
     </div>`;
   const blockEl = container.querySelector(".cond");
   const bodyEl = container.querySelector(".cond-body");

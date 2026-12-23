@@ -14,10 +14,13 @@
 // horaire prévisionnel comme s'il était observé.
 import {
   searchStops, stopsInBounds, departures, hhmm, inMinutes,
-  modeLabel, modeFamily, isRailStop, MODE_FILTERS, ATTRIBUTION, ATTRIBUTION_URL,
+  modeLabel, isRailStop, MODE_FILTERS, ATTRIBUTION, ATTRIBUTION_URL,
 } from "./transit.js";
 import { map, domMarker, makeIcon, flyToL, markerGroup } from "./map.js";
 import { switchTab } from "./ui.js";
+import { openPanel, closePanel } from "./panels.js";
+import { createSheet } from "./sheet.js";
+import { icon as pic, emptyState } from "./icons.js";
 
 const el = (id) => document.getElementById(id);
 const escapeHtml = (s) =>
@@ -90,13 +93,13 @@ function pinStop(stop) {
 
 // ---------- Rendus ----------
 const stopRow = (s, extra = "") => `
-  <button type="button" class="stop-row" data-stop="${escapeHtml(s.id)}" aria-label="${escapeHtml(s.name)}">
-    <span class="stop-row-ic">${icon(isRailStop(s) ? "rail" : "bus")}</span>
-    <span class="stop-row-text">
-      <span class="stop-row-name">${escapeHtml(s.name)}</span>
-      ${s.area || extra ? `<span class="stop-row-sub">${escapeHtml([extra, s.area].filter(Boolean).join(" · "))}</span>` : ""}
-    </span>
+  <button type="button" class="row stop-row" data-stop="${escapeHtml(s.id)}">
+    <span class="row-ic">${icon(isRailStop(s) ? "rail" : "bus")}</span>
+    <span class="row-main">${escapeHtml(s.name)}${s.area || extra
+      ? `<span class="row-sub">${escapeHtml([extra, s.area].filter(Boolean).join(" · "))}</span>` : ""}</span>
   </button>`;
+
+const skeleton = '<div class="sk train-sk"></div>'.repeat(3);
 
 function renderSuggest() {
   const box = el("train-suggest");
@@ -112,17 +115,14 @@ function renderHome() {
   const recent = readRecent();
   const near = state.nearby;
   host.innerHTML = `
-    ${recent.length ? `<div class="train-sec"><span class="eyebrow">Consultés récemment</span>
-      <div class="stop-list">${recent.map((s) => stopRow(s)).join("")}</div></div>` : ""}
-    <div class="train-sec">
-      <div class="train-sec-head">
-        <span class="eyebrow">Arrêts de la zone affichée</span>
-        <button class="btn btn-ghost train-refresh" id="train-rescan" title="Rechercher dans la zone actuelle">↻ Actualiser</button>
-      </div>
-      ${state.loading ? `<div class="sk train-sk"></div><div class="sk train-sk"></div><div class="sk train-sk"></div>`
-        : near.length ? `<div class="stop-list">${near.map((s) => stopRow(s, modeLabel(s.modes[0]))).join("")}</div>`
-        : `<p class="muted train-empty">${escapeHtml(state.nearbyMsg)}</p>`}
+    ${recent.length ? `<h3 class="section-title">Récents</h3>${recent.map((s) => stopRow(s)).join("")}` : ""}
+    <div class="section-head">
+      <h3 class="section-title">Dans la zone</h3>
+      <button type="button" class="icon-btn" id="train-rescan" title="Rechercher dans la zone affichée" aria-label="Rechercher dans la zone affichée">${pic("refresh")}</button>
     </div>
+    ${state.loading ? skeleton
+      : near.length ? near.map((s) => stopRow(s, modeLabel(s.modes[0]))).join("")
+      : emptyState("train", escapeHtml(state.nearbyMsg))}
     ${attributionHTML()}`;
   el("train-rescan")?.addEventListener("click", () => loadNearby(true));
 }
@@ -133,30 +133,23 @@ const attributionHTML = () =>
 function departureRow(d) {
   const late = d.delay > 0;
   const early = d.delay < 0;
+  const meta = [
+    modeLabel(d.mode),
+    // « R 2411 » le dit déjà dans l'étiquette de ligne
+    d.number && !d.line?.includes(d.number) ? `n° ${d.number}` : "",
+    d.track ? `voie ${d.track}` : "",
+    d.cancelled ? "" : d.realTime ? "temps réel" : "théorique",
+  ].filter(Boolean).join(" · ");
   return `
-    <div class="dep-row${d.cancelled ? " dep-cancelled" : ""}">
+    <div class="row dep-row${d.cancelled ? " dep-cancelled" : ""}">
       <div class="dep-time">
-        <span class="dep-hh">
-          ${hhmm(d.cancelled ? d.scheduled : d.time, d.tz)}
-          ${late ? `<span class="dep-delay">+${d.delay}</span>` : ""}
-          ${early ? `<span class="dep-delay dep-early">${d.delay}</span>` : ""}
-        </span>
-        ${late || early ? `<span class="dep-sched">${hhmm(d.scheduled, d.tz)}</span>` : ""}
-        ${d.cancelled ? "" : `<span class="dep-when">${escapeHtml(inMinutes(d.time))}</span>`}
+        <span class="dep-hh">${hhmm(d.cancelled ? d.scheduled : d.time, d.tz)}</span>
+        <span class="row-sub">${d.cancelled ? "supprimé" : escapeHtml(inMinutes(d.time))}</span>
       </div>
-      <div class="dep-body">
-        <div class="dep-head">
-          ${d.line ? `<span class="dep-line">${escapeHtml(d.line)}</span>` : ""}
-          <span class="dep-to">${escapeHtml(d.to || "Destination inconnue")}</span>
-        </div>
-        <div class="dep-meta">
-          <span class="dep-mode">${icon(modeFamily(d.mode), "dep-mode-ic")}${escapeHtml(modeLabel(d.mode))}</span>
-          ${d.number ? `<span>n° ${escapeHtml(d.number)}</span>` : ""}
-          ${d.track ? `<span>voie ${escapeHtml(d.track)}</span>` : ""}
-          ${d.cancelled ? `<span class="dep-flag dep-flag-off">supprimé</span>`
-            : d.realTime ? `<span class="dep-flag dep-flag-live">temps réel</span>`
-            : `<span class="dep-flag">horaire théorique</span>`}
-        </div>
+      <div class="row-main">
+        <div class="dep-to">${d.line ? `<span class="dep-line">${escapeHtml(d.line)}</span>` : ""}${escapeHtml(d.to || "Destination inconnue")}</div>
+        <span class="row-sub">${escapeHtml(meta)}</span>
+        ${late || early ? `<span class="row-sub dep-delay">${late ? "+" : ""}${d.delay} min · prévu ${hhmm(d.scheduled, d.tz)}</span>` : ""}
       </div>
     </div>`;
 }
@@ -168,30 +161,28 @@ function renderStop() {
     .map(([k, f]) => `<button type="button" class="chip${state.filter === k ? " active" : ""}" data-filter="${k}">${f.label}</button>`)
     .join("");
   host.innerHTML = `
-    <div class="info-block train-stop-head">
-      <div class="info-block-head">
-        <span class="eyebrow">Prochains départs</span>
-        <button class="btn btn-ghost train-back" id="train-back">← Autre arrêt</button>
-      </div>
-      <div class="train-stop-name">${escapeHtml(s.name)}</div>
-      ${s.area || s.country ? `<div class="train-stop-sub muted">${escapeHtml([s.area, s.country].filter(Boolean).join(" · "))}</div>` : ""}
-    </div>
-    <div class="chip-row train-filters">${chips}</div>
+    <div class="filter-group">${chips}</div>
     <div class="dep-list" id="train-deps">
-      ${state.loading ? `<div class="sk train-sk"></div><div class="sk train-sk"></div><div class="sk train-sk"></div>`
+      ${state.loading ? skeleton
         : state.rows.length ? state.rows.map(departureRow).join("")
-        : `<p class="muted train-empty">Aucun départ dans les prochaines heures pour ce filtre.</p>`}
+        : emptyState("train", "Aucun départ dans les prochaines heures.")}
     </div>
-    ${!state.loading && state.cursor ? `<button class="btn train-more" id="train-more">Départs suivants</button>` : ""}
+    ${!state.loading && state.cursor ? `<button type="button" class="btn btn-block" id="train-more">Départs suivants</button>` : ""}
     ${attributionHTML()}`;
 
-  el("train-back")?.addEventListener("click", backToHome);
   el("train-more")?.addEventListener("click", loadMore);
   host.querySelectorAll("[data-filter]").forEach((b) =>
     b.addEventListener("click", () => setFilter(b.dataset.filter)));
 }
 
-const render = () => (state.stop ? renderStop() : renderHome());
+// Sur un arrêt, l'en-tête porte son nom et une flèche de retour ; la recherche s'efface.
+function render() {
+  const s = state.stop;
+  el("train-title").textContent = s ? s.name : "Trains";
+  el("train-back").classList.toggle("hidden", !s);
+  el("train-search-wrap").classList.toggle("hidden", !!s);
+  s ? renderStop() : renderHome();
+}
 
 // ---------- Données ----------
 function findStop(id) {
@@ -375,87 +366,15 @@ function initSearch() {
   });
 }
 
-// ---------- Bottom-sheet mobile ----------
-// Même mécanique que le planificateur (deux crans, le doigt colle, snap à l'élan) : c'est
-// le geste déjà appris dans le reste de l'app, il n'y a rien à réapprendre ici.
-function initSheet() {
-  const panel = el("train-panel");
-  const grip = el("train-sheet-grip");
-  const head = panel.querySelector(".plan-panel-head");
-  const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
-
-  let dragging = false, moved = false, startY = 0, baseY = 0, curY = 0, maxY = 0;
-  let lastY = 0, lastT = 0, vel = 0;
-
-  const peek = () => grip.offsetHeight + (head?.offsetHeight || 0) + 12;
-  const setY = (y) => { curY = y; panel.style.setProperty("--sheet-y", `${y}px`); };
-  const collapse = () => { panel.classList.add("sheet-collapsed"); setY(maxY); };
-  const expand = () => { panel.classList.remove("sheet-collapsed"); setY(0); };
-
-  state.sheetReset = () => {
-    panel.classList.remove("sheet-collapsed", "sheet-dragging");
-    panel.style.removeProperty("--sheet-y");
-    curY = 0;
-  };
-
-  const onDown = (e) => {
-    if (!isMobile() || dragging) return;
-    if (e.target.closest("button") && !e.target.closest("#train-sheet-grip")) return;
-    if (e.target.closest("input")) return; // la saisie ne doit pas armer le glissement
-    dragging = true; moved = false;
-    startY = lastY = e.clientY; lastT = performance.now();
-    baseY = curY;
-    maxY = Math.max(0, panel.offsetHeight - peek());
-    panel.classList.add("sheet-dragging");
-    grip.setPointerCapture?.(e.pointerId);
-  };
-  const onMove = (e) => {
-    if (!dragging) return;
-    const dy = e.clientY - startY;
-    if (Math.abs(dy) > 4) moved = true;
-    setY(Math.min(maxY, Math.max(0, baseY + dy)));
-    const now = performance.now();
-    if (now > lastT) { vel = (e.clientY - lastY) / (now - lastT); lastY = e.clientY; lastT = now; }
-    if (moved) e.preventDefault();
-  };
-  const onUp = (e) => {
-    if (!dragging) return;
-    dragging = false;
-    panel.classList.remove("sheet-dragging");
-    if (!moved) {
-      if (e.target.closest("#train-sheet-grip")) panel.classList.contains("sheet-collapsed") ? expand() : collapse();
-      return;
-    }
-    (vel > 0.35 || (vel >= -0.35 && curY > maxY * 0.4)) ? collapse() : expand();
-  };
-
-  grip.addEventListener("pointerdown", onDown);
-  head?.addEventListener("pointerdown", onDown);
-  document.addEventListener("pointermove", onMove, { passive: false });
-  document.addEventListener("pointerup", onUp);
-  document.addEventListener("pointercancel", () => {
-    if (dragging) { dragging = false; panel.classList.remove("sheet-dragging"); }
-  });
-  grip.addEventListener("keydown", (e) => {
-    if (!isMobile() || (e.key !== "Enter" && e.key !== " ")) return;
-    e.preventDefault();
-    maxY = Math.max(0, panel.offsetHeight - peek());
-    panel.classList.contains("sheet-collapsed") ? expand() : collapse();
-  });
-}
-
 // ---------- Ouverture / fermeture ----------
+let sheet = null;
+
 export function openTrains() {
-  if (state.open) { closeTrains(); return; }
-  switchTab("carte");                       // le panneau vit sur la carte
+  switchTab("carte"); // le panneau vit sur la carte
+  if (!openPanel("trains", closeTrains, () => (state.stop ? backToHome() : closeTrains()))) return;
   state.open = true;
-  // `loops-active` est la classe qui écarte la chrome de carte concurrente (feuille
-  // Explorer, dock de recherche) — même contrat que le planificateur et le générateur
-  // de boucle : un seul grand panneau à la fois.
-  document.body.classList.add("loops-active");
   el("train-panel").classList.remove("hidden");
-  el("sheet-trains")?.classList.add("active");
-  state.sheetReset?.();
+  sheet.expand();
   render();
   loadNearby();
 }
@@ -476,9 +395,7 @@ export function closeTrains() {
   renderSuggest();
   el("train-search").value = "";
   el("train-panel").classList.add("hidden");
-  el("sheet-trains")?.classList.remove("active");
-  document.body.classList.remove("loops-active");
-  state.sheetReset?.();
+  closePanel("trains");
 }
 
 // Le module est chargé à la demande (explorer.js, patron S11) : `initTrains` est appelé à
@@ -489,9 +406,8 @@ export function initTrains() {
   if (wired || !el("train-panel")) return;
   wired = true;
   initSearch();
-  initSheet();
-  el("train-close")?.addEventListener("click", closeTrains);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state.open && !state.suggestions.length) closeTrains();
-  });
+  const head = el("train-panel").querySelector(".panel-head");
+  sheet = createSheet({ panel: el("train-panel"), grip: el("train-sheet-grip"), handle: head, peek: () => head });
+  el("train-close").addEventListener("click", closeTrains);
+  el("train-back").addEventListener("click", backToHome);
 }

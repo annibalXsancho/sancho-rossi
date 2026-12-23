@@ -8,6 +8,9 @@ import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { touchPrefs } from "./sync.js";
 import { emergencyHtml } from "./emergency.js";
+import { icon, emptyState } from "./icons.js";
+import { showModal, hideModal } from "./modal.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 // ---------- Veille : alerte si le retour n'est pas confirmé ----------
 // Elle ne se lève QUE sur un geste explicite (« Je suis rentré » / « Je vais bien ») :
@@ -153,18 +156,17 @@ function renderWatchStatus() {
   const link = document.getElementById("watch-topic-link");
   link.textContent = `ntfy.sh/${watchTopic}`;
   link.href = `https://ntfy.sh/${watchTopic}`;
+  let title = watch?.alertSent ? "Alerte envoyée, veille levée" : "Veille désarmée";
+  let sub = "";
   if (watch?.armed) {
     const when = new Date(watch.deadline).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
-    statusEl.innerHTML = watch.alertSent
-      ? `<strong>Alerte envoyée</strong> — ${esc(watch.trailName)}`
-      : Date.now() >= watch.deadline
-        ? `<strong>Alerte non envoyée</strong> — nouvel essai, appli ouverte`
-        : `<strong>Veille armée</strong> — ${esc(watch.trailName)}, alerte ${when}`;
-    btn.textContent = "Je suis rentré";
-  } else {
-    statusEl.textContent = watch?.alertSent ? "Alerte envoyée, veille levée." : "Veille désarmée.";
-    btn.textContent = "Armer la veille";
+    title = watch.alertSent ? "Alerte envoyée" : Date.now() >= watch.deadline ? "Alerte non envoyée" : "Veille armée";
+    sub = watch.alertSent ? watch.trailName
+      : Date.now() >= watch.deadline ? "Nouvel essai, appli ouverte"
+      : `${watch.trailName} · alerte ${when}`;
   }
+  statusEl.innerHTML = `${title}<span class="row-sub">${esc(sub)}</span>`;
+  btn.textContent = watch?.armed ? "Je suis rentré" : "Armer";
 }
 
 // ---------- Sécurité : contacts, position, plan de marche ----------
@@ -175,17 +177,14 @@ export function saveContacts() {
 
 function renderContacts() {
   const el = document.getElementById("contacts-list");
+  const CHANNEL = { whatsapp: "WhatsApp", sms: "SMS", email: "E-mail" };
   el.innerHTML = state.contacts.length
-    ? state.contacts
-        .map(
-          (c) => `
-      <div class="contact-row">
-        <span><strong>${esc(c.name)}</strong> · ${c.channel === "whatsapp" ? "WhatsApp" : c.channel === "sms" ? "SMS" : "E-mail"} · ${esc(c.addr)}</span>
-        <button class="btn btn-danger" data-del-contact="${c.id}">✕</button>
-      </div>`
-        )
-        .join("")
-    : `<p class="muted">Aucun contact.</p>`;
+    ? state.contacts.map((c) => `
+      <div class="row">
+        <span class="row-main">${esc(c.name)}<span class="row-sub">${CHANNEL[c.channel] || CHANNEL.email} · ${esc(c.addr)}</span></span>
+        <button type="button" class="icon-btn" data-del-contact="${esc(c.id)}" title="Supprimer" aria-label="Supprimer ${esc(c.name)}">${icon("trash")}</button>
+      </div>`).join("")
+    : emptyState("phone", "Aucun contact.");
   el.querySelectorAll("[data-del-contact]").forEach((b) =>
     b.addEventListener("click", () => {
       state.contacts = state.contacts.filter((c) => c.id !== b.dataset.delContact);
@@ -218,13 +217,13 @@ function stopPosWatch() {
 function renderPosWatch() {
   const btn = document.getElementById("btn-track-pos");
   const status = document.getElementById("pos-status");
-  if (btn) btn.textContent = watchId !== null ? "Désactiver le suivi" : "Activer le suivi";
+  if (btn) btn.textContent = watchId !== null ? "Désactiver" : "Activer";
   if (status) {
     status.textContent = watchId !== null
-      ? "Suivi GPS actif."
+      ? "Suivi GPS actif"
       : watchSuspended
-        ? "Suivi GPS en pause (primal mode)."
-        : "Suivi GPS désactivé.";
+        ? "Suivi GPS en pause (primal mode)"
+        : "Suivi GPS désactivé";
   }
 }
 
@@ -260,10 +259,12 @@ export function savePos(pos) {
 
 function renderPos() {
   const el = document.getElementById("last-pos");
-  if (!state.lastPos) { el.textContent = "Aucune position enregistrée."; return; }
+  if (!state.lastPos) { el.textContent = "Position inconnue"; return; }
   const d = new Date(state.lastPos.ts);
-  el.innerHTML = `Dernière position : <strong>${state.lastPos.lat.toFixed(5)}, ${state.lastPos.lon.toFixed(5)}</strong>
-    (±${state.lastPos.acc} m) à ${d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`;
+  const when = d.toDateString() === new Date().toDateString() ? { hour: "2-digit", minute: "2-digit" }
+    : { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" };
+  el.innerHTML = `${state.lastPos.lat.toFixed(5)}, ${state.lastPos.lon.toFixed(5)}
+    <span class="row-sub">±${state.lastPos.acc} m · ${d.toLocaleString("fr-FR", when)}</span>`;
 }
 
 // ---------- SOS : partager ma position sans data (S-V2-SOS) ----------
@@ -414,16 +415,17 @@ function renderSosPanel() {
 export function openSosPanel() {
   document.getElementById("sos-panel").classList.remove("hidden");
   document.getElementById("prealert").classList.add("hidden");
+  openOverlay("urgence", () => {
+    clearInterval(sosTimer);
+    document.getElementById("sos-panel").classList.add("hidden");
+  });
   renderSosPanel();
   clearInterval(sosTimer);
   sosTimer = setInterval(renderSosPanel, 1000);
   freshPosition().then(renderSosPanel);
 }
 
-function closeSosPanel() {
-  clearInterval(sosTimer);
-  document.getElementById("sos-panel").classList.add("hidden");
-}
+const closeSosPanel = () => closeOverlay("urgence");
 
 // ---------- Fin de sortie ----------
 let afterReturned = null;
@@ -433,9 +435,14 @@ export function offerReturned(then, key = null) {
   if (!watch?.armed) { then?.(); return; }
   afterReturned = then || null;
   returnedKey = key;
-  document.getElementById("returned-text").textContent =
-    `Veille armée : « ${watch.trailName} »`;
-  document.getElementById("returned-sheet").classList.remove("hidden");
+  document.getElementById("returned-text").textContent = `Veille armée : ${watch.trailName}`;
+  // Fermer sans répondre vaut « Pas encore » : la veille reste armée.
+  showModal(document.getElementById("returned-sheet"), "retour", () => {
+    const next = afterReturned;
+    afterReturned = null;
+    returnedKey = null;
+    next?.();
+  });
 }
 
 // Plan de marche
@@ -513,17 +520,17 @@ function renderPlanPreview() {
     state.contacts
       .map((c) => {
         const href = contactHref(c, preview.value);
-        return `<a class="btn btn-primary" href="${esc(href)}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
+        return `<a class="btn" href="${esc(href)}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
       })
       .join("") +
-    (canNative ? `<button class="btn" id="btn-native-share">Partager…</button>` : "") +
-    `<button class="btn" id="btn-copy-plan">Copier</button>`;
+    (canNative ? `<button type="button" class="btn" id="btn-native-share">Partager…</button>` : "") +
+    `<button type="button" class="btn" id="btn-copy-plan">Copier</button>`;
   document.getElementById("btn-native-share")?.addEventListener("click", () =>
     navigator.share({ title: "Plan de marche", text: preview.value }).catch(() => {})
   );
   document.getElementById("btn-copy-plan").addEventListener("click", async () => {
     await navigator.clipboard.writeText(preview.value);
-    document.getElementById("btn-copy-plan").textContent = "✓ Copié";
+    document.getElementById("btn-copy-plan").textContent = "Copié";
   });
 }
 
@@ -538,7 +545,7 @@ export function renderSafety() {
   const favs = opts.filter((t) => state.favorites.has(t.id));
   const rest = opts.filter((t) => !state.favorites.has(t.id));
   sel.innerHTML =
-    (favs.length ? `<optgroup label="♥ Enregistrés">${favs.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</optgroup>` : "") +
+    (favs.length ? `<optgroup label="Enregistrés">${favs.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</optgroup>` : "") +
     `<optgroup label="Tous les itinéraires">${rest.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</optgroup>`;
   if (current && getTrail(current)) sel.value = current;
   if (!document.getElementById("plan-date").value) {
@@ -565,8 +572,8 @@ export function initSecurity() {
 
   document.getElementById("btn-copy-topic").addEventListener("click", async (e) => {
     await navigator.clipboard.writeText(`https://ntfy.sh/${watchTopic}`);
-    e.target.textContent = "✓ Copié";
-    setTimeout(() => (e.target.textContent = "Copier le lien"), 1600);
+    e.target.textContent = "Copié";
+    setTimeout(() => (e.target.textContent = "Copier"), 1600);
   });
 
   setInterval(() => { checkWatch(); drainSosQueue(); }, 60000);
@@ -578,19 +585,9 @@ export function initSecurity() {
   document.getElementById("primal-sos").addEventListener("click", openSosPanel);
   document.getElementById("sos-close").addEventListener("click", closeSosPanel);
   document.getElementById("sos-share").addEventListener("click", shareSosPosition);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSosPanel(); });
-
-  const hideReturned = () => {
-    document.getElementById("returned-sheet").classList.add("hidden");
-    const then = afterReturned;
-    afterReturned = null;
-    returnedKey = null;
-    then?.();
-  };
-  document.getElementById("returned-later").addEventListener("click", hideReturned);
   document.getElementById("returned-ok").addEventListener("click", () => {
     disarmWatch("Retour confirmé : je suis rentré.");
-    hideReturned();
+    hideModal("retour");
     toast("Veille levée.", { type: "success" });
   });
 

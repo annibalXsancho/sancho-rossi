@@ -1,7 +1,7 @@
 // Sancho Rossi — photos réelles des lieux. Graine : articles Wikipédia dédiés
 // (it.wikipedia pour les tracés italiens embarqués). Catalogue Europe : géosearch
 // Wikimedia Commons (geoPhoto), indépendant de la langue du pays.
-import { state, BASE_TRAILS as TRAILS } from "./state.js";
+import { state, BASE_TRAILS as TRAILS, trackOf } from "./state.js";
 import { renderAll } from "./trails.js";
 import { putMeta } from "./storage.js";
 import { fetchRetry } from "./net.js";
@@ -35,6 +35,20 @@ export function photoStyle(trail) {
   return url
     ? `background-image: url('${url}'), ${trail.gradient};`
     : `background-image: ${trail.gradient};`;
+}
+
+/** Sans photo, la vignette porte la forme du tracé : boucle, traversée, aller-retour. */
+export function trackShape(trail) {
+  const pts = trackOf(trail);
+  if (!pts || pts.length < 2) return "";
+  const step = Math.ceil(pts.length / 60);
+  const flat = Math.cos((pts[0][0] * Math.PI) / 180); // un degré de longitude, vu à cette latitude
+  const xy = pts.filter((_, i) => i % step === 0 || i === pts.length - 1).map((p) => [p[1] * flat, -p[0]]);
+  const span = (k) => { const v = xy.map((p) => p[k]); return [Math.min(...v), Math.max(...v)]; };
+  const [x0, x1] = span(0), [y0, y1] = span(1);
+  const s = 44 / Math.max(x1 - x0, y1 - y0, 1e-6);
+  const d = xy.map(([x, y]) => `${(36 + (x - (x0 + x1) / 2) * s).toFixed(1)} ${(36 + (y - (y0 + y1) / 2) * s).toFixed(1)}`);
+  return `<svg class="card-shape" viewBox="0 0 72 72" aria-hidden="true"><path d="M${d.join("L")}"/></svg>`;
 }
 
 export async function loadWikiPhotos() {
@@ -75,5 +89,8 @@ export async function geoPhoto(trail) {
 export function updateCardPhotos(trail) {
   document
     .querySelectorAll(`.trail-card[data-id="${trail.id}"] .card-photo`)
-    .forEach((el) => (el.style.cssText = photoStyle(trail)));
+    .forEach((el) => {
+      el.style.cssText = photoStyle(trail);
+      if (photoOf(trail)) el.replaceChildren();
+    });
 }

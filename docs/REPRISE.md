@@ -21,21 +21,20 @@ distances/durées (DIN 33466)/cotation, synchro par fusion, démarrage hors-lign
 onglets Carte / Mes randos / Sécurité, fiche, « Avant de partir », navigation, sortie + trace
 enregistrée + bilan avec photos, boussole plein écran, numéros d'urgence, gares/arrêts/panoramas/
 sommets, import de photos et de plans, textes épurés.
+Mise en page refaite de bout en bout : `css/style.css` réécrite (deux fois plus légère), mêmes marges,
+tailles et boutons partout, un seul volet à la fois, volets en fondu noir, halos et grain, cartes
+affichées sans attendre toutes les images.
 
 ## À faire, dans l'ordre
-1. **Retours du propriétaire après essai iPhone** : SMS, partage, boussole, wake-lock, mode avion.
-2. **Harmonisation de la mise en page** (demandée, pas faite) : échelle d'espaces et de tailles unique,
-   composants (bouton, ligne, champ, feuille), `css/style.css` à réécrire par étapes avec `@layer`
-   (ancien fichier d'abord dans `@layer legacy`), grain retiré des cartes de contenu.
-3. Parcours « sortie » : onglet Sorties, un seul écran de préparation, doublons Sécurité retirés.
-4. Heure limite de demi-tour, retour sur ses pas, refuges/échappatoires hors-ligne,
+1. **Retours du propriétaire après essai sur son téléphone (Android)** : SMS, partage, boussole,
+   écran maintenu allumé, mode avion, fluidité.
+2. Parcours « sortie » : onglet Sorties, un seul écran de préparation, doublons Sécurité retirés.
+3. Heure limite de demi-tour, retour sur ses pas, refuges/échappatoires hors-ligne,
    durées calibrées sur l'allure réelle.
 
 ## Défauts connus
 - Heure d'arrivée calculée de deux façons (fiche / météo à l'heure de passage) : unifier.
-- Urgence non rouverte après rafraîchissement ; boussole masquée quand la feuille de navigation est dépliée.
-- Filtres : « Excellent » (bilan) seul sur sa ligne ; « Advanced mode » en anglais.
-- « Sancho Rossinante v2.0.0 » dans les réglages.
+- Urgence non rouverte après rafraîchissement.
 - Photos, plans et traces : ni synchronisés ni dans l'export — risque de perte si le téléphone est perdu.
 
 ## Impossible sans changer d'architecture (décision du propriétaire)

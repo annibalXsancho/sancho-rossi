@@ -89,7 +89,7 @@ export function countriesFor(points) {
 /** Liste d'appels : 112 d'abord (sauf `without112`), puis les numéros nationaux. */
 export function emergencyHtml(points, { without112 = false } = {}) {
   const row = (num, label) =>
-    `<a class="em-row" href="tel:${esc(num)}">${icon("phone")}<span class="em-label">${esc(label)}</span><strong>${esc(num)}</strong></a>`;
+    `<a class="row em-row" href="tel:${esc(num)}"><span class="row-ic">${icon("phone")}</span><span class="row-main">${esc(label)}</span><strong>${esc(num)}</strong></a>`;
   const national = countriesFor(points).flatMap((code) =>
     COUNTRIES[code].numbers.map(([num, label]) => row(num, `${COUNTRIES[code].name} · ${label}`)));
   return (without112 ? "" : row(EUROPEAN, "Urgence, partout en Europe")) + national.join("");

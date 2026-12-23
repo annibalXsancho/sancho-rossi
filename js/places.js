@@ -13,13 +13,15 @@
 //
 // Le jeu est minuscule (quelques dizaines de points) : il est chargé en entier au boot, ce
 // qui permet aux rendus de le lire de façon SYNCHRONE.
-import { map, domMarker, flyToL, mapZoom, setPinHandler } from "./map.js";
+import { map, domMarker, flyToL, mapZoom, setPinHandler, setTapHandler } from "./map.js";
 import { state } from "./state.js";
 import { loadPlaces, putPlace, delPlace } from "./storage.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
 import { touchPlaces, tombstone } from "./sync.js";
+import { icon, emptyState } from "./icons.js";
+import { openPanel, closePanel } from "./panels.js";
 
 const byId = new Map();       // id → lieu
 const markers = new Map();    // id → marqueur MapLibre des lieux ENREGISTRÉS
@@ -183,6 +185,7 @@ export function pingSearchResult({ lat, lon, name, sub }) {
 // tout juste épinglé (à nommer, à garder) et un lieu déjà enregistré (à retoucher, à
 // supprimer). Le bouton primaire porte la différence — « Enregistrer » puis « OK ».
 function openSheet({ lat, lon, place = null, seed = null }) {
+  if (!openPanel("lieu", closeSheet)) { if (!seed) clearPin(); return; }
   commitName(); // un nom en cours de saisie sur un AUTRE lieu n'est jamais perdu
   sheet = { place, lat, lon, saved: !!place, context: seed?.context || "" };
   const token = ++lookupToken;
@@ -244,7 +247,8 @@ function closeSheet() {
   // épinglage ou à la prochaine recherche.
   if (!sheet?.saved && !pinSeed) clearPin();
   sheet = null;
-  el("place-sheet")?.classList.add("hidden");
+  el("place-sheet").classList.add("hidden");
+  closePanel("lieu");
 }
 
 // Le geste qui compte : un tap sur « Enregistrer » ET C'EST GARDÉ.
@@ -350,19 +354,17 @@ export function renderPlacesList() {
   if (!host) return;
   const list = allPlaces();
   if (!list.length) {
-    host.innerHTML =
-      `<p class="muted">Aucun lieu.</p>`;
+    host.innerHTML = emptyState("pin", "Aucun lieu.");
     return;
   }
   host.innerHTML = list
     .map(
-      (p) => `<div class="place-row" data-place="${p.id}">
-        <span class="place-row-pin">${PIN_SVG}</span>
-        <button type="button" class="place-row-main">
-          <span class="place-row-name">${escapeHtml(p.name)}</span>
-          <span class="place-row-meta">${escapeHtml(metaOf(p) || decimals(p.lat, p.lon))}</span>
+      (p) => `<div class="row place-row" data-place="${p.id}">
+        <span class="row-ic">${icon("pin")}</span>
+        <button type="button" class="row-main place-row-main">${escapeHtml(p.name)}
+          <span class="row-sub">${escapeHtml(metaOf(p) || decimals(p.lat, p.lon))}</span>
         </button>
-        <button type="button" class="place-row-del btn-ghost btn-ghost-danger" aria-label="Supprimer ${escapeHtml(p.name)}">✕</button>
+        <button type="button" class="icon-btn place-row-del" title="Supprimer" aria-label="Supprimer ${escapeHtml(p.name)}">${icon("trash")}</button>
       </div>`
     )
     .join("");
@@ -383,8 +385,9 @@ export function initPlaces() {
     openSheet({ lat: lngLat.lat, lon: lngLat.lng });
   });
 
+  setTapHandler(() => { if (sheet) closeSheet(); });
+
   el("place-close")?.addEventListener("click", closeSheet);
-  el("place-scrim")?.addEventListener("click", closeSheet);
   el("place-save")?.addEventListener("click", savePlace);
   el("place-del")?.addEventListener("click", deleteSheetPlace);
   el("place-name")?.addEventListener("input", onNameInput);
@@ -397,14 +400,10 @@ export function initPlaces() {
     const btn = el("place-copy");
     try {
       await navigator.clipboard.writeText(decimals(sheet.lat, sheet.lon));
-      btn.textContent = "✓ Copié";
+      btn.textContent = "Copié";
     } catch {
-      btn.textContent = "Copie impossible";
+      btn.textContent = "Échec";
     }
     setTimeout(() => (btn.textContent = "Copier"), 1500);
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !el("place-sheet")?.classList.contains("hidden")) closeSheet();
   });
 }

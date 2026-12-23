@@ -11,11 +11,13 @@ Outil de randonnée personnel (mono-utilisateur, pas de social) : découvrir et 
 - Déploiement : GitHub Pages via `git push` (HTTPS requis pour géoloc et wake-lock).
 
 ## Architecture
-- `index.html` — structure, onglets Accueil / Carte / Itinéraires / Réglages + Sécurité.
-- `css/style.css` — tout le style.
+- `index.html` — structure : Carte / Mes randos / Sécurité, réglages derrière un bouton.
+- `css/style.css` — tout le style, en 13 sections (jetons d'abord, ordinateur et thème clair à la fin). Seule source de vérité : aucune taille, ombre ni marge écrite ailleurs.
+- `js/panels.js` — **un seul volet à la fois sur la carte** : tout volet s'ouvre par `openPanel`, les calques par `openOver` ; il mesure aussi la place prise en bas (`--dock-h`) et les marges de cadrage (`mapInsets`). `js/sheet.js` : la feuille glissante. `js/modal.js` : les boîtes (`showModal`, `askModal`). `js/overlay.js` : retour matériel et Échap.
 - `js/` — logique (découpage en modules ES prévu au sprint S1, voir ROADMAP.md).
 - `js/map.js` — carte **MapLibre GL JS** (CDN, sans clé) : table de sources `TILE_TEMPLATES`, calques, tracés, POI. Leaflet a été retiré de la carte principale en juillet 2026 ; ne pas proposer d'API Leaflet ici.
 - `js/places.js` — **lieux épinglés** : appui long / clic droit → punaise + feuille (nom par géocodage inverse, altitude, coordonnées) → store IndexedDB `places`. Distinct des repères de terrain (`fieldmarks.js`, indexés PAR TRACÉ) et des POI Overpass (donnée publique).
+- **Petites cartes** (`createFicheMap` : fiche, plein écran, bilan, import, 3D) : elles partent directement sur le tracé (`view: trackView(…)`, sinon MapLibre charge d'abord le monde entier) et le dessinent sur `style.load`, jamais sur `load`, qui attend toutes les images.
 - `js/fiche3d.js` — vue 3D de fiche, **carte MapLibre inclinée** (DEM Terrarium, texture Esri). Remplace l'ancien `viewer3d.js` Three.js, supprimé.
 - `js/session.js` — au rafraîchissement on reste où l'on était : tout nouvel écran à restaurer s'y déclare (relevé + reprise), sans pousser une deuxième entrée d'historique.
 - Stockage : localStorage clés `sr-*` pour les petites préférences ; **IndexedDB pour tout objet volumineux** (tracés sauvegardés, tuiles offline) — localStorage plafonne à ~5 Mo.
@@ -37,7 +39,9 @@ Outil de randonnée personnel (mono-utilisateur, pas de social) : découvrir et 
 
 ## Identité graphique & UX — v3 (choix utilisateur, 23/12/2026, ne pas dévier)
 Sobre et professionnel, inspiration OpenAI : **noir, blanc, nuances de gris, avec de la texture**. Le thème noir et rouge de la v2 est abandonné.
-- **Fond noir travaillé** (#050505) : grain (`assets/grain.svg`) et courbes de niveau (`assets/contours.svg`) sur les surfaces pleines, jamais par-dessus la carte.
+- **Fond noir travaillé : halos et grain** *(demande du propriétaire)*. Écrans pleins : un anneau de lumière dans le coin du titre et deux halos ; volets, menus, bulles : un halo dans l'angle. Jetons `--glow`, `--glow-2`, `--ring`, `--float`, intensité `--lum`. Le grain (`assets/grain.png`, tuile de 240 px) est fondu en « overlay » : il ne se voit que dans la lumière, le noir reste noir. `--grain` est toujours le PREMIER calque d'un fond, avec `background-blend-mode: var(--grain-on)`. Jamais par-dessus la carte.
+- **Volets : fondu noir, jamais une boîte grise.** Au téléphone, `.sheet::before` se fond dans la carte ; à l'ordinateur, une même carte de verre noir pour tous. Deux volets ne se recouvrent jamais.
+- **Primal et la visionneuse restent noirs** dans les deux thèmes (le bloc de couleurs s'applique aussi à `.primal-hud` et `.viewer`).
 - **Un outil, pas un conseiller** : données et actions, aucun conseil ni texte d'explication *(demande du propriétaire, 23/12/2026)*.
 - **Aucune couleur d'accent** : action primaire = aplat blanc en pilule, texte noir (`--accent` / `--on-accent`) ; alerte = inversion. Seule exception : le rouge `--danger`, réservé au secours et au danger. Pas de vert.
 - **Cartes en couleur** *(choix du propriétaire, 23/12/2026)* : fonds d'origine partout (carte, fiche, plein écran, 3D, navigation), quel que soit le thème — ni désaturation, ni inversion, ni bouton gris. Tracé magenta liseré blanc (`TRACK_COLOR`, même teinte que `--trail` pour la position) : seule couleur propre à l'appli, réservée à la carte.
@@ -54,7 +58,8 @@ Sobre et professionnel, inspiration OpenAI : **noir, blanc, nuances de gris, ave
 - **L'aplat blanc est rare** : un seul par écran (l'action primaire), plus l'état actif et l'alerte.
 - **Textes externes** (OSM, lien de partage, GPX, synchro, saisie) : toujours `esc()` de `js/escape.js` avant tout `innerHTML`.
 - **Aucun encadré 1px autour d'un contrôle.** Un séparateur INTERNE de liste est permis : filet `--hairline` posé en `box-shadow: inset`, jamais en `border`.
-- **Jetons** : `--elev-1/2/3` (posé / flottant / modal), `--fs-micro|sm|base|md|lg`, `--ease` + `--dur-1|2`, `--safe-t`/`--safe-b` (encoches). Aucune ombre ni taille de texte écrite à la main.
+- **Jetons** : espaces `--sp-1…6` (4, 8, 12, 16, 24, 32) et `--gutter`, LA marge de l'appli ; sept tailles de texte `--fs-micro|sm|base|lg|xl|2xl|num` (12, 13, 15, 17, 20, 28, 44) ; `--ctl` (48) pour tout ce qui se touche, `--ctl-xl` (56) sur le terrain ; `--elev-1/2/3`, `--ease` + `--dur-1|2`, `--safe-t`/`--safe-b` (encoches). Aucune ombre, marge ni taille écrite à la main.
+- **Composants** : `.btn` (`-primary`, `-sm`, `-round`, `-block`), `.icon-btn`, `.row` (`-ic`, `-main`, `-sub`), `.actions` (boutons côte à côte, même hauteur), `.panel-head`, `.section-head`, `.stats`, `.segment`, `.chip`, `.sheet` + `.sheet-scroll`. Un nouvel écran s'assemble avec eux.
 - **Champs et curseurs** : les primitives `:where(select, input…)` et `input[type=range]` habillent tout par défaut, à specificité **zéro** — un composant qui a son propre habillage (recherche de carte, planificateur) le garde sans avoir à surenchérir. *(Piège : en sélecteurs d'éléments, elles gagnaient par ordre et un champ replié à `width: 0` conservait son rembourrage.)*
 - **Pictogrammes : `js/icons.js`**, grille 24, `currentColor`, classe `.ic` — jamais d'emoji dans l'interface (le système d'exploitation les dessine, la charte n'a pas la main). Les emojis des messages SORTANTS (SMS, WhatsApp, ntfy) restent. Écran vide = `emptyState(nom, texte)`.
 

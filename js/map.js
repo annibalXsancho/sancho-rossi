@@ -5,7 +5,7 @@
 // (Leaflet retiré). Le sprint C ajoute le relief 3D togglable (raster-dem Terrarium).
 import { icon } from "./icons.js";
 import { esc } from "./escape.js";
-import { state, trackOf } from "./state.js";
+import { state, trackOf, getTrail } from "./state.js";
 import { overpassFetch } from "./api.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
@@ -14,9 +14,12 @@ import { planner, plannerMapClick, plannerCanvasClick } from "./planner.js";
 import { loops, setStart as setLoopStart } from "./loops.js";
 import { renderList } from "./trails.js";
 import { renderDetail } from "./detail.js";
-import { startCompass, stopCompass, shortestRotate } from "./compass.js";
+import { startCompass, shortestRotate } from "./compass.js";
 import { savePos } from "./security.js";
 import { openCompassView, initCompassView } from "./compassview.js";
+import { openPanel, closePanel, openOver, closeOver, isOver, mapInsets } from "./panels.js";
+import { isPhone } from "./sheet.js";
+import { fmtKm } from "./metrics.js";
 
 // ---------- Description des calques (source unique) ----------
 // Une entrée décrit tout ce qu'un calque a besoin d'exposer : URL modèle, sous-domaines,
@@ -55,7 +58,7 @@ export const TILE_TEMPLATES = {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
     maxZoom: 19,
     op: 100,
-    attribution: "Tiles &copy; Esri — Maxar, Earthstar Geographics",
+    attribution: '<a href="https://www.esri.com">&copy; Esri, Maxar, Earthstar</a>',
   },
   sombre: {
     // Pas de `{r}` (retina) : sous Leaflet la carte demandait `{y}{r}.png` → `@2x.png` sur
@@ -71,13 +74,13 @@ export const TILE_TEMPLATES = {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}",
     maxZoom: 13,
     op: 100,
-    attribution: "Esri World Terrain",
+    attribution: '<a href="https://www.esri.com">&copy; Esri</a>',
   },
   hillshade: {
     url: "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
     maxZoom: 16,
     op: 45,
-    attribution: "Esri World Hillshade",
+    attribution: '<a href="https://www.esri.com">&copy; Esri</a>',
   },
   trails: {
     url: "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png",
@@ -473,7 +476,9 @@ export function whenMapReady(fn) {
   if (styleReady) fn();
   else pending.push(fn);
 }
-map.on("load", () => {
+// « style.load » et non « load » : ce dernier attend toutes les tuiles. Avec peu de réseau, le
+// tracé et les repères n'apparaissaient qu'après elles.
+map.once("style.load", () => {
   styleReady = true;
   pending.splice(0).forEach((fn) => fn());
 });
@@ -505,10 +510,9 @@ export const boundsContain = (bounds, latlon) => bounds.contains(toLngLat(latlon
 // Zoom courant en échelle PROJET (256 px), comparable aux seuils historiques.
 export const mapZoom = () => map.getZoom() + ZOOM_OFFSET;
 
-// Cadrage acceptant les options en échelle projet (maxZoom) et un padding uniforme ou
-// détaillé {top,right,bottom,left}, comme le faisait fitBounds côté Leaflet.
+// Cadrage en échelle projet (maxZoom), à l'écart de tout ce qui recouvre la carte.
 export function fitBoundsL(bounds, opts = {}) {
-  const { maxZoom, padding = 0, ...rest } = opts;
+  const { maxZoom, padding = mapInsets(), ...rest } = opts;
   map.fitBounds(bounds, {
     padding,
     ...(maxZoom != null ? { maxZoom: maxZoom - ZOOM_OFFSET } : {}),
@@ -516,9 +520,12 @@ export function fitBoundsL(bounds, opts = {}) {
   });
 }
 
+// Le point visé arrive au milieu de ce que les volets laissent de la carte.
 export function flyToL(lat, lon, zoom, opts = {}) {
+  const m = mapInsets();
   map.flyTo({
     center: [lon, lat],
+    offset: [(m.left - m.right) / 2, (m.top - m.bottom) / 2],
     ...(zoom != null ? { zoom: zoom - ZOOM_OFFSET } : {}),
     ...opts,
   });
@@ -719,7 +726,14 @@ const rasterSpec = (name) => {
   };
 };
 
-export function createFicheMap(container, { inert = false, attribution = false, layer = "topo", maxPitch, stack = false } = {}) {
+/** Cadre de départ sur un tracé. Sans lui, MapLibre charge d'abord le monde entier. */
+export function trackView(latlngs, padding) {
+  const pts = toLines(latlngs || []).flat();
+  return pts.length ? { bounds: boundsOfLngLat(pts), fitBoundsOptions: { padding } } : {};
+}
+
+/** `view` : cadre de départ (trackView, ou une caméra { center, zoom, bearing, pitch }). */
+export function createFicheMap(container, { inert = false, attribution = false, layer = "topo", maxPitch, stack = false, view = {} } = {}) {
   const base = TILE_TEMPLATES[layer] ? layer : "topo";
   const sources = {};
   const layers = [];
@@ -770,6 +784,7 @@ export function createFicheMap(container, { inert = false, attribution = false, 
     ...(maxPitch != null ? { maxPitch } : {}),
     refreshExpiredTiles: false,
     style: { version: 8, glyphs: NAMES_GLYPHS, sources, layers },
+    ...view,
   });
   if (inert) {
     m.dragPan.disable();
@@ -880,8 +895,6 @@ export function applyLayer(name) {
     if (cb) cb.checked = cfg.on;
     const op = row.querySelector(".layer-op");
     if (op) op.value = cfg.op;
-    const ov = row.querySelector(".op-val");
-    if (ov) ov.textContent = `${cfg.op}%`;
   });
   // Groupe exclusif (Météo) : allumer un calque y éteint ses voisins. La récursion
   // s'arrête d'elle-même — les voisins sont éteints, et ce bloc ne s'exécute qu'à
@@ -923,39 +936,47 @@ const svgIcon = (key) =>
 const GROUPS_KEY = "sr-lp-closed";
 const closedGroups = new Set(JSON.parse(localStorage.getItem(GROUPS_KEY) || "[]"));
 
-function baseCard(name) {
+const opacity = (name) => {
   const m = LAYER_META[name];
-  const cfg = layersConfig[name];
-  return `<div class="layer-card" data-layer="${name}">
+  return `<input type="range" class="layer-op" min="${m.min}" max="100" value="${layersConfig[name].op}" aria-label="Opacité ${m.label}" />`;
+};
+
+function baseCard(name, attr = "data-layer", slider = opacity(name)) {
+  const m = LAYER_META[name];
+  return `<div class="layer-card" ${attr}="${name}">
       <div class="layer-thumb" role="button" tabindex="0" aria-label="${m.label}" style="background-image:url('${m.thumb}')">
-        <span class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span>
+        <span class="layer-check">${icon("check")}</span>
       </div>
       <div class="layer-card-name">${m.short}</div>
-      <input type="range" class="layer-op" min="${m.min}" max="100" value="${cfg.op}" aria-label="Opacité ${m.label}" />
+      ${slider}
     </div>`;
 }
 
-function overlayRow(name) {
+function overlayRow(name, attr = "data-layer", slider = opacity(name)) {
   const m = LAYER_META[name];
-  const cfg = layersConfig[name];
-  return `<div class="overlay-row" data-layer="${name}">
-      <span class="lp-ic">${svgIcon(m.icon)}</span>
-      <span class="overlay-name">${m.label}${
-        m.hint ? `<em class="overlay-hint" data-hint="${name}" hidden>${m.hint}</em>` : ""
+  return `<div class="row overlay-row" ${attr}="${name}">
+      <span class="row-ic">${svgIcon(m.icon)}</span>
+      <span class="row-main">${m.label}${
+        m.hint ? `<em class="row-sub" ${attr === "data-layer" ? `data-hint="${name}"` : ""} hidden>${m.hint}</em>` : ""
       }</span>
       <label class="switch"><input type="checkbox" aria-label="${m.label}" /><span class="slider-sw"></span></label>
-      <input type="range" class="layer-op" min="${m.min}" max="100" value="${cfg.op}" aria-label="Opacité ${m.label}" />
+      ${slider}
     </div>`;
 }
 
 function poiRow(kind) {
   const m = POI_META[kind];
-  return `<div class="overlay-row poi" data-poi="${kind}">
-      <span class="lp-ic">${svgIcon(m.icon)}</span>
-      <span class="overlay-name">${m.label}</span>
+  return `<div class="row overlay-row poi" data-poi="${kind}">
+      <span class="row-ic">${svgIcon(m.icon)}</span>
+      <span class="row-main">${m.label}</span>
       <label class="switch"><input type="checkbox" aria-label="${m.label}" /><span class="slider-sw"></span></label>
     </div>`;
 }
+
+/** Le même sélecteur, réduit aux calques des cartes de fiche (détail câblé dans detail.js). */
+export const ficheLayersHTML = () => `
+  <div class="layer-cards">${FICHE_BASES.map((n) => baseCard(n, "data-fmbase", "")).join("")}</div>
+  <div class="overlay-list">${FICHE_OVERLAYS.map((n) => overlayRow(n, "data-fmov", "")).join("")}</div>`;
 
 export function buildLayersPanel(host) {
   if (!host) return;
@@ -963,15 +984,14 @@ export function buildLayersPanel(host) {
     .map((g) => {
       const body =
         g.kind === "base"
-          ? `<div class="layer-cards">${g.items.map(baseCard).join("")}</div>`
+          ? `<div class="layer-cards">${g.items.map((n) => baseCard(n)).join("")}</div>`
           : `<div class="overlay-list">${g.items
-              .map(g.kind === "poi" ? poiRow : overlayRow)
+              .map((n) => (g.kind === "poi" ? poiRow(n) : overlayRow(n)))
               .join("")}</div>`;
       const closed = closedGroups.has(g.id);
       return `<section class="lp-group${closed ? " closed" : ""}" data-group="${g.id}">
         <button class="lp-head" type="button" aria-expanded="${!closed}" aria-controls="lp-body-${g.id}">
-          <span class="eyebrow">${g.label}</span>
-          <svg class="lp-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+          <span>${g.label}</span>${icon("chevron", "ic lp-chev")}
         </button>
         <div class="lp-body" id="lp-body-${g.id}">${body}</div>
       </section>`;
@@ -1104,20 +1124,22 @@ async function refreshPoi(kind) {
       // Planificateur ouvert : un point d'intérêt cliqué devient un point de passage
       // (ou un repère nommé d'après le POI, si le mode annotation est armé)
       marker.getElement().addEventListener("click", (ev) => {
-        if (!planner.active) return;
+        if (!planner.active || inNav()) return;
         ev.stopPropagation();
         marker.getPopup()?.remove();
         plannerMapClick({ lat, lng: lon }, def.label(tags));
       });
       st.group.add(marker);
     });
-    poiHint.textContent = `${elements.length} point(s) chargé(s) sur la zone affichée.`;
+    poiHint.textContent = `${elements.length} point${elements.length > 1 ? "s" : ""} sur la zone affichée.`;
   } catch (err) {
     poiHint.textContent = `Chargement impossible (${err.message}).`;
   } finally {
     st.loading = false;
   }
 }
+
+const inNav = () => document.body.classList.contains("nav-active");
 
 // ---- Marqueurs de tracés + survol ----
 export const markers = new Map();
@@ -1145,7 +1167,7 @@ function hoverCardHTML(trail) {
       <div class="hover-photo" style="${url ? `background-image:url('${url}')` : `background-image:${trail.gradient}`}"></div>
       <div class="hover-body">
         <div class="hover-title">${esc(trail.name)}</div>
-        <div class="hover-meta">${esc(trail.distance)} km${gain ? ` · ${Math.round(gain)} m D+` : ""} · ${esc(trail.duration)}${trail.bivouac ? " · bivouac" : ""}</div>
+        <div class="hover-meta">${fmtKm(trail.distance)} km${gain ? ` · ${Math.round(gain)} m D+` : ""} · ${esc(trail.duration)}${trail.bivouac ? " · bivouac" : ""}</div>
       </div>
     </div>`;
 }
@@ -1200,6 +1222,7 @@ export function addMarker(trail) {
   el.addEventListener("click", (ev) => {
     // Sans cela le clic atteindrait la carte, qui poserait un point de passage en plus.
     ev.stopPropagation();
+    if (inNav()) return; // on suit un tracé : en ouvrir un autre n'a pas de sens ici
     hideHoverCard();
     hoverTrack?.remove();
     hoverTrack = null;
@@ -1207,6 +1230,7 @@ export function addMarker(trail) {
       plannerMapClick({ lat: trail.center[0], lng: trail.center[1] }, trail.name);
       return;
     }
+    if (loops.active) { setLoopStart({ lat: trail.center[0], lng: trail.center[1] }); return; }
     showPreview(trail);
   });
 
@@ -1218,36 +1242,40 @@ const accessCache = new Map();
 
 let previewTrail = null;
 
-export function hidePreview() {
+export function closePreview() {
+  if (!previewTrail) return;
   previewTrail = null;
   document.getElementById("trail-preview").classList.add("hidden");
+  closePanel("apercu");
+  state.selectedId = null;
+  clearActiveTrack();
+  renderList();
 }
 
-// Ancre la carte de prévisualisation juste à côté du marqueur cliqué (desktop).
-// Sur mobile (≤700 px) on garde la bottom-sheet définie en CSS.
+/** Au retour d'une fiche : l'aperçu resté dessous reprend la main, sinon le tracé s'efface. */
+export function restorePreview() {
+  const t = previewTrail && getTrail(previewTrail.id);
+  if (!t) closePreview();
+  state.selectedId = t?.id ?? null;
+  if (t) drawActiveTrack(t); else clearActiveTrack();
+}
+
+// Sur ordinateur, la carte de prévisualisation se pose à côté du marqueur touché, sans jamais
+// recouvrir le volet de gauche ; sur téléphone c'est une feuille du bas, comme les autres.
 function positionPreview(trail) {
   const el = document.getElementById("trail-preview");
-  if (window.innerWidth < 700) {
-    el.classList.remove("anchored", "preview-below");
-    el.style.left = el.style.top = el.style.bottom = "";
-    return;
-  }
-  el.classList.add("anchored");
+  const phone = isPhone();
+  el.classList.toggle("anchored", !phone);
+  if (phone) { el.style.left = el.style.top = ""; return; }
+  const box = document.getElementById("map");
   const pt = map.project([trail.center[1], trail.center[0]]);
-  const canvas = map.getCanvas();
-  const size = { x: canvas.clientWidth, y: canvas.clientHeight };
-  const w = el.offsetWidth || 320;
-  const h = el.offsetHeight || 200;
-  const gap = 16;
-  const left = Math.max(8, Math.min(pt.x - w / 2, size.x - w - 8));
-  let top = pt.y - h - gap;              // au-dessus du point par défaut
-  const below = top < 8;
-  if (below) top = pt.y + gap;           // pas la place au-dessus → en dessous
-  top = Math.min(top, size.y - h - 8);
-  el.style.left = `${left}px`;
-  el.style.top = `${top}px`;
-  el.style.bottom = "auto";
-  el.classList.toggle("preview-below", below);
+  const x = pt.x + box.offsetLeft, y = pt.y + box.offsetTop;
+  const view = el.offsetParent || box;
+  const w = el.offsetWidth, h = el.offsetHeight, gap = 16;
+  const minLeft = mapInsets().left - gap;
+  const above = y - h - gap;
+  el.style.left = `${Math.max(minLeft, Math.min(x - w / 2, view.clientWidth - w - 88))}px`;
+  el.style.top = `${Math.max(gap, Math.min(above < gap ? y + gap : above, view.clientHeight - h - gap))}px`;
 }
 
 async function fetchAccess(trail, el) {
@@ -1274,26 +1302,33 @@ async function fetchAccess(trail, el) {
     }
   }
   const a = accessCache.get(key);
-  el.innerHTML = `${icon("road")} <strong>${a.km} km</strong> · ${Math.floor(a.min / 60)} h ${String(a.min % 60).padStart(2, "0")} de route depuis ma position`;
+  el.innerHTML = `${icon("road")}<span>${a.km} km · ${Math.floor(a.min / 60)} h ${String(a.min % 60).padStart(2, "0")} de route</span>`;
 }
 
-export function showPreview(trail) {
+export function showPreview(trail, { fit = false } = {}) {
+  if (!openPanel("apercu", closePreview)) return;
+  previewTrail = trail;
   state.selectedId = trail.id;
   drawActiveTrack(trail);
   renderList();
 
   const gain = trail.elevationGain ?? state.elev[trail.id]?.gain;
-  document.getElementById("preview-photo").style.cssText = photoStyle(trail);
+  const photo = document.getElementById("preview-photo");
+  photo.classList.toggle("hidden", !photoOf(trail));
+  photo.style.cssText = photoStyle(trail);
   document.getElementById("preview-title").textContent = trail.name;
-  document.getElementById("preview-meta").innerHTML =
-    `<strong>${esc(trail.distance)} km</strong> · ${gain ? `${Math.round(gain)} m D+ · ` : ""}` +
-    `<span class="preview-type">${esc(trail.type)}</span> · ${esc(trail.duration)}${trail.bivouac ? " · bivouac" : ""}`;
+  document.getElementById("preview-meta").textContent = [
+    `${fmtKm(trail.distance)} km`,
+    gain ? `${Math.round(gain).toLocaleString("fr-FR")} m D+` : "",
+    trail.duration !== "—" ? trail.duration : "",
+    trail.bivouac ? "bivouac" : "",
+  ].filter(Boolean).join(" · ");
 
   const accessEl = document.getElementById("preview-access");
   if (state.lastPos) {
     fetchAccess(trail, accessEl);
   } else {
-    accessEl.innerHTML = `<button class="btn" id="preview-locate"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.1 7-11a7 7 0 1 0-14 0c0 4.9 7 11 7 11z"/><circle cx="12" cy="10" r="2.6"/></svg> Distance depuis ma position</button>`;
+    accessEl.innerHTML = `<button type="button" class="btn btn-sm" id="preview-locate">${icon("road")}Temps de route</button>`;
     accessEl.querySelector("#preview-locate").addEventListener("click", () => {
       navigator.geolocation?.getCurrentPosition(
         (pos) => { savePos(pos); fetchAccess(trail, accessEl); },
@@ -1301,9 +1336,9 @@ export function showPreview(trail) {
       );
     });
   }
-  const previewEl = document.getElementById("trail-preview");
-  previewEl.classList.remove("hidden");
-  previewTrail = trail;
+  document.getElementById("trail-preview").classList.remove("hidden");
+  // Après l'affichage de l'onglet : la carte a besoin de sa taille pour cadrer.
+  if (fit) setTimeout(() => fitBoundsL(activeTrack?.getBounds(), { maxZoom: 14 }), 100);
   positionPreview(trail);
 }
 
@@ -1318,6 +1353,8 @@ export function showPreview(trail) {
 // elle est absorbée par la feuille du point épinglé, qui affiche décimal + DMS et copie.)
 let longPressHandler = null;
 let pinHandler = null;
+let tapHandler = null; // toucher la carte à côté : la feuille du point épinglé se referme
+export function setTapHandler(fn) { tapHandler = fn; }
 export function setLongPress(fn) { longPressHandler = fn || null; }
 export function setPinHandler(fn) { pinHandler = fn || null; }
 const onLongPressPoint = (lngLat) => (longPressHandler || pinHandler)?.(lngLat);
@@ -1367,7 +1404,7 @@ function niceDistance(meters) {
 }
 
 const formatDistance = (m) =>
-  m >= 1000 ? `${+(m / 1000).toFixed(m % 1000 ? 1 : 0)} km` : `${Math.round(m)} m`;
+  m >= 1000 ? `${fmtKm(m / 1000)} km` : `${Math.round(m)} m`;
 
 function initScale() {
   const host = document.getElementById("map-scale");
@@ -1546,10 +1583,19 @@ export function set3D(on) {
   btn?.setAttribute("aria-pressed", on ? "true" : "false");
 }
 
+// Le sélecteur de calques passe par-dessus le volet en place : on change de fond sans
+// quitter l'itinéraire qu'on dessine. Ouvert depuis la carte comme depuis la navigation.
+export function toggleLayers() {
+  if (isOver("calques")) { closeOver(); return; }
+  const panel = document.getElementById("layers-panel");
+  panel.classList.remove("hidden");
+  openOver("calques", () => panel.classList.add("hidden"));
+}
+
 export function initMap() {
   // Pas de NavigationControl : les boutons +/− sont retirés (pincement / molette suffisent) ;
   // la boussole a son propre bouton (#btn-compass). Seule l'attribution OSM reste (obligatoire).
-  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-right");
   // Relief 3D : incliner franchement (défaut MapLibre plafonné à 60°) donne la vue rasante
   // qui fait lire une vallée.
   map.setMaxPitch(80);
@@ -1559,19 +1605,10 @@ export function initMap() {
 
   document.getElementById("btn-3d")?.addEventListener("click", () => set3D(!terrain3d));
 
-  const layersControl = document.getElementById("layers-control");
-  const layersPanel = document.getElementById("layers-panel");
   // Le panneau est généré AVANT le câblage ci-dessous, qui interroge le DOM qu'il produit.
   buildLayersPanel(document.getElementById("lp-groups"));
-  // Équivalent de L.DomEvent.disableClickPropagation : la pile de contrôles est du DOM
-  // posé au-dessus du canvas, ses clics et molettes ne doivent pas piloter la carte.
-  ["click", "dblclick", "mousedown", "pointerdown", "wheel", "touchstart"].forEach((ev) =>
-    layersControl.addEventListener(ev, (e) => e.stopPropagation())
-  );
-
-  document.getElementById("layers-toggle").addEventListener("click", () =>
-    layersPanel.classList.toggle("hidden")
-  );
+  document.getElementById("layers-toggle").addEventListener("click", toggleLayers);
+  document.getElementById("layers-close").addEventListener("click", closeOver);
 
   // Cartes-aperçu (fonds) : le clic sur la vignette bascule le calque ; le curseur règle
   // l'opacité (isolé du clic pour ne pas re-basculer la carte). Sur-agrandissement inchangé.
@@ -1626,9 +1663,7 @@ export function initMap() {
 
   // La prévisualisation reste collée à son marqueur pendant les déplacements de carte
   map.on("move", () => {
-    if (previewTrail && !document.getElementById("trail-preview").classList.contains("hidden")) {
-      positionPreview(previewTrail);
-    }
+    if (previewTrail && !isPhone()) positionPreview(previewTrail);
   });
 
   // ---- Bouton de localisation ----
@@ -1679,28 +1714,26 @@ export function initMap() {
   document.getElementById("btn-locate").addEventListener("click", runLocate);
 
   // Clic sur la carte : point de passage si le planificateur est ouvert, départ de
-  // boucle si le générateur l'est, sinon referme les calques
+  // boucle si le générateur l'est, sinon referme l'aperçu.
   map.on("click", (e) => {
+    // Les calques se referment au premier toucher, sans poser de point dessous.
+    if (isOver("calques")) { closeOver(); return; }
     // En navigation, un tap carte ne modifie ni brouillon ni boucle (masqués).
-    if (document.body.classList.contains("nav-active")) { layersPanel.classList.add("hidden"); return; }
+    if (document.body.classList.contains("nav-active")) return;
     // Clic sur le canevas : le planificateur décide seul entre poser un point en bout de
     // course et INSÉRER sur le tracé (hit-test de la couche de tracé), d'où le passage de
     // l'événement entier — `e.point` sert au queryRenderedFeatures.
     if (planner.active) { plannerCanvasClick(e); return; }
     if (loops.active) { setLoopStart(e.lngLat); return; }
-    layersPanel.classList.add("hidden");
+    closePreview();
+    tapHandler?.();
   });
 
   // Clic droit (desktop) / appui long (mobile) : épingle le point pointé
   map.on("contextmenu", (e) => onLongPressPoint(e.lngLat));
   enableLongPress(onLongPressPoint);
 
-  document.getElementById("preview-close").addEventListener("click", () => {
-    hidePreview();
-    state.selectedId = null;
-    clearActiveTrack();
-    renderList();
-  });
+  document.getElementById("preview-close").addEventListener("click", closePreview);
 
   document.getElementById("preview-open").addEventListener("click", () => {
     if (state.selectedId) renderDetail(state.selectedId);

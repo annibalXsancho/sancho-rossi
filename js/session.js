@@ -6,7 +6,8 @@
 // relancement de l'app installée.
 import { state, getTrail } from "./state.js";
 import { switchTab, getBeforeSettings } from "./ui.js";
-import { getDetailId, renderDetail, fullMapState, openFullMap, selfBack } from "./detail.js";
+import { getDetailId, renderDetail, fullMapState, openFullMap } from "./detail.js";
+import { dropEntries, dropOrphan } from "./overlay.js";
 import { departState, openDepart } from "./depart.js";
 import { selectTrail } from "./trails.js";
 import { getBilanId, openBilan } from "./bilan.js";
@@ -119,9 +120,7 @@ export function restoreSession() {
   if (s?.bilan && getOuting(s.bilan)) { openBilan(s.bilan, { restore: true }); depth = 1; }
   // Après un rafraîchissement l'historique est conservé : les entrées en trop (écran non
   // restauré) sont dépilées, sinon « retour » ne ferait rien.
-  const h = history.state;
-  const excess = (h?.srFullmap || h?.srDepart ? 2 : h?.srDetail || h?.srBilan ? 1 : 0) - depth;
-  if (excess > 0) selfBack(-excess);
+  dropEntries((h) => Math.max(0, (h?.srFullmap || h?.srDepart ? 2 : h?.srDetail || h?.srBilan ? 1 : 0) - depth));
 
   if (s?.map3d) $("#btn-3d")?.click();
   for (const kind of s?.poi || []) {
@@ -140,5 +139,6 @@ export function restoreSession() {
   // Rafraîchi sur « Vous êtes rentré ? » : la question revient, puis le bilan.
   if (s?.returned && getOuting(s.returned)) offerReturned(() => openBilan(s.returned), s.returned);
   if (s?.media) openMedia(s.media).catch(() => {});
+  dropOrphan();
   restoreScroll(s?.scroll);
 }

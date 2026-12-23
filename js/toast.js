@@ -1,9 +1,6 @@
-// Sancho Rossi — toasts (S10 Robustesse)
-// Remplace les alert() natifs (bloquants, hors identité) par des notifications discrètes à
-// l'esthétique de l'app : nuances de noir translucides, liseré rouge en cas d'erreur, angles
-// vifs, entrée/sortie ease-out. Les vraies décisions oui/non (reset, téléchargement de pack)
-// gardent un confirm() natif — un toast n'est PAS une porte de décision.
-// Host ancré en bas, au-dessus de la tab-nav en mobile (jamais un bouton flottant bas d'écran).
+// Sancho Rossi — messages brefs, posés sous la barre du haut : ils ne couvrent jamais une
+// action. Une vraie décision oui/non garde un confirm() natif.
+import { icon } from "./icons.js";
 
 const DEFAULT_MS = 4200;
 
@@ -42,7 +39,7 @@ export function toast(message, { type = "info", duration = DEFAULT_MS, action = 
   close.className = "toast__close";
   close.type = "button";
   close.setAttribute("aria-label", "Fermer");
-  close.textContent = "✕";
+  close.innerHTML = icon("close");
 
   el.append(msg);
   if (action) {

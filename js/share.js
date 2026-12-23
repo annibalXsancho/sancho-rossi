@@ -14,11 +14,12 @@
 //     pour un tracé qui n'a pas de points de passage à re-router.
 // La pleine fidélité, dans tous les cas, passe par le GPX joint (Web Share) ou
 // téléchargé. Ce partage sert aussi de pont entre mes propres appareils (tél ⇄ Mac).
+import { showModal, hideModal } from "./modal.js";
 import { state, trackDistanceKm } from "./state.js";
 import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { brouterRoute } from "./brouter.js";
-import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
+import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm, sacRating } from "./metrics.js";
 import { trailToGPX, renderAll, selectTrail } from "./trails.js";
 import { addMarker } from "./map.js";
 import { switchTab } from "./ui.js";
@@ -148,7 +149,7 @@ async function doImport(payload) {
     renderAll();
     switchTab("carte");
     selectTrail(trail.id);
-    toast(`« ${trail.name} » importé dans Mes itinéraires.`, { type: "success" });
+    toast(`« ${trail.name} » importé dans Mes randos.`, { type: "success" });
   } catch (err) {
     toast(`Import impossible : ${err.message || err}.`, { type: "error" });
   }
@@ -174,21 +175,16 @@ function showImportModal(payload) {
   if (!modal) return;
   const poiCount = payload.pois?.length || 0;
   const distLabel = payload.mo === "w"
-    ? "Distance calculée après import (re-routage sur les sentiers)."
-    : `${trackDistanceKm(decodePolyline(payload.p)).toFixed(1)} km (tracé simplifié pour le partage).`;
+    ? "Distance calculée à l'import"
+    : `${fmtKm(trackDistanceKm(decodePolyline(payload.p)))} km, tracé simplifié`;
   modal.querySelector("#share-import-name").textContent = payload.n || "Itinéraire partagé";
   modal.querySelector("#share-import-meta").textContent =
-    distLabel + (poiCount ? ` ${poiCount} repère${poiCount > 1 ? "s" : ""}.` : "");
-  modal.classList.remove("hidden");
-
-  const close = () => modal.classList.add("hidden");
-  modal.querySelector("#share-import-cancel").addEventListener("click", close, { once: true });
-  modal.querySelector("#share-import-cancel-2").addEventListener("click", close, { once: true });
-  modal.addEventListener("click", (e) => { if (e.target === modal) close(); }, { once: true });
-  modal.querySelector("#share-import-confirm").addEventListener("click", async () => {
-    close();
-    await doImport(payload);
-  }, { once: true });
+    distLabel + (poiCount ? ` · ${poiCount} repère${poiCount > 1 ? "s" : ""}` : "");
+  modal.querySelector("#share-import-confirm").onclick = () => {
+    hideModal("partage");
+    doImport(payload);
+  };
+  showModal(modal, "partage");
 }
 
 // Point d'entrée boot (main.js) : lien de partage détecté → modale de confirmation.

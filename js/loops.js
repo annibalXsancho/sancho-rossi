@@ -11,9 +11,10 @@ import { renderAll, selectTrail } from "./trails.js";
 import { closeDetail } from "./detail.js";
 import { saveTraces } from "./storage.js";
 import { brouterRoute } from "./brouter.js";
-import { computeGain, computeLoss, hikeHours, fmtDuration } from "./metrics.js";
+import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm } from "./metrics.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
+import { openPanel, closePanel } from "./panels.js";
 
 const loops = {
   active: false,
@@ -82,7 +83,7 @@ function raceOverpass(q) {
 }
 
 // Lance (ou réutilise) le chargement des nœuds de sentier autour du départ. Appelé dès
-// le ping (préchauffage) : les sentiers sont ainsi prêts quand l'utilisateur clique Génère.
+// le ping (préchauffage) : les sentiers sont ainsi prêts quand l'utilisateur clique « Générer ».
 // En cas d'échec on résout à [] (repli sur l'anneau géométrique), sans jamais bloquer.
 function startNodes(start, target) {
   const key = `${start.lat.toFixed(3)},${start.lon.toFixed(3)}/${Math.round(target)}`;
@@ -239,14 +240,7 @@ function drawLoop(routed) {
   loops.trackLine?.remove();
   loops.trackLine = drawTrack(routed.track);
   drawStart();
-  // Cadre la boucle à l'écart de la barre (à gauche sur desktop, en bas sur mobile),
-  // pour qu'elle reste toujours visible. Padding Leaflet → {top,left,bottom,right}.
-  const bar = document.getElementById("loops-bar");
-  const mobile = window.innerWidth < 700;
-  const padding = mobile
-    ? { top: 90, left: 30, bottom: (bar?.offsetHeight || 0) + 30, right: 30 }
-    : { top: 40, left: (bar?.offsetWidth || 360) + 40, bottom: 50, right: 50 };
-  fitBoundsL(loops.trackLine.getBounds(), { padding, maxZoom: 15 });
+  fitBoundsL(loops.trackLine.getBounds(), { maxZoom: 15 });
 }
 
 // ---------- UI ----------
@@ -263,6 +257,8 @@ function renderStartLabel() {
 function renderResult() {
   const box = el("loops-result");
   const r = loops.routed;
+  // Une boucle affichée : l'action principale devient « Enregistrer ».
+  el("loops-generate").classList.toggle("btn-primary", !r);
   if (!r) { box.classList.add("hidden"); return; }
   const gain = r.eles ? computeGain(r.eles) : null;
   const altMax = r.eles ? Math.round(Math.max(...r.eles)) : null;
@@ -270,17 +266,17 @@ function renderResult() {
   const hours = hikeHours(dist, gain, r.eles ? computeLoss(r.eles) : null);
   const fr = (v) => v.toLocaleString("fr-FR");
   el("loops-metrics").innerHTML =
-    `<div class="loops-metric big"><span>${fr(dist)}</span><label>km de marche</label></div>` +
-    `<div class="loops-metric big"><span>${altMax != null ? fr(altMax) : "—"}</span><label>altitude max</label></div>` +
-    `<div class="loops-metric"><span>${gain != null ? fr(gain) : "—"}</span><label>m D+ (indic.)</label></div>` +
-    `<div class="loops-metric"><span>${fmtDuration(hours)}</span><label>durée estimée</label></div>`;
+    `<div><span>${fr(dist)}<small> km</small></span><label>Distance</label></div>` +
+    `<div><span>${fmtDuration(hours)}</span><label>Durée</label></div>` +
+    `<div><span>${gain != null ? fr(gain) : "—"}<small> m</small></span><label>Montée</label></div>` +
+    `<div><span>${altMax != null ? fr(altMax) : "—"}<small> m</small></span><label>Point haut</label></div>`;
   box.classList.remove("hidden");
 }
 
 function setBusy(on, msg) {
   loops.busy = on;
   el("loops-generate").disabled = on;
-  el("loops-generate").textContent = on ? "routage…" : "Génère";
+  el("loops-generate").textContent = on ? "Calcul…" : "Générer";
   ["loops-another", "loops-save"].forEach((id) => { const b = el(id); if (b) b.disabled = on; });
   const status = el("loops-status");
   status.textContent = msg || "";
@@ -293,7 +289,7 @@ async function runGeneration() {
   const target = Number(el("loops-target").value);
   if (!(target >= 2)) { toast("Distance minimale : 2 km.", { type: "error" }); return; }
   loops.targetKm = target;
-  setBusy(true, "Calcul…");
+  setBusy(true, "");
   drawGhost(true);
   try {
     const routed = await generateLoop();
@@ -303,9 +299,9 @@ async function runGeneration() {
     renderResult();
     const ratio = routed.distance / target;
     const notes = [];
-    if (ratio < 0.8 || ratio > 1.2) notes.push(`distance ${routed.distance.toFixed(1)} km`);
+    if (ratio < 0.8 || ratio > 1.2) notes.push(`${fmtKm(routed.distance)} km au lieu de ${fmtKm(target)}`);
     if (routed.retrace > 0.3) notes.push("allers-retours");
-    setBusy(false, notes.length ? "Attention : " + notes.join(" · ") : "");
+    setBusy(false, notes.join(" · "));
   } catch (e) {
     drawGhost(false);
     loops.routed = null;
@@ -328,7 +324,7 @@ export function setStart(latlng) {
   renderStartLabel();
   renderResult();
   // Préchauffage : on charge les sentiers tout de suite (le plus souvent prêts quand
-  // l'utilisateur clique « Génère »), sans bloquer.
+  // l'utilisateur clique « Générer »), sans bloquer.
   startNodes(loops.start, Number(el("loops-target")?.value) || loops.targetKm);
 }
 
@@ -392,19 +388,16 @@ function exitLoops() {
   loops.nodes = null;
   loops.nodesKey = null;
   loops.nodesPromise = null;
-  document.body.classList.remove("loops-active");
   el("loops-bar").classList.add("hidden");
-  el("sheet-loops").classList.remove("active");
+  closePanel("boucle");
 }
 
 export function initLoops() {
   el("sheet-loops").addEventListener("click", () => {
-    if (loops.active) { exitLoops(); return; }
+    if (!openPanel("boucle", exitLoops)) return;
     closeDetail();
     loops.active = true;
-    document.body.classList.add("loops-active"); // masque les résultats : la carte reste visible
     el("loops-bar").classList.remove("hidden");
-    el("sheet-loops").classList.add("active");
     renderStartLabel();
     renderResult();
     setBusy(false, "");

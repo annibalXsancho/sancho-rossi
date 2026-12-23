@@ -11,7 +11,7 @@
 import { icon } from "./icons.js";
 import { getTrail, trackOf, sampleTrack, haversineKm } from "./state.js";
 import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from "./navgeo.js";
-import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress } from "./map.js";
+import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress, toggleLayers } from "./map.js";
 import { selectTrail } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { savePos, suspendPosWatch, resumePosWatch, offerReturned } from "./security.js";
@@ -29,6 +29,9 @@ import { beginOuting, finishOuting } from "./outings.js";
 import { openBilan } from "./bilan.js";
 import { startRecording, recordFix, stopRecording, setRecPaused, recPaused, recStats } from "./recorder.js";
 import { openCompassView } from "./compassview.js";
+import { createSheet } from "./sheet.js";
+import { clearPanels } from "./panels.js";
+import { showModal, hideModal } from "./modal.js";
 
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
@@ -186,7 +189,7 @@ function updateOff(m, acc) {
   paintOff();
 }
 
-const CARDINALS = ["le nord", "le nord-est", "l'est", "le sud-est", "le sud", "le sud-ouest", "l'ouest", "le nord-ouest"];
+const CARDINALS = ["au nord", "au nord-est", "à l'est", "au sud-est", "au sud", "au sud-ouest", "à l'ouest", "au nord-ouest"];
 
 // La flèche suit la carte à l'écran : elle pointe vers le tracé tel qu'on le voit.
 function paintOffArrow() {
@@ -547,17 +550,16 @@ const hhmm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit",
 
 function renderPrimal(m, acc) {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  set("primal-done", m ? m.done.toFixed(1) : "—");
-  set("primal-remaining", m ? m.remaining.toFixed(1) : "—");
+  set("primal-done", m ? fmtKm(m.done) : "—");
+  set("primal-remaining", m ? fmtKm(m.remaining) : "—");
   set("primal-status", primalStatus(acc));
 }
 
 function primalStatus(acc) {
   const parts = [];
-  if (nav.lastFixTs) parts.push(`point à ${hhmm(nav.lastFixTs)}${acc != null ? ` ±${acc} m` : ""}`);
+  if (nav.lastFixTs) parts.push(`GPS ${hhmm(nav.lastFixTs)}${acc != null ? ` ±${acc} m` : ""}`);
+  if (nav.primalNextAt) parts.push(`prochain point ${hhmm(nav.primalNextAt)}`);
   if (recPaused()) parts.push("trace en pause");
-  if (nav.primalNextAt) parts.push(`prochain vers ${hhmm(nav.primalNextAt)}`);
-  parts.push(`${nav.fixCount} point${nav.fixCount > 1 ? "s" : ""} depuis ${hhmm(nav.primalSince)}`);
   const drain = battDrain();
   if (drain) parts.push(drain);
   return parts.join(" · ");
@@ -578,7 +580,7 @@ function battDrain() {
   const h = (Date.now() - nav.batt.t0) / 3600e3;
   if (h < 1 / 6) return null; // moins de 10 min : la mesure ne veut rien dire
   const pct = ((nav.batt.level0 - nav.batt.b.level) * 100) / h;
-  return pct > 0 ? `−${pct.toFixed(1)} %/h` : null;
+  return pct > 0 ? `−${fmtKm(pct)} %/h` : null;
 }
 
 // ---------- Écran sombre et statique ----------
@@ -677,7 +679,7 @@ function buildMarkKinds() {
   const box = markEl("mark-kinds");
   if (!box) return;
   box.innerHTML = Object.entries(ANNOT_KINDS)
-    .map(([k, d]) => `<button type="button" class="mark-kind" data-kind="${k}"><span class="mark-kind-ic">${icon(d.icon)}</span>${d.label}</button>`)
+    .map(([k, d]) => `<button type="button" class="mark-kind" data-kind="${k}">${icon(d.icon)}<span>${d.label}</span></button>`)
     .join("");
   box.addEventListener("click", (e) => {
     const b = e.target.closest(".mark-kind");
@@ -697,15 +699,14 @@ function openMarkSheet({ lat, lon, mark = null, label = null } = {}) {
   markEl("mark-kinds").classList.toggle("hidden", !!mark);
   markEl("mark-saved").classList.toggle("hidden", !mark);
   if (mark) fillSavedMark(mark);
-  sheet.classList.remove("hidden");
+  showModal(sheet, "repere", () => {
+    commitNote();
+    nav.sheetMark = null;
+    nav.sheetPoint = null;
+  });
 }
 
-function closeMarkSheet() {
-  commitNote();
-  nav.sheetMark = null;
-  nav.sheetPoint = null;
-  markEl("mark-sheet")?.classList.add("hidden");
-}
+const closeMarkSheet = () => hideModal("repere");
 
 // Le geste qui compte : un tap sur un type ET C'EST POSÉ.
 function createMark(kind) {
@@ -730,7 +731,7 @@ function fillSavedMark(m) {
   markEl("mark-saved-ic").innerHTML = icon(d.icon);
   markEl("mark-saved-name").textContent = d.label;
   markEl("mark-saved-meta").textContent = [
-    m.km != null ? `km ${m.km.toLocaleString("fr-FR")}` : "hors itinéraire",
+    m.km != null ? `km ${fmtKm(m.km)}` : "hors itinéraire",
     m.ele != null ? `${m.ele} m` : null,
     hhmm(m.ts),
   ].filter(Boolean).join(" · ");
@@ -822,6 +823,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
   nav.total = nav.cum[nav.cum.length - 1];
 
   switchTab("carte");
+  clearPanels("plan"); // avant `nav-active` : un volet ouvert ne survit pas sous la navigation
   setTimeout(() => selectTrail(id, { openDetail: false }), 80);
   document.body.classList.add("nav-active");
   setPlannerHidden(true); // le brouillon est gardé, il revient à la fin de la sortie
@@ -835,7 +837,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
   nav.waterKm = [];
   setGps("Recherche du signal GPS…", "search");
   map.on("rotate", paintOffArrow);
-  document.getElementById("nav-sheet")?.classList.add("nav-sheet-collapsed");
+  sheet.collapse();
 
   // Repères de l'itinéraire (préparés + posés sur le terrain) + appui long détourné vers
   // la pose de repère le temps de la navigation.
@@ -931,10 +933,10 @@ function onNavFix(pos) {
   paintWater(m.done);
   document.getElementById("nav-gain").textContent = gain != null ? `${gain} m` : "—";
   document.getElementById("nav-alt").textContent = altText;
-  document.getElementById("nav-speed").textContent = speed != null ? (speed * 3.6).toFixed(1) : "—";
+  document.getElementById("nav-speed").textContent = speed != null ? fmtKm(speed * 3.6) : "—";
   const daylightMin = daylightRemainingMin(lat, lon, new Date(now));
   document.getElementById("nav-daylight").textContent =
-    daylightMin == null ? "nuit" : daylightMin >= 60 ? fmtDuration(daylightMin / 60) : `${daylightMin} min`;
+    daylightMin == null ? "0 min" : daylightMin >= 60 ? fmtDuration(daylightMin / 60) : `${daylightMin} min`;
   document.getElementById("nav-remain-time").textContent = etaH != null ? fmtDuration(etaH) : "—";
   document.getElementById("nav-eta").textContent = etaH != null
     ? new Date(now + etaH * 3600e3).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ")
@@ -1084,68 +1086,8 @@ export function navSession() {
   };
 }
 
-// ---------- Feuille de métriques glissable (mécanique reprise d'explorer.js) ----------
-function initNavSheet() {
-  const sheet = document.getElementById("nav-sheet");
-  if (!sheet) return;
-  const grip = document.getElementById("nav-sheet-grip");
-  const peekPx = () => parseFloat(getComputedStyle(sheet).getPropertyValue("--nav-peek")) || 96;
-  const collapsed = () => sheet.classList.contains("nav-sheet-collapsed");
-  const setY = (y) => sheet.style.setProperty("--nav-y", `${y}px`);
-  const expand = () => { sheet.classList.remove("nav-sheet-collapsed"); sheet.style.removeProperty("--nav-y"); };
-  const collapse = () => { sheet.classList.add("nav-sheet-collapsed"); sheet.style.removeProperty("--nav-y"); };
-
-  let dragging = false, moved = false, startY = 0, baseY = 0, curY = 0, maxY = 0, lastY = 0, lastT = 0, vel = 0;
-  const onDown = (e) => {
-    if (dragging) return;
-    dragging = true; moved = false;
-    startY = lastY = e.clientY; lastT = performance.now();
-    maxY = Math.max(0, sheet.offsetHeight - peekPx());
-    baseY = collapsed() ? maxY : 0;
-    curY = baseY; setY(baseY);
-    sheet.classList.add("nav-sheet-dragging");
-    grip?.setPointerCapture?.(e.pointerId);
-  };
-  const onMove = (e) => {
-    if (!dragging) return;
-    const dy = e.clientY - startY;
-    if (Math.abs(dy) > 4) moved = true;
-    curY = Math.min(maxY, Math.max(0, baseY + dy));
-    setY(curY);
-    const now = performance.now();
-    if (now > lastT) { vel = (e.clientY - lastY) / (now - lastT); lastY = e.clientY; lastT = now; }
-    if (moved) e.preventDefault();
-  };
-  const onUp = () => {
-    if (!dragging) return;
-    dragging = false;
-    sheet.classList.remove("nav-sheet-dragging");
-    sheet.style.removeProperty("--nav-y");
-    if (!moved) { collapsed() ? expand() : collapse(); return; }
-    (vel > 0.35 || (vel >= -0.35 && curY > maxY * 0.4)) ? collapse() : expand();
-  };
-  // Le cran réduit montre exactement la poignée, les chiffres et les actions : mesuré,
-  // pas deviné — un nombre en dur coupait la rangée du dessous.
-  const actions = sheet.querySelector(".nav-actions");
-  new ResizeObserver(() => {
-    if (actions.offsetHeight) {
-      sheet.parentElement.style.setProperty("--nav-peek",
-        `${actions.offsetTop + actions.offsetHeight + parseFloat(getComputedStyle(sheet).paddingBottom)}px`);
-    }
-  }).observe(sheet);
-
-  grip?.addEventListener("pointerdown", onDown);
-  document.addEventListener("pointermove", onMove, { passive: false });
-  document.addEventListener("pointerup", onUp);
-  document.addEventListener("pointercancel", () => {
-    if (dragging) { dragging = false; sheet.classList.remove("nav-sheet-dragging"); sheet.style.removeProperty("--nav-y"); }
-  });
-  grip?.addEventListener("keydown", (e) => {
-    if (e.key !== "Enter" && e.key !== " ") return;
-    e.preventDefault();
-    collapsed() ? expand() : collapse();
-  });
-}
+// Feuille des chiffres : réduite, elle garde la rangée du haut et les trois boutons.
+let sheet = null;
 
 // Chargé à la demande (S11) depuis plusieurs points d'entrée (reprise au boot, bouton
 // « Suivre », onglet Itinéraires…) : le garde évite de câbler les écouteurs deux fois.
@@ -1164,8 +1106,7 @@ export function initNav() {
     label: () => (nav.headingUp ? "Carte : nord en haut" : "Carte : sens de la marche"),
     toggle: toggleHeading,
   } }));
-  document.getElementById("nav-layers")?.addEventListener("click", () =>
-    document.getElementById("layers-panel")?.classList.toggle("hidden"));
+  document.getElementById("nav-layers").addEventListener("click", toggleLayers);
   document.addEventListener("visibilitychange", onVisibility);
 
   // Repères de terrain : deux entrées (FAB de la nav, bouton de la barre primal), une
@@ -1173,19 +1114,17 @@ export function initNav() {
   buildMarkKinds();
   document.getElementById("nav-mark")?.addEventListener("click", markHere);
   document.getElementById("primal-mark-btn")?.addEventListener("click", markHere);
-  document.getElementById("mark-close")?.addEventListener("click", closeMarkSheet);
-  document.getElementById("mark-scrim")?.addEventListener("click", closeMarkSheet);
-  document.getElementById("mark-ok")?.addEventListener("click", closeMarkSheet);
   document.getElementById("mark-del")?.addEventListener("click", deleteSheetMark);
   document.getElementById("mark-note")?.addEventListener("input", onNoteInput);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !document.getElementById("mark-sheet")?.classList.contains("hidden")) closeMarkSheet();
-  });
 
   map.on("click", onPrimalMapClick);
   map.on("dragstart", onUserGesture);
   map.on("rotatestart", onUserGesture);
   map.on("zoomstart", onUserGesture);
   map.on("rotate", updateHeadingNeedle);
-  initNavSheet();
+  const el = document.getElementById("nav-sheet");
+  sheet = createSheet({
+    panel: el, grip: document.getElementById("nav-sheet-grip"), handle: el.querySelector(".nav-peek"),
+    peek: () => el.querySelector(".nav-actions"), enabled: () => true,
+  });
 }

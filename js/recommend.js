@@ -50,7 +50,7 @@ function weekend() {
 }
 
 const fmtDay = (d) => d.toLocaleDateString("fr-FR", { day: "numeric" });
-const fmtMonth = (d) => d.toLocaleDateString("fr-FR", { month: "short" }).replace(".", "");
+const fmtMonth = (d) => d.toLocaleDateString("fr-FR", { month: "short" });
 
 // Profil des favoris : régions et difficultés déjà aimées (biais de recommandation).
 function favProfile() {
@@ -128,7 +128,7 @@ export async function renderRecommendations() {
     wk.sat.getMonth() === wk.sun.getMonth()
       ? `${fmtDay(wk.sat)}–${fmtDay(wk.sun)} ${fmtMonth(wk.sun)}`
       : `${fmtDay(wk.sat)} ${fmtMonth(wk.sat)} – ${fmtDay(wk.sun)} ${fmtMonth(wk.sun)}`;
-  if (titleEl) titleEl.textContent = `Idées pour le week-end du ${range}`;
+  if (titleEl) titleEl.textContent = `Week-end du ${range}`;
 
   const prof = favProfile();
   const scored = baseCandidates()

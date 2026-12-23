@@ -66,6 +66,10 @@ export function refreshDuration(t, eles = t.eles) {
   t.duration = fmtDuration(hikeHours(t.distance, gain, loss));
 }
 
+/** Kilomètres : « 12,4 ». Toujours un nombre en sortie, donc sans risque dans du HTML. */
+export const fmtKm = (v) =>
+  v != null && Number.isFinite(+v) ? (+v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "—";
+
 // Toujours en heures de marche, même au-delà d'une journée : le découpage en jours
 // dépend du marcheur, pas d'une division. L'arrondi porte sur les minutes totales
 // (jamais « 3 h 60 »).

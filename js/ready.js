@@ -4,7 +4,7 @@
 import { icon } from "./icons.js";
 import { esc } from "./escape.js";
 import { gainOf, estDurationH, trackOf } from "./state.js";
-import { sunTimes } from "./astro.js";
+import { sunTimes, nightWalk } from "./astro.js";
 import { hasPack, packInfo, packWarning, packPois } from "./offline.js";
 import { trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { fmtDuration } from "./metrics.js";
@@ -15,9 +15,9 @@ export const hm = (d) =>
 
 /** Une ligne d'état. `level` : "ok" | "todo" (à régler) | "unknown". */
 export function statusLine({ ic, title, sub = "", level = "ok", action = "" }) {
-  return `<div class="st-line st-${level}">
-    <span class="st-ic">${icon(ic)}</span>
-    <div class="st-text"><span class="st-title">${esc(title)}</span>${sub ? `<span class="st-sub">${esc(sub)}</span>` : ""}</div>
+  return `<div class="row st-line st-${level}">
+    <span class="row-ic">${icon(ic)}</span>
+    <span class="row-main">${esc(title)}${sub ? `<span class="row-sub">${esc(sub)}</span>` : ""}</span>
     ${action}
   </div>`;
 }
@@ -40,11 +40,12 @@ export function lightInfo(t, depart) {
   const sunset = at ? sunTimes(at[0], at[1], depart).sunset : null;
   if (hours == null || !sunset) return { hours, sunset, arrival: null, marginMin: null };
   const arrival = new Date(depart.getTime() + hours * 3600000);
-  return { hours, sunset, arrival, marginMin: Math.round((sunset - arrival) / 60000) };
+  const night = nightWalk(at[0], at[1], depart, arrival); // lever suivant, si on marche de nuit
+  return { hours, sunset, arrival, night, marginMin: Math.round((sunset - arrival) / 60000) };
 }
 
 export function lightLine(t, depart) {
-  const { hours, sunset, arrival, marginMin } = lightInfo(t, depart);
+  const { hours, sunset, arrival, night, marginMin } = lightInfo(t, depart);
   if (marginMin == null) {
     return statusLine({ ic: "sun", level: "unknown", title: "Lumière inconnue",
       sub: hours == null ? "Durée inconnue : dénivelé manquant" : "Coucher non calculable" });
@@ -52,6 +53,10 @@ export function lightLine(t, depart) {
   if (t.bivouac || hours > 14) {
     return statusLine({ ic: "moon", level: "todo", title: "Nuit en route",
       sub: `${fmtDuration(hours)} de marche` });
+  }
+  if (night) {
+    return statusLine({ ic: "moon", level: "todo", title: `Départ de nuit · arrivée ${hm(arrival)}`,
+      sub: `Lever du soleil ${hm(night)}` });
   }
   return statusLine({ ic: marginMin < 0 ? "moon" : "sun", level: marginMin < 60 ? "todo" : "ok",
     title: `Nuit ${hm(sunset)} · arrivée ${hm(arrival)}`,
@@ -66,7 +71,7 @@ export async function weatherLine(t, depart) {
   const age = `relevée ${fmtAgo(f.at)}${f.offline ? " (enregistrée)" : ""}`;
   if (f.outside) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue pour ce départ", sub: `${day} : hors prévision · ${age}` });
   const temps = f.tMin === f.tMax ? `${f.tMin}°` : `${f.tMin}° à ${f.tMax}°`;
-  const rain = f.probaMax != null ? `pluie ${f.probaMax} %` : `pluie ${f.rain.toFixed(1)} mm`;
+  const rain = f.probaMax != null ? `pluie ${f.probaMax} %` : `pluie ${f.rain.toFixed(1).replace(".", ",")} mm`;
   return statusLine({
     ic: f.stormAt ? "storm" : f.probaMax >= 50 ? "rain" : "cloudSun",
     level: f.stormAt || Date.now() - f.at > 12 * 3600000 ? "todo" : "ok",
@@ -100,7 +105,7 @@ export async function waterLine(t) {
 
 /** Carte hors-ligne. `buttonId` : identifiant du bouton quand il reste quelque chose à faire. */
 export function offlineLine(t, buttonId) {
-  const btn = (label) => `<button type="button" class="btn st-btn" id="${buttonId}">${label}</button>`;
+  const btn = (label) => `<button type="button" class="btn btn-sm" id="${buttonId}">${label}</button>`;
   if (!hasPack(t.id)) return statusLine({ ic: "download", level: "todo", title: "Carte hors ligne", sub: "Non téléchargée", action: btn("Télécharger") });
   const p = packInfo(t.id);
   if (p.incomplete) return statusLine({ ic: "download", level: "todo", title: "Carte hors ligne incomplète", sub: packWarning(p), action: btn("Reprendre") });

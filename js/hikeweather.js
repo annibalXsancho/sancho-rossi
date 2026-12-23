@@ -18,7 +18,7 @@
 // pack (`hw:<id>`, écrit par offline.js), même contrat que la météo S5.
 import { icon } from "./icons.js";
 import { state, trackOf, sampleTrack } from "./state.js";
-import { cumulativeKm, cumulativeHours } from "./metrics.js";
+import { cumulativeKm, cumulativeHours, fmtKm } from "./metrics.js";
 import { wmoInfo } from "./weather.js";
 import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
@@ -223,21 +223,15 @@ export function createRouteWeather(container, trail, { eles = null, track = null
   if (!departShared) departShared = defaultDepart();
   const minDay = new Date().toISOString().slice(0, 10);
 
-  // Structure `.info-block` (grammaire partagée S-UX-SYSTÈME) : en-tête eyebrow +
-  // contrôle, corps, pied. Les bandeaux suivants (conditions, nuit, montées) copient
-  // ce moule ; seules les classes `rwx-*` portent les spécificités météo.
   container.innerHTML = `
-    <div class="info-block rwx">
-      <div class="info-block-head">
-        <span class="eyebrow">Météo à l'heure de passage</span>
-        <span class="rwx-depart-wrap">
-          <label class="eyebrow" for="rwx-depart-${trail.id}">départ</label>
-          <input type="datetime-local" class="rwx-depart" id="rwx-depart-${trail.id}"
-            min="${minDay}T00:00" value="${departShared}" />
-        </span>
+    <div class="rwx">
+      <div class="section-head">
+        <h3 class="section-title">Parcours</h3>
+        <input type="datetime-local" class="rwx-depart" aria-label="Départ"
+          min="${minDay}T00:00" value="${departShared}" />
       </div>
       <div class="rwx-strip"></div>
-      <p class="info-block-foot rwx-foot muted hidden"></p>
+      <p class="rwx-foot muted hidden"></p>
     </div>`;
 
   const stripEl = container.querySelector(".rwx-strip");
@@ -260,8 +254,8 @@ export function createRouteWeather(container, trail, { eles = null, track = null
         const w = weatherAt(st.wdata, i, eta);
         if (!w) { anyOut = true; return `<div class="rwx-cell rwx-out" title="Hors prévision"><span class="rwx-time">${String(eta.getHours()).padStart(2, "0")} h</span><span class="rwx-ico">—</span></div>`; }
         const rainTxt = (w.rain >= 0.1 || (w.proba ?? 0) >= 25)
-          ? `${icon("drop")} ${w.proba != null ? `${w.proba} %` : `${w.rain.toFixed(1)}`}` : "";
-        return `<div class="rwx-cell" title="km ${s.km.toFixed(1)}${s.ele != null ? ` · ${s.ele} m` : ""} · ${fmtHM(eta)} · ${w.label} · ${w.temp}° · pluie ${w.rain.toFixed(1)} mm${w.proba != null ? ` (${w.proba} %)` : ""} · vent ${w.wind} km/h">
+          ? `${icon("drop")}${w.proba != null ? `${w.proba} %` : fmtKm(w.rain)}` : "";
+        return `<div class="rwx-cell" title="km ${fmtKm(s.km)}${s.ele != null ? ` · ${s.ele} m` : ""} · ${fmtHM(eta)} · ${w.label} · ${w.temp}° · pluie ${fmtKm(w.rain)} mm${w.proba != null ? ` (${w.proba} %)` : ""} · vent ${w.wind} km/h">
           <span class="rwx-time">${String(eta.getHours()).padStart(2, "0")} h${dayShift > 0 ? `<em>+${dayShift}</em>` : ""}</span>
           <span class="rwx-ico">${w.icon}</span>
           <span class="rwx-temp">${w.temp}°</span>

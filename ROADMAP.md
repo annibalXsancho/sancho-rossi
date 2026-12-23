@@ -131,7 +131,8 @@ L'interface est un objectif produit à part entière : **extrêmement intuitive,
 - [x] **S-V4-MESURES — Distances, durées DIN 33466, cotation, altitudes, tests automatiques.** *(codé)*
 - [x] **S-V4-DONNEES — Aucune perte de tracés, synchro par fusion, démarrage en réseau faible.** *(codé, à valider avec le vrai GitHub)*
 - [x] **S-V4-UI — Carte / Mes randos / Sécurité, fiche, « Avant de partir », navigation.** *(codé, à valider sur téléphone)*
-- [ ] **S-V4-ESSAI** — Essai réel sur iPhone avec les vraies cartes : SMS, partage, boussole, wake-lock, hors-ligne.
+- [x] **S-V4-MISE-EN-PAGE — Espaces, tailles, boutons ; un volet à la fois ; fondu noir, halos et grain.** *(23/12/2026)*
+- [ ] **S-V4-ESSAI** — Essai réel sur téléphone (Android) avec les vraies cartes : SMS, partage, boussole, wake-lock, hors-ligne.
 - [ ] **S-V4-ALERTE** — Alerte différée qui survive à un téléphone éteint (envoi programmé ntfy, à étudier).
 - [ ] **S-V4-RELIEF** — Altitudes Terrarium fines, courbes de niveau, pentes fortes, hors-ligne.
 - [ ] **S-V4-DEMITOUR** — Heure limite de demi-tour.

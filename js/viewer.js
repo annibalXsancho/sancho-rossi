@@ -22,7 +22,7 @@ function zoomAt(s, cx, cy) {
 
 export const viewerKey = () => current?.key || null;
 
-export function openViewer({ key, url, caption = "", onDelete }) {
+export function openViewer({ key = null, url, caption = "", onDelete = null }) {
   current = { key, url, onDelete };
   view = { s: 1, x: 0, y: 0 };
   pointers.clear();
@@ -31,6 +31,7 @@ export function openViewer({ key, url, caption = "", onDelete }) {
   $("viewer-caption").textContent = caption;
   const del = $("viewer-delete");
   del.textContent = "Supprimer";
+  del.classList.toggle("hidden", !onDelete);
   del.dataset.armed = "";
   $("viewer").classList.remove("hidden");
   openOverlay("viewer", () => {
@@ -45,7 +46,7 @@ export function initViewer() {
   $("viewer-close").addEventListener("click", () => closeOverlay("viewer"));
   $("viewer-delete").addEventListener("click", (e) => {
     const b = e.currentTarget;
-    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Confirmer la suppression"; return; }
+    if (!b.dataset.armed) { b.dataset.armed = "1"; b.textContent = "Confirmer"; return; }
     const onDelete = current.onDelete;
     closeOverlay("viewer");
     onDelete();

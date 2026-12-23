@@ -15,6 +15,7 @@ import { ensureSavedCopy } from "./trails.js";
 import { saveWeatherSnapshot } from "./weather.js";
 import { saveHikeWeatherSnapshot } from "./hikeweather.js";
 import { saveConditionsSnapshot } from "./conditions.js";
+import { fmtKm } from "./metrics.js";
 import { putPackMeta, getPackMeta, delPackMeta } from "./storage.js";
 
 // Calques embarqués (choix utilisateur : priorité terrain, hors mtb/ski/rain).
@@ -132,7 +133,7 @@ function computeTiles(track, depth = {}) {
 export function estimatePack(trail, depth = {}) {
   const tiles = computeTiles(trackOf(trail), depth).length;
   const mb = (tiles * avgTileKb()) / 1024;
-  return { tiles, mb, mbLabel: mb < 10 ? mb.toFixed(1) : String(Math.round(mb)), overCap: tiles > TILE_CAP };
+  return { tiles, mb, mbLabel: mb < 10 ? fmtKm(mb) : String(Math.round(mb)), overCap: tiles > TILE_CAP };
 }
 
 // ---------- Tuiles d'une ZONE (rectangle bbox, S-V2-PACKS-ZONE) ----------
@@ -169,7 +170,7 @@ function computeZoneTiles(bbox, depth = {}) {
 export function estimateZonePack(bbox, depth = {}) {
   const tiles = computeZoneTiles(bbox, depth).length;
   const mb = (tiles * avgTileKb()) / 1024;
-  return { tiles, mb, mbLabel: mb < 10 ? mb.toFixed(1) : String(Math.round(mb)), overCap: tiles > ZONE_TILE_CAP };
+  return { tiles, mb, mbLabel: mb < 10 ? fmtKm(mb) : String(Math.round(mb)), overCap: tiles > ZONE_TILE_CAP };
 }
 
 // ---------- Manifeste (cache mémoire + persistance légère) ----------

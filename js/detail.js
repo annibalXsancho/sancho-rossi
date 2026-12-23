@@ -9,13 +9,13 @@ import { geoPhoto, updateCardPhotos } from "./photos.js";
 import { trailPhotos } from "./mapillary.js";
 import { putMeta } from "./storage.js";
 import {
-  hidePreview, clearActiveTrack, createFicheMap, drawTrackOn, domMarker, makeIcon,
+  showPreview, restorePreview, createFicheMap, trackView, drawTrackOn, domMarker, makeIcon, ficheLayersHTML,
   FICHE_BASES, FICHE_OVERLAYS, setFicheBase, setFicheOverlay, enableTerrainOn, baseHasOwnLabels,
 } from "./map.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
-import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, renameImported } from "./trails.js";
+import { renderList, toggleFavorite, downloadGPX, deleteImported, renameImported } from "./trails.js";
 import { switchTab } from "./ui.js";
-import { hasPack, buildPack, packInfo, packWarning } from "./offline.js";
+import { buildPack, packInfo, packWarning } from "./offline.js";
 import { createRouteWeather, getDepartShared, setDepartShared } from "./hikeweather.js";
 import { openDepart, closeDepart } from "./depart.js";
 import { statusLine, lightLine, weatherLine, waterLine, offlineLine } from "./ready.js";
@@ -24,13 +24,15 @@ import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
 import { emergencyHtml } from "./emergency.js";
 import { planSectionHtml, bindPlanSection } from "./media.js";
-import { SAC_LABEL, computeLoss, cumulativeKm, fmtDuration } from "./metrics.js";
+import { SAC_LABEL, computeLoss, cumulativeKm, fmtDuration, fmtKm } from "./metrics.js";
 import { openOutingForm, outingsSectionHtml } from "./outings.js";
 import { touchPrefs } from "./sync.js";
 import { shareTrail } from "./share.js";
 import { trailMarks, removeFieldMark } from "./fieldmarks.js";
-
 import { toast } from "./toast.js";
+import { pushEntry, dropEntries, openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
+import { openViewer } from "./viewer.js";
+import { isPhone } from "./sheet.js";
 
 const detailPanel = document.getElementById("detail-panel");
 const detailContent = document.getElementById("detail-content");
@@ -44,13 +46,6 @@ let routeCond = null; // bandeau conditions & nuit (S-V2-VIGIE-A)
 // fiche, et le profil de la précédente s'installerait alors dans la nouvelle.
 let renderSeq = 0;
 
-// Les noms de tracés sont désormais éditables par l'utilisateur : on échappe
-// avant toute injection en innerHTML.
-const escapeHtml = (s) =>
-  String(s).replace(/[&<>"']/g, (c) =>
-    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c])
-  );
-
 export function isDetailOpen() {
   return !detailPanel.classList.contains("hidden");
 }
@@ -59,7 +54,7 @@ export function isDetailOpen() {
 // La fiche ne distingue pas deux listes : `trailMarks` fond les repères préparés au
 // planificateur (champ `pois` du tracé) et ceux posés sur le terrain (store IndexedDB
 // dédié). Seuls les seconds sont datés et supprimables ici.
-// Les notes sont de la saisie utilisateur : échappées (escapeHtml ci-dessus) avant
+// Les notes sont de la saisie utilisateur : échappées (esc) avant
 // toute injection HTML.
 
 // Marqueurs de repères posés sur les cartes de la fiche (mini-carte + plein écran) :
@@ -85,7 +80,7 @@ function addPoiMarkers(mapInstance, t, { tooltips = false } = {}) {
     if (tooltips) {
       marker.setPopup(
         new maplibregl.Popup({ className: "map-popup", offset: 14, closeButton: false })
-          .setHTML(`<div class="popup-title">${icon(annotKind(p.kind).icon)} ${escapeHtml(p.note || annotKind(p.kind).label)}</div>`)
+          .setHTML(`<div class="popup-title">${icon(annotKind(p.kind).icon)} ${esc(p.note || annotKind(p.kind).label)}</div>`)
       );
     } else {
       element.style.pointerEvents = "none";
@@ -104,7 +99,7 @@ function bivouacNightHtml(t) {
   const moon = moonPhase(now);
   const { sunset, sunrise } = sunTimes(t.center[0], t.center[1], now);
   if (!sunset) return "";
-  return `<br><span class="muted">${icon("moon")} ${moon.name} · coucher ${sunset.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${sunrise ? ` · lever ${sunrise.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>`;
+  return `<span class="row-sub">${moon.name} · coucher ${sunset.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}${sunrise ? ` · lever ${sunrise.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}` : ""}</span>`;
 }
 
 function poisSectionHtml(t) {
@@ -116,23 +111,20 @@ function poisSectionHtml(t) {
       const d = annotKind(p.kind);
       const meta = [
         p.note ? d.label : null,
-        p.km != null ? `km ${p.km.toLocaleString("fr-FR")}` : "hors itinéraire",
+        p.km != null ? `km ${fmtKm(p.km)}` : "hors itinéraire",
         p.ele != null ? `${p.ele} m` : null,
         // Un repère de terrain porte l'heure de sa pose : c'est ce qui le rattache au
         // souvenir de la sortie (« la source, juste avant le col »).
         p.field ? `posé le ${markDate(p.ts)}` : null,
       ].filter(Boolean).join(" · ");
-      return `<div class="annot-row static"${p.field ? ` data-mark="${p.id}"` : ""}>
-        <span class="annot-ic">${icon(d.icon)}</span>
-        <div class="annot-body">
-          <span class="annot-name">${escapeHtml(p.note || d.label)}</span>
-          <span class="annot-meta">${escapeHtml(meta)}</span>
-        </div>
-        ${p.field ? `<button class="annot-rm" data-mark-rm="${p.id}" title="Supprimer ce repère" aria-label="Supprimer">✕</button>` : ""}
+      return `<div class="row"${p.field ? ` data-mark="${p.id}"` : ""}>
+        <span class="row-ic">${icon(d.icon)}</span>
+        <span class="row-main">${esc(p.note || d.label)}<span class="row-sub">${esc(meta)}</span></span>
+        ${p.field ? `<button type="button" class="icon-btn" data-mark-rm="${p.id}" title="Supprimer ce repère" aria-label="Supprimer">${icon("trash")}</button>` : ""}
       </div>`;
     })
     .join("");
-  return `<h3 class="section-title">Mes repères</h3><div class="plan-annots annot-list-detail" id="detail-pois">${rows}</div>`;
+  return `<h3 class="section-title">Mes repères</h3><div id="detail-pois">${rows}</div>`;
 }
 
 // Suppression depuis la fiche : la ligne, les marqueurs des deux cartes et la marque du
@@ -166,21 +158,8 @@ function bindPhotoSection() {
   if (!strip) return;
   strip.addEventListener("click", (e) => {
     const btn = e.target.closest(".photo-thumb");
-    if (btn) openPhotoLightbox(btn.dataset.full);
+    if (btn) openViewer({ url: btn.dataset.full });
   });
-}
-
-function openPhotoLightbox(url) {
-  const box = document.createElement("div");
-  box.className = "photo-lightbox";
-  box.innerHTML = `<img src="${url}" alt="Photo du sentier en plein écran">
-    <button class="photo-lightbox-close" aria-label="Fermer">✕</button>`;
-  const close = () => box.remove();
-  box.addEventListener("click", (e) => { if (e.target === box || e.target.closest(".photo-lightbox-close")) close(); });
-  document.addEventListener("keydown", function onEsc(e) {
-    if (e.key === "Escape") { close(); document.removeEventListener("keydown", onEsc); }
-  });
-  document.body.appendChild(box);
 }
 
 // Renommage en place : le titre devient éditable, Entrée/clic-ailleurs valide,
@@ -313,23 +292,6 @@ export function isFullMapOpen() {
   return !fullmapEl.classList.contains("hidden");
 }
 
-// Fermer par Échap ou ✕ appelle history.back() pour dépiler l'entrée d'historique —
-// ce qui déclenche un popstate que ui.js relirait comme « l'utilisateur recule » et
-// qui fermerait la fiche EN PLUS de la carte. Ce compteur absorbe exactement les
-// popstate que nous provoquons nous-mêmes.
-let selfBacks = 0;
-
-export function selfBack(delta = -1) {
-  selfBacks++;
-  history.go(delta);
-}
-
-export function consumeSelfBack() {
-  if (selfBacks <= 0) return false;
-  selfBacks--;
-  return true;
-}
-
 function showOnFullMap(p) {
   if (!fullMap) return;
   if (!p) { fullCursor?.remove(); fullCursor = null; return; }
@@ -343,18 +305,18 @@ function showOnFullMap(p) {
 // Recadre le tracé en tenant compte du bandeau bas, qui recouvre la carte : sans cette
 // marge, le départ ou l'arrivée se retrouve caché dessous. Rejoué à chaque dépliage du
 // profil, puisque la hauteur du bandeau change.
-function fitFullMap({ animate = false } = {}) {
-  if (!fullMap || !fullBounds) return;
+function fullPadding() {
   const panel = document.getElementById("fullmap-panel");
   // Déplié sur un petit écran, le bandeau peut occuper plus de la moitié de la hauteur :
   // une marge basse plus grande que la carte ferait échouer le cadrage. On la plafonne,
   // quitte à laisser le tracé passer un peu sous le bandeau relevé.
   const mapH = fullmapEl?.clientHeight || window.innerHeight;
   const bottom = Math.min((panel?.offsetHeight || 150) + 30, Math.round(mapH * 0.5));
-  fullMap.fitBounds(fullBounds, {
-    padding: { top: 70, left: 40, right: 40, bottom },
-    duration: animate ? 350 : 0,
-  });
+  return { top: 84, left: 40, right: 80, bottom };
+}
+
+function fitFullMap() {
+  if (fullMap && fullBounds) fullMap.fitBounds(fullBounds, { padding: fullPadding(), duration: 350 });
 }
 
 // Le profil se re-crée à chaque changement de hauteur : `createProfile` fixe sa géométrie
@@ -363,7 +325,7 @@ function paintFullProfile() {
   const box = document.getElementById("fullmap-profile");
   if (!box || !fullEles) return;
   fullProfile?.destroy();
-  const mobile = window.innerWidth < 700;
+  const mobile = isPhone();
   fullProfile = createProfile(box, {
     eles: fullEles,
     track: fullTrail.mainline || trackOf(fullTrail),
@@ -415,7 +377,7 @@ function maxClimbPct(eles, km) {
 function fullDetailHtml() {
   if (!fullEles?.length) return "";
   const fr = (v) => Math.round(v).toLocaleString("fr-FR");
-  const pct = (v) => `${v.toFixed(1).replace(".", ",")} %`;
+  const pct = (v) => `${fmtKm(v)} %`;
   const min = Math.min(...fullEles);
   const max = Math.max(...fullEles);
   const gain = fullTrail.elevationGain ?? state.elev[fullTrail.id]?.gain;
@@ -424,11 +386,11 @@ function fullDetailHtml() {
   const km = fullProfileKm();
   const dist = fullTrail.distance;
   const rows = [
-    ["Altitude min", `${fr(min)} m`, null],
-    ["Dénivelé négatif", `${fr(loss)} m`, null],
+    ["Point bas", `${fr(min)} m`, null],
+    ["Descente", `${fr(loss)} m`, null],
     ["Amplitude", `${fr(max - min)} m`, null],
     gain != null && dist > 0
-      ? ["Dénivelé + / km", `${fr(gain / dist)} m`, null]
+      ? ["Montée par km", `${fr(gain / dist)} m`, null]
       : null,
     gain != null && dist > 0
       ? ["Pente moyenne", pct(((gain + loss) / (dist * 1000)) * 100), null]
@@ -436,11 +398,11 @@ function fullDetailHtml() {
     km ? ["Pente max", pct(maxClimbPct(fullEles, km)), null] : null,
     // Le libellé complet de la cote irait à la ligne dans une cellule de grille : il passe
     // en infobulle, la cellule ne montre que le niveau — qui est ce qu'on lit d'un coup d'œil.
-    sac?.level ? ["Cotation", `${sac.level}${sac.estimated ? " (est.)" : ""}`, SAC_LABEL[sac.level] || ""] : null,
+    sac?.level ? ["Difficulté", `${sac.level}${sac.estimated ? " (est.)" : ""}`, SAC_LABEL[sac.level] || ""] : null,
   ].filter(Boolean);
   return rows
     .map(([k, v, hint]) =>
-      `<div class="fm-detail-row"${hint ? ` title="${escapeHtml(hint)}"` : ""}><span>${k}</span><b>${escapeHtml(v)}</b></div>`
+      `<div${hint ? ` title="${esc(hint)}"` : ""}><span>${k}</span><b>${esc(v)}</b></div>`
     )
     .join("");
 }
@@ -452,16 +414,13 @@ function setProfileOpen(on) {
   const detail = document.getElementById("fullmap-detail");
   panel?.classList.toggle("expanded", on);
   toggle?.setAttribute("aria-expanded", on ? "true" : "false");
-  // Sur mobile le libellé disparaît, la flèche reste seule : l'intitulé doit vivre
-  // dans l'aria-label, et dire le geste plutôt que l'état.
-  toggle?.setAttribute("aria-label", on ? "Replier le bandeau" : "Déplier le bandeau (profil et détails)");
   if (detail) {
     detail.innerHTML = on ? fullDetailHtml() : "";
     detail.classList.toggle("hidden", !on || !fullEles);
   }
   paintFullProfile();
   // Le bandeau a changé de hauteur : laisser le layout se poser avant de recadrer.
-  requestAnimationFrame(() => fitFullMap({ animate: true }));
+  requestAnimationFrame(fitFullMap);
 }
 
 // ---------- Boussole de la vue plein écran ----------
@@ -537,10 +496,12 @@ export function fullMapState() {
   };
 }
 
+const meters = (v) => (v != null ? `${Math.round(v).toLocaleString("fr-FR")}<small> m</small>` : "—");
+
 export function openFullMap(t, restore = null) {
   if (isFullMapOpen()) return;
   fullmapEl.classList.remove("hidden");
-  if (!(restore && history.state?.srFullmap)) history.pushState({ srDetail: true, srFullmap: true }, "");
+  pushEntry((s) => (restore && s?.srFullmap ? null : { srDetail: true, srFullmap: true }));
 
   readLayerPrefs();
   fullTrail = t;
@@ -553,33 +514,32 @@ export function openFullMap(t, restore = null) {
 
   const gain = t.elevationGain ?? state.elev[t.id]?.gain;
   const amax = t.altMax ?? state.elev[t.id]?.max;
-  const fr = (v) => Math.round(v).toLocaleString("fr-FR");
   document.getElementById("fullmap-stats").innerHTML =
-    `<div class="dock-stat big"><span>${esc(t.distance)}<small> km</small></span><label>Distance</label></div>` +
-    `<div class="dock-stat big"><span>${esc(t.duration)}</span><label>Durée est.</label></div>` +
-    `<div class="dock-stat"><span id="fm-gain">${gain != null ? fr(gain) : "—"}<small> m</small></span><label>Dénivelé +</label></div>` +
-    `<div class="dock-stat"><span id="fm-amax">${amax != null ? fr(amax) : "—"}<small> m</small></span><label>Altitude max</label></div>`;
+    `<div><span>${fmtKm(t.distance)}<small> km</small></span><label>Distance</label></div>` +
+    `<div><span>${esc(t.duration)}</span><label>Durée</label></div>` +
+    `<div><span id="fm-gain">${meters(gain)}</span><label>Montée</label></div>` +
+    `<div><span id="fm-amax">${meters(amax)}</span><label>Point haut</label></div>`;
 
   pendingFull = restore;
   setProfileOpen(!!restore?.profile);
   paintFmLayerPanel();
   document.getElementById("fm-3d")?.classList.remove("active");
   document.getElementById("fm-3d")?.setAttribute("aria-pressed", "false");
-  document.getElementById("fm-layers-panel")?.classList.add("hidden");
-  document.getElementById("fm-layers")?.setAttribute("aria-expanded", "false");
 
   // `attribution:true` affiche le crédit OSM (obligatoire). `stack:true` déclare tous les
   // fonds d'un coup : le sélecteur de calques bascule ensuite des visibilités, sans jamais
   // reconstruire le style (donc sans perdre tracé, repères ni relief).
-  fullMap = createFicheMap("fullmap", { attribution: true, stack: true, layer: fullBase, maxPitch: 80 });
-  fullMap.on("load", () => {
+  const track = t.segments || t.track;
+  fullMap = createFicheMap("fullmap", {
+    attribution: true, stack: true, layer: fullBase, maxPitch: 80,
+    view: restore?.camera ?? trackView(track, fullPadding()),
+  });
+  fullMap.once("style.load", () => {
     if (!isFullMapOpen()) return; // fermé pendant le chargement du style
     applyFullOverlays();
-    const line = drawTrackOn(fullMap, t.segments || t.track);
+    const line = drawTrackOn(fullMap, track);
     addPoiMarkers(fullMap, t, { tooltips: true });
     fullBounds = line.getBounds();
-    fitFullMap();
-    if (restore?.camera) fullMap.jumpTo(restore.camera);
     if (restore?.threeD) setFull3D(true);
     pendingFull = null;
     line.on("mousemove", (e) => {
@@ -601,19 +561,20 @@ export function openFullMap(t, restore = null) {
       const e = state.elev[t.id];
       const gEl = document.getElementById("fm-gain");
       const aEl = document.getElementById("fm-amax");
-      if (e && gEl) gEl.innerHTML = `${e.gain.toLocaleString("fr-FR")}<small> m</small>`;
-      if (e && aEl) aEl.innerHTML = `${e.max.toLocaleString("fr-FR")}<small> m</small>`;
+      if (e && gEl) gEl.innerHTML = meters(t.elevationGain ?? e.gain);
+      if (aEl) aEl.innerHTML = meters(t.altMax ?? Math.max(...eles));
     })
     .catch(() => {
       // Hors-ligne : la carte et les métriques suffisent — le bandeau ne montre pas un
       // cadre vide, il dit pourquoi il est vide.
       const box = document.getElementById("fullmap-profile");
-      if (box) box.innerHTML = `<p class="muted fm-profile-empty">Profil indisponible hors connexion.</p>`;
+      if (box) box.innerHTML = `<p class="muted">Profil indisponible hors connexion.</p>`;
     });
 }
 
 export function closeFullMap(fromPopstate = false) {
   if (!isFullMapOpen()) return;
+  closeOverlay("calques-fiche");
   fullmapEl.classList.add("hidden");
   stopCompass(onFmHeading);
   fullProfile?.destroy();
@@ -625,8 +586,7 @@ export function closeFullMap(fromPopstate = false) {
   if (fullMap) { fullMap.remove(); fullMap = null; }
   document.getElementById("fullmap-profile").innerHTML = "";
   document.getElementById("fullmap-detail").innerHTML = "";
-  document.getElementById("fm-layers-panel")?.classList.add("hidden");
-  if (!fromPopstate && history.state?.srFullmap) selfBack();
+  if (!fromPopstate) dropEntries((s) => (s?.srFullmap ? 1 : 0));
 }
 
 // Fiche affichée (null si fermée) — relevé par session.js.
@@ -642,7 +602,7 @@ export function renderDetail(id, { restore = false } = {}) {
   const gain = t.elevationGain ?? state.elev[id]?.gain;
   const amax = t.altMax ?? state.elev[id]?.max ?? (t.eles?.length > 1 ? Math.max(...t.eles) : null);
   // Entrée dans l'historique à l'ouverture : le bouton retour referme la fiche
-  if (detailPanel.classList.contains("hidden") && !(restore && history.state?.srDetail)) history.pushState({ srDetail: true }, "");
+  if (detailPanel.classList.contains("hidden")) pushEntry((s) => (restore && s?.srDetail ? null : { srDetail: true }));
   destroyMiniMap();
   markHandles = []; // les marqueurs de l'ancienne fiche meurent avec sa carte
   window.SR3D?.destroy();
@@ -650,7 +610,7 @@ export function renderDetail(id, { restore = false } = {}) {
 
   breadcrumbEl.innerHTML =
     `<button class="bc-link" data-bc="all">Europe</button> / ` +
-    `<button class="bc-link" data-bc="region">${escapeHtml(t.region)}</button> / <strong>${escapeHtml(t.name)}</strong>`;
+    `<button class="bc-link" data-bc="region">${esc(t.region)}</button> / <strong>${esc(t.name)}</strong>`;
   breadcrumbEl.querySelectorAll(".bc-link").forEach((b) =>
     b.addEventListener("click", () => {
       const region = b.dataset.bc === "region" ? t.region : "";
@@ -664,9 +624,11 @@ export function renderDetail(id, { restore = false } = {}) {
   const level = t.sac?.level
     ? `${t.sac.level}${t.sac.estimated ? " (estimé)" : ""}, ${(SAC_LABEL[t.sac.level] || "").toLowerCase()}`
     : t.osm || t.imported ? "" : `${t.difficulty}, tracé indicatif`;
-  const stat = (v, label, sid = "") => `<div class="fiche-stat"><span${sid ? ` id="${sid}"` : ""}>${v}</span><label>${label}</label></div>`;
-  const meters = (v) => (v != null ? `${Math.round(v).toLocaleString("fr-FR")} m` : "inconnu");
-  const menuItem = (bid, ic, label, extra = "") => `<button type="button" class="menu-item ${extra}" id="${bid}">${icon(ic)}<span>${label}</span></button>`;
+  const stat = (v, label, sid = "") => `<div><span${sid ? ` id="${sid}"` : ""}>${v}</span><label>${label}</label></div>`;
+  const menuItem = (bid, ic, label) => `<button type="button" class="row menu-item" id="${bid}">${icon(ic)}<span>${label}</span></button>`;
+
+  const terrainRow = (ic, label, text, extra = "") => `<div class="row"><span class="row-ic">${icon(ic)}</span>
+    <span class="row-main">${label}<span class="row-sub">${esc(text)}</span>${extra}</span></div>`;
 
   detailContent.innerHTML = `
     <div class="detail-menu hidden" id="detail-menu">
@@ -676,7 +638,7 @@ export function renderDetail(id, { restore = false } = {}) {
       ${menuItem("btn-safety", "lifebuoy", "Plan de marche")}
       ${menuItem("btn-gpx", "download", "Exporter en GPX")}
       ${menuItem("btn-share-link", "share", "Partager le lien")}
-      ${t.imported ? menuItem("btn-rename", "pencil", "Renommer") + menuItem("btn-delete-gpx", "trash", "Supprimer", "menu-item-danger") : ""}
+      ${t.imported ? menuItem("btn-rename", "pencil", "Renommer") + menuItem("btn-delete-gpx", "trash", "Supprimer") : ""}
     </div>
 
     <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
@@ -685,21 +647,21 @@ export function renderDetail(id, { restore = false } = {}) {
     </div>
 
     <div class="fiche-head">
-      <h1 class="detail-title" id="detail-title">${escapeHtml(t.name)}</h1>
+      <h1 class="detail-title" id="detail-title">${esc(t.name)}</h1>
       <p class="fiche-sub">${[t.location, level, t.type, t.bivouac ? "2 jours, 1 nuit" : ""].filter(Boolean).map((x) => esc(x)).join(" · ")}</p>
     </div>
 
-    <div class="fiche-stats">
-      ${stat(t.distance ? `${esc(t.distance.toLocaleString("fr-FR"))} km` : "inconnu", "Distance")}
+    <div class="stats fiche-stats">
+      ${stat(t.distance ? `${fmtKm(t.distance)}<small> km</small>` : "—", "Distance")}
+      ${stat(esc(t.duration || "—"), "Durée", "stat-duration")}
       ${stat(meters(gain), "Montée", "stat-gain")}
-      ${stat(t.duration && t.duration !== "—" ? esc(t.duration) : "inconnu", "Durée", "stat-duration")}
       ${stat(meters(amax), "Point haut", "stat-amax")}
     </div>
 
-    <div class="side-profile" id="side-profile"><div class="sk" style="height:110px"></div></div>
+    <div class="side-profile" id="side-profile"><div class="sk"></div></div>
 
     <div class="st-list">
-      <label class="st-depart">Départ prévu
+      <label class="row"><span class="row-main">Départ</span>
         <input type="datetime-local" id="fiche-depart" value="${getDepartShared()}" />
       </label>
       <div id="st-light"></div>
@@ -721,26 +683,26 @@ export function renderDetail(id, { restore = false } = {}) {
       </div>
       ${t.eau !== "—" ? `
       <h3 class="section-title">Infos terrain</h3>
-      <div class="terrain-list">
-        <div class="terrain-item"><span class="terrain-icon">${icon("drop")}</span><div><strong>Eau</strong><br>${esc(t.eau)}</div></div>
-        <div class="terrain-item"><span class="terrain-icon">${icon("tent")}</span><div><strong>Bivouac</strong><br>${esc(t.bivouacSpot)}${bivouacNightHtml(t)}</div></div>
-        <div class="terrain-item"><span class="terrain-icon">${icon("calendar")}</span><div><strong>Période conseillée</strong><br>${esc(t.periode)}</div></div>
+      <div>
+        ${terrainRow("drop", "Eau", t.eau)}
+        ${terrainRow("tent", "Bivouac", t.bivouacSpot, bivouacNightHtml(t))}
+        ${terrainRow("calendar", "Période", t.periode)}
       </div>` : ""}
       ${poisSectionHtml(t)}
       ${outingsSectionHtml(t)}
-      <h3 class="section-title">Description</h3>
-      <p class="detail-description">${esc(t.description)}</p>
+      ${t.description ? `<h3 class="section-title">Description</h3>
+      <p class="detail-description">${esc(t.description)}</p>` : ""}
       ${!t.osm && !t.imported ? `
       <h3 class="section-title">Tracés GPX officiels du secteur</h3>
       <p class="muted">Tracé de la fiche indicatif, non navigable.</p>
-      <div id="nearby-official" class="nearby-list"></div>` : ""}
+      <div id="nearby-official" ></div>` : ""}
       ${planSectionHtml(t)}
       <h3 class="section-title">Numéros d'urgence</h3>
       <div class="em-list">${emergencyHtml(trackOf(t))}</div>
       <h3 class="section-title">Mes notes</h3>
       <textarea id="trail-notes" class="notes-area" rows="4"
-        placeholder="Notes…">${state.notes[id] || ""}</textarea>
-      <div class="notes-status" id="notes-status"></div>
+        placeholder="Notes…">${esc(state.notes[id] || "")}</textarea>
+      <p class="muted" id="notes-status"></p>
     </div>
 
     <div class="tab-content hidden" id="tab-meteo-wrap">
@@ -750,30 +712,29 @@ export function renderDetail(id, { restore = false } = {}) {
     </div>
 
     <div class="tab-content hidden" id="tab-3d">
-      <div class="viewer3d-intro">
-        <button class="btn btn-primary" id="btn-load-3d">Afficher le relief</button>
-      </div>
+      <button type="button" class="btn btn-block" id="btn-load-3d">Afficher le relief</button>
       <div id="viewer3d" class="viewer3d hidden"></div>
       <div id="progress-row" class="progress-row hidden">
-        <button class="btn f3d-play" id="btn-flyover" type="button">Survol</button>
-        <input type="range" id="track-progress" min="0" max="1000" value="0"
-               aria-label="Position sur le tracé" />
-        <span id="progress-info" class="progress-info">départ</span>
-        <div class="f3d-layers" role="group" aria-label="Fond de carte">
-          <button class="btn-ghost f3d-layer active" data-layer="satellite" type="button">Satellite</button>
-          <button class="btn-ghost f3d-layer" data-layer="topo" type="button">Topo</button>
+        <div class="progress-line">
+          <input type="range" id="track-progress" min="0" max="1000" value="0" aria-label="Position sur le tracé" />
+          <span id="progress-info" class="progress-info">départ</span>
         </div>
-        <button class="btn f3d-sun" id="btn-sun" type="button" aria-pressed="false">Soleil</button>
+        <div class="filter-group">
+          <button class="chip f3d-play" id="btn-flyover" type="button">Survol</button>
+          <button class="chip f3d-sun" id="btn-sun" type="button" aria-pressed="false">Soleil</button>
+          <button class="chip f3d-layer active" data-layer="satellite" type="button">Satellite</button>
+          <button class="chip f3d-layer" data-layer="topo" type="button">Topo</button>
+        </div>
       </div>
       <div class="sun-row hidden" id="sun-row">
         <div class="sun-controls">
-          <input type="date" id="sun-date" class="sun-date" aria-label="Date" />
+          <input type="date" id="sun-date" aria-label="Date" />
           <input type="range" id="sun-time" min="0" max="1439" step="5"
                  aria-label="Heure de la journée" />
           <span class="sun-read" id="sun-read"></span>
         </div>
         <p class="sun-depart" id="sun-depart"></p>
-        <div class="info-block sun-panel hidden" id="sun-panel"></div>
+        <div class="sun-panel hidden" id="sun-panel"></div>
       </div>
     </div>
     <div class="fiche-cta"><button type="button" class="btn btn-primary" id="btn-prepare">Préparer le départ</button></div>`;
@@ -785,12 +746,15 @@ export function renderDetail(id, { restore = false } = {}) {
   bindPlanSection();
 
   // Mini-carte : aperçu figé (gestes coupés), mais événements gardés pour le survol.
-  miniMap = createFicheMap("mini-map", { inert: true });
-  miniMap.on("load", () => {
+  // Sur téléphone, le tracé se cale entre les boutons et le fondu.
+  const track = t.segments || t.track;
+  miniMap = createFicheMap("mini-map", {
+    inert: true, view: trackView(track, isPhone() ? { top: 76, bottom: 64, left: 32, right: 76 } : 40),
+  });
+  miniMap.once("style.load", () => {
     if (seq !== renderSeq) return; // une autre fiche s'est ouverte pendant le chargement
-    const line = drawTrackOn(miniMap, t.segments || t.track, { weight: 3.5 });
+    const line = drawTrackOn(miniMap, track, { weight: 3.5 });
     addPoiMarkers(miniMap, t);
-    miniMap.fitBounds(line.getBounds(), { padding: 18 });
     // Sens carte → profil : longer le tracé sur la mini-carte déplace le curseur du
     // profil (l'autre sens passe par showOnMiniMap). Le profil arrive après (async) :
     // le handler lit `profile` au moment de l'événement, jamais à l'attache.
@@ -834,8 +798,8 @@ export function renderDetail(id, { restore = false } = {}) {
       });
       const e = state.elev[id];
       if (e) {
-        document.getElementById("stat-gain").textContent = meters(t.elevationGain ?? e.gain);
-        document.getElementById("stat-amax").textContent = meters(t.altMax ?? e.max ?? amax);
+        document.getElementById("stat-gain").innerHTML = meters(t.elevationGain ?? e.gain);
+        document.getElementById("stat-amax").innerHTML = meters(t.altMax ?? e.max ?? amax);
         paintReady(t, seq); // le dénivelé connu, la marge de lumière devient calculable
       }
     })
@@ -866,9 +830,8 @@ export function renderDetail(id, { restore = false } = {}) {
       ? near
           .map(
             (x) => `
-        <button class="osm-item" data-id="${x.c.id}">
-          <strong>${esc(x.c.name)}</strong>
-          <span>${esc(x.c.distance)} km · à ${x.d.toFixed(1)} km</span>
+        <button type="button" class="row osm-item" data-id="${esc(x.c.id)}">
+          <span class="row-main">${esc(x.c.name)}<span class="row-sub">${fmtKm(x.c.distance)} km · à ${fmtKm(x.d)} km</span></span>
         </button>`
           )
           .join("")
@@ -902,8 +865,8 @@ export function renderDetail(id, { restore = false } = {}) {
       if (!wrap || !strip) return;
       strip.innerHTML = photos
         .map(
-          (p) => `<button class="photo-thumb" data-full="${p.full}" aria-label="Agrandir la photo">
-            <img src="${p.thumb}" alt="Photo du sentier" loading="lazy">
+          (p) => `<button class="photo-thumb" data-full="${esc(p.full)}" aria-label="Agrandir la photo">
+            <img src="${esc(p.thumb)}" alt="Photo du sentier" loading="lazy">
           </button>`
         )
         .join("");
@@ -931,12 +894,8 @@ export function renderDetail(id, { restore = false } = {}) {
   document.getElementById("btn-gpx").addEventListener("click", () => downloadGPX(t));
   document.getElementById("btn-share-link").addEventListener("click", () => shareTrail(t));
   document.getElementById("btn-itinerary").addEventListener("click", () => {
-    switchTab("carte");
-    // Sur mobile, réduire la feuille Explorer pour ne pas couvrir le tracé qu'on vient d'ouvrir.
-    if (window.matchMedia("(max-width: 700px)").matches)
-      document.getElementById("results-panel")?.classList.add("sheet-collapsed");
-    // Sur la carte uniquement : la fiche ne doit pas se rouvrir par-dessus
-    setTimeout(() => selectTrail(id, { openDetail: false }), 100);
+    switchTab("carte"); // la fiche se ferme, l'aperçu prend sa place sur le tracé
+    showPreview(t, { fit: true });
   });
   document.getElementById("btn-prepare").addEventListener("click", () => openDepart(id));
   document.getElementById("btn-safety").addEventListener("click", () => {
@@ -974,16 +933,16 @@ export function renderDetail(id, { restore = false } = {}) {
     noteTimer = setTimeout(() => {
       saveNote(id, notesEl.value);
       touchPrefs();
-      statusEl.textContent = "✓ Enregistré";
+      statusEl.textContent = "Enregistré";
       setTimeout(() => (statusEl.textContent = ""), 1600);
     }, 500);
   });
 }
 
 async function load3D(trail) {
-  const intro = document.querySelector(".viewer3d-intro");
+  const intro = document.getElementById("btn-load-3d");
   const container = document.getElementById("viewer3d");
-  intro.querySelector("#btn-load-3d").textContent = "Chargement du relief…";
+  intro.textContent = "Chargement du relief…";
   try {
     const eles = await ensureElevation(trail).catch(() => null);
     const { open } = await import("./fiche3d.js");
@@ -995,7 +954,7 @@ async function load3D(trail) {
     const playBtn = document.getElementById("btn-flyover");
     const show = (r) => {
       if (!r) return;
-      info.textContent = `${r.km.toFixed(1)} km${r.alt != null ? ` · ${Math.round(r.alt)} m` : ""}`;
+      info.textContent = `${fmtKm(r.km)} km${r.alt != null ? ` · ${Math.round(r.alt)} m` : ""}`;
     };
 
     // Points d'accroche du survol, garnis par le mode soleil quand il est allumé (il est
@@ -1033,7 +992,7 @@ async function load3D(trail) {
       // hacherait l'animation (cf. prepareCourse dans sunview.js).
       if (fly.beforePlay) {
         playBtn.disabled = true;
-        playBtn.textContent = "Course du soleil…";
+        playBtn.textContent = "Calcul…";
         try { await fly.beforePlay(); } catch { /* le survol part quand même, soleil figé */ }
         playBtn.disabled = false;
       }
@@ -1048,7 +1007,7 @@ async function load3D(trail) {
     bindSunMode(view, trail, fly);
     show(view.setProgress(0));
   } catch (err) {
-    intro.querySelector("#btn-load-3d").textContent = "Réessayer";
+    intro.textContent = "Réessayer";
     toast(`Vue 3D indisponible : ${err.message}`, { type: "error" });
   }
 }
@@ -1079,14 +1038,13 @@ function sunPanelHtml(r) {
   // du texte sur large écran (`.sun-body`) et l'un sous l'autre sur téléphone.
   const dial = `<figure class="sun-dial-wrap">${sunDial(r)}
     </figure>`;
-  const head = `<div class="info-block-head"><span class="eyebrow">Soleil ici</span>
-      <span class="sun-ele">${Math.round(r.ground).toLocaleString("fr-FR")} m</span></div>`;
+  const head = `<h3 class="section-title">Soleil à ${Math.round(r.ground).toLocaleString("fr-FR")} m</h3>`;
 
   if (!r.intervals.length) {
     return `${head}<div class="sun-body"><div class="sun-text">
-        <p class="sun-window sun-none">Aucun soleil ce jour-là</p>
+        <p class="sun-window">Aucun soleil ce jour-là</p>
         <p class="sun-sub">Le relief le masque de bout en bout</p>
-        <p class="info-block-foot muted">${theo}</p>
+        <p class="sun-sub">${theo}</p>
       </div>${dial}</div>`;
   }
   const spans = r.intervals.map((i) => `${hhmm(i.from)} → ${hhmm(i.to)}`).join("  +  ");
@@ -1101,8 +1059,8 @@ function sunPanelHtml(r) {
       <p class="sun-window">${spans}</p>
       <p class="sun-sub">${duration(r.totalMin)} de soleil · disparaît derrière le relief
         ${towards(last.toAz)}</p>
-      ${gaps ? `<p class="sun-sub sun-gap">${gaps}</p>` : ""}
-      <p class="info-block-foot muted">${theo}</p>
+      ${gaps ? `<p class="sun-sub">${gaps}</p>` : ""}
+      <p class="sun-sub">${theo}</p>
     </div>${dial}</div>`;
 }
 
@@ -1350,19 +1308,21 @@ export function closeDetail(fromPopstate = false) {
   destroyMiniMap();
   window.SR3D?.destroy();
   window.SR3D = null;
-  hidePreview();
-  state.selectedId = null;
-  clearActiveTrack();
+  restorePreview();
   renderList();
-  // Deux `history.back()` de suite n'en font qu'un : depuis « Avant de partir », on saute de 2.
-  if (!fromPopstate && history.state?.srDetail) selfBack(history.state.srDepart ? -2 : -1);
+  // Depuis « Avant de partir », les deux entrées partent d'un coup.
+  if (!fromPopstate) dropEntries((s) => (!s?.srDetail ? 0 : s.srDepart || s.srFullmap ? 2 : 1));
 }
 
 export function initDetail() {
   // ✕ dépile l'entrée d'historique de la fiche : « retour » ne doit pas rester sans effet ensuite.
   document.getElementById("detail-close").addEventListener("click", () => closeDetail());
-  document.getElementById("detail-more").addEventListener("click", () =>
-    document.getElementById("detail-menu")?.classList.toggle("hidden"));
+  const more = document.getElementById("detail-more");
+  more.addEventListener("click", () => document.getElementById("detail-menu")?.classList.toggle("hidden"));
+  // Toucher ailleurs referme le menu.
+  document.addEventListener("pointerdown", (e) => {
+    if (!e.target.closest?.("#detail-menu, #detail-more")) document.getElementById("detail-menu")?.classList.add("hidden");
+  });
   document.getElementById("fullmap-close").addEventListener("click", () => closeFullMap());
 
   // ---------- Contrôles de la vue plein écran ----------
@@ -1370,16 +1330,19 @@ export function initDetail() {
   // rebranche rien, les poignées lisent `fullMap`/`fullTrail` au moment du clic.
   const layersBtn = document.getElementById("fm-layers");
   const layersPanel = document.getElementById("fm-layers-panel");
-  layersBtn?.addEventListener("click", () => {
-    const open = layersPanel.classList.toggle("hidden") === false;
-    layersBtn.setAttribute("aria-expanded", open ? "true" : "false");
+  document.getElementById("fm-lp-groups").innerHTML = ficheLayersHTML();
+  const closeLayers = () => closeOverlay("calques-fiche");
+  layersBtn.addEventListener("click", () => {
+    if (overlayOpen("calques-fiche")) { closeLayers(); return; }
+    layersPanel.classList.remove("hidden");
+    layersBtn.setAttribute("aria-expanded", "true");
+    openOverlay("calques-fiche", () => {
+      layersPanel.classList.add("hidden");
+      layersBtn.setAttribute("aria-expanded", "false");
+    });
   });
-  // Un clic sur la carte referme le sélecteur : pas de panneau qui traîne au-dessus du
-  // tracé qu'on cherche justement à regarder.
-  document.getElementById("fullmap")?.addEventListener("pointerdown", () => {
-    layersPanel?.classList.add("hidden");
-    layersBtn?.setAttribute("aria-expanded", "false");
-  });
+  document.getElementById("fm-layers-close").addEventListener("click", closeLayers);
+  document.getElementById("fullmap").addEventListener("pointerdown", closeLayers);
 
   const pickBase = (name) => {
     readLayerPrefs();

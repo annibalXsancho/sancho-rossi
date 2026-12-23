@@ -27,6 +27,8 @@ import { initToast, toast } from "./toast.js";
 import { checkIncomingShare } from "./share.js";
 import { restoreSession, watchSession, compassWasOpen } from "./session.js";
 import { runSync, setSyncReady } from "./sync.js";
+import { paintIcons } from "./icons.js";
+import { initPanels } from "./panels.js";
 
 // Écran de chargement : retiré une fois l'app prête, avec une durée minimale d'affichage
 // pour éviter un flash (boot rapide) — jamais de saut de layout, fondu doux.
@@ -43,6 +45,7 @@ function hideSplash() {
 }
 
 function initModules() {
+  paintIcons();
   initToast();
   initUi();
   initMap();
@@ -61,11 +64,12 @@ function initModules() {
   initOutings();
   initPlaces();
   initMeteoMap();
+  initPanels();
 }
 
 // ---------- Version affichée (Réglages) ----------
 const versionEl = document.getElementById("setting-version");
-if (versionEl) versionEl.textContent = `Sancho Rossinante v${window.SR_VERSION || ""}`;
+if (versionEl) versionEl.textContent = window.SR_VERSION || "";
 
 // ---------- PWA ----------
 if ("serviceWorker" in navigator) {

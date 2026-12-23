@@ -67,7 +67,9 @@ const PATHS = {
   thermometer: '<path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 9v8"/>',
   mud: '<path d="M7 4h6v9l5 2a3 3 0 0 1 2 3v2H7z"/><path d="M7 16h13"/>',
   leaf: '<path d="M5 19c0-9 6-14 14-14 0 9-5 14-12 14z"/><path d="M5 19l7-7"/>',
-  gear: '<line x1="4" y1="8" x2="20" y2="8"/><line x1="4" y1="16" x2="20" y2="16"/><circle cx="9" cy="8" r="2.400"/><circle cx="15" cy="16" r="2.400"/>',
+  // Curseurs : les traits s'arrêtent au bord des cercles (aucun fond à masquer, donc lisible
+  // sur n'importe quelle surface, transparente comprise).
+  gear: '<path d="M4 8h2.600M11.400 8H20M4 16h8.600M17.400 16H20"/><circle cx="9" cy="8" r="2.400"/><circle cx="15" cy="16" r="2.400"/>',
   more: '<circle cx="5" cy="12" r="1.500" fill="currentColor"/><circle cx="12" cy="12" r="1.500" fill="currentColor"/><circle cx="19" cy="12" r="1.500" fill="currentColor"/>',
   back: '<path d="m15 5-7 7 7 7"/>',
   battery: '<rect x="3" y="8" width="16" height="9" rx="2"/><path d="M21.500 11v3M6 11v3M9 11v3"/>',
@@ -77,6 +79,24 @@ const PATHS = {
   view: '<path d="M2.500 12S6 5.500 12 5.500 21.500 12 21.500 12 18 18.500 12 18.500 2.500 12 2.500 12z"/><circle cx="12" cy="12" r="3"/>',
   peak: '<path d="M3 19.500 10 6l4 7.500 2.200-3.500L21 19.500z"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.500h.01"/>',
+  close: '<path d="M6 6l12 12M18 6 6 18"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+  chevron: '<path d="m6 9 6 6 6-6"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m16.200 16.200 4.800 4.800"/>',
+  filter: '<path d="M4 7h16M7 12h10M10 17h4"/>',
+  layers: '<path d="M12 3 3 8l9 5 9-5z"/><path d="m3 12 9 5 9-5M3 16l9 5 9-5"/>',
+  relief: '<path d="M3 19.500h18"/><path d="m5 19.500 5.200-10.500 3.100 6 2-3.400 3.700 7.900"/>',
+  locate: '<path d="M21 3 3.600 10.300c-.9.4-.8 1.700.1 2l6.700 2.200 2.200 6.700c.3.9 1.600 1 2 .1z" fill="currentColor" stroke="none"/>',
+  pinPlus: '<path d="M12 21s7-6.100 7-11a7 7 0 1 0-14 0c0 4.900 7 11 7 11z"/><path d="M12 7v6M9 10h6"/>',
+  // Itinéraire à suivre — « Mes randos », « modifier le tracé »
+  trail: '<path d="M4.500 18.500 9.500 11l5 3.500 5-9"/><circle cx="4.500" cy="18.500" r="1.900" fill="currentColor" stroke="none"/><circle cx="19.500" cy="5.500" r="1.900" fill="currentColor" stroke="none"/>',
+  loop: '<path d="M12 4a8 8 0 1 1-5.660 2.340"/><path d="M6 3.500l.3 3.100 3.100-.3"/>',
+  swap: '<path d="M8 20V4M4.500 7.500 8 4l3.500 3.500M16 4v16M12.500 16.500 16 20l3.500-3.500"/>',
+  frame: '<path d="M4 9V5a1 1 0 0 1 1-1h4M15 4h4a1 1 0 0 1 1 1v4M20 15v4a1 1 0 0 1-1 1h-4M9 20H5a1 1 0 0 1-1-1v-4"/>',
+  zone: '<path d="M4 8V5a1 1 0 0 1 1-1h3M20 8V5a1 1 0 0 0-1-1h-3M4 16v3a1 1 0 0 0 1 1h3M20 16v3a1 1 0 0 1-1 1h-3M12 8.500v7M9 12.500l3 3 3-3"/>',
+  handle: '<path d="M5 9h14M5 15h14"/>',
+  // L'homme à la massue : la signature du primal mode
+  primal: '<circle cx="7.400" cy="5.600" r="3" fill="currentColor" stroke="none"/><path d="M4.500 4.400 5.600 2.400 7 3.600 8.200 1.900 9.400 3.700 10.700 3zM5.200 9h4.600l1 5.400H4.600z" fill="currentColor" stroke="none"/><path d="M6.200 14.600 5.200 20.200M9 14.600l1.400 5.600M10 10.900l1.600 1.400" stroke-width="2.300"/><path d="M10.800 12 16.900 3.700a2.400 2.400 0 0 1 3.200 3.100L12.100 13.200z" fill="currentColor" stroke="none"/>',
 };
 
 /** Tracés bruts, pour les dessins SVG composés (profil altimétrique). */
@@ -89,7 +109,12 @@ export function icon(name, cls = "ic") {
   return `<svg class="${cls}" viewBox="0 0 24 24" ${STROKE} aria-hidden="true">${d}</svg>`;
 }
 
-/** Écran vide : un pictogramme dans son disque tonal + une phrase. */
+/** Pose les pictogrammes du HTML : `data-ic="nom"` — un seul dessin par nom, celui d'ici. */
+export function paintIcons(root = document) {
+  root.querySelectorAll("[data-ic]").forEach((el) => el.insertAdjacentHTML("afterbegin", icon(el.dataset.ic)));
+}
+
+/** Écran vide : un pictogramme dans un halo + une phrase. */
 export function emptyState(name, text) {
   return `<div class="empty-state"><div class="empty-icon">${icon(name)}</div><p>${text}</p></div>`;
 }

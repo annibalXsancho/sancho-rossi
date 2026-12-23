@@ -15,12 +15,14 @@
 // glisser, coloration par revêtement) et annuler/refaire sont le périmètre B.
 import { icon } from "./icons.js";
 import { state, trackOf } from "./state.js";
-import { map, addMarker, drawTrack, domMarker, makeIcon, fitBoundsL } from "./map.js";
+import { map, addMarker, drawTrack, domMarker, makeIcon, fitBoundsL, flyToL } from "./map.js";
 import { toast } from "./toast.js";
 import { renderAll, selectTrail, downloadGPX } from "./trails.js";
 import { shareTrail } from "./share.js";
 import { closeDetail } from "./detail.js";
 import { switchTab } from "./ui.js";
+import { openPanel, closePanel } from "./panels.js";
+import { createSheet, isPhone } from "./sheet.js";
 import { saveTraces } from "./storage.js";
 import { brouterRoute } from "./brouter.js";
 import { createGeoSuggest } from "./geosearch.js";
@@ -29,7 +31,7 @@ import { createRouteWeather } from "./hikeweather.js";
 import { createRouteConditions } from "./conditions.js";
 import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M, trackLocator } from "./annotations.js";
 import {
-  computeGain, computeLoss, hikeHours, fmtDuration, sacRating, SAC_LABEL,
+  computeGain, computeLoss, hikeHours, fmtDuration, fmtKm, sacRating, SAC_LABEL,
 } from "./metrics.js";
 
 const REROUTE_DEBOUNCE_MS = 250; // coalesce les éditions rapprochées (glisser, réordonner)
@@ -144,7 +146,16 @@ function setAnnotating(on) {
   planner.annotating = on;
   document.body.classList.toggle("plan-annotating", on);
   el("plan-annot").classList.toggle("active", on);
-  el("plan-annot-hint").classList.toggle("hidden", !on);
+  if (on && isPhone()) sheet.collapse(); // la carte devant : c'est elle qu'on touche
+  paintTitle();
+}
+
+// Le titre reste visible feuille réduite : c'est là que se dit ce qui se passe.
+function paintTitle() {
+  el("plan-bar").querySelector(".plan-title").textContent =
+    planner.annotating ? "Toucher la carte"
+      : planner.routed?.fallback ? "Routage indisponible"
+      : planner.title || "Nouvel itinéraire";
 }
 
 // Étape 1 — choisir le type : le clic sur une icône CRÉE le repère (un geste), la
@@ -154,8 +165,7 @@ function openAnnotCreate(latlng, presetNote = null) {
   const div = document.createElement("div");
   div.className = "annot-pop";
   div.innerHTML =
-    `<div class="eyebrow annot-pop-title">Nouveau repère</div>` +
-    `<div class="annot-kinds">` +
+        `<div class="annot-kinds">` +
     Object.entries(ANNOT_KINDS)
       .map(([k, d]) => `<button type="button" class="annot-kind" data-kind="${k}"><span>${icon(d.icon)}</span>${d.label}</button>`)
       .join("") +
@@ -194,10 +204,10 @@ function openAnnotEdit(a) {
       .map(([k, d]) => `<button type="button" class="annot-kind annot-kind-sm${k === a.kind ? " sel" : ""}" data-kind="${k}" title="${d.label}" aria-label="${d.label}">${icon(d.icon)}</button>`)
       .join("") +
     `</div>` +
-    `<input class="annot-note" type="text" maxlength="120" placeholder="${annotKind(a.kind).label} — note…" value="${escapeHtml(a.note)}" />` +
-    `<div class="annot-pop-foot">` +
-    `<button type="button" class="btn-ghost btn-ghost-danger annot-del">Supprimer</button>` +
-    `<button type="button" class="btn annot-ok">OK</button>` +
+    `<input class="annot-note" type="text" maxlength="120" placeholder="${annotKind(a.kind).label} : note" value="${escapeHtml(a.note)}" />` +
+    `<div class="actions">` +
+    `<button type="button" class="btn btn-sm annot-del">Supprimer</button>` +
+    `<button type="button" class="btn btn-sm btn-primary annot-ok">OK</button>` +
     `</div>`;
   const input = div.querySelector(".annot-note");
   input.addEventListener("input", () => { a.note = input.value.trim(); renderAnnots(); });
@@ -207,7 +217,7 @@ function openAnnotEdit(a) {
     if (kindBtn) {
       a.kind = kindBtn.dataset.kind;
       div.querySelectorAll("[data-kind]").forEach((b) => b.classList.toggle("sel", b.dataset.kind === a.kind));
-      input.placeholder = `${annotKind(a.kind).label} — note…`;
+      input.placeholder = `${annotKind(a.kind).label} : note`;
       const ic = marker.getElement().querySelector(".plan-annot-i");
       if (ic) ic.innerHTML = icon(annotKind(a.kind).icon);
       renderAnnots();
@@ -296,16 +306,13 @@ function renderAnnots() {
         const h = hoursToKm(km, index);
         const meta = [
           a.note ? d.label : null,
-          km != null ? `km ${km.toFixed(1).replace(".", ",")}` : (planner.routed && !planner.routed.fallback ? "hors itinéraire" : null),
+          km != null ? `km ${fmtKm(km)}` : (planner.routed && !planner.routed.fallback ? "hors itinéraire" : null),
           h != null ? `≈ ${fmtDuration(h)} de marche` : null,
         ].filter(Boolean).join(" · ");
-        return `<div class="annot-row" data-a="${a.id}">
-          <span class="annot-ic">${icon(d.icon)}</span>
-          <div class="annot-body">
-            <span class="annot-name">${escapeHtml(a.note || d.label)}</span>
-            ${meta ? `<span class="annot-meta">${escapeHtml(meta)}</span>` : ""}
-          </div>
-          <button class="annot-rm" data-arm="${a.id}" title="Supprimer ce repère" aria-label="Supprimer">✕</button>
+        return `<div class="row annot-row" data-a="${a.id}">
+          <span class="row-ic">${icon(d.icon)}</span>
+          <span class="row-main">${escapeHtml(a.note || d.label)}${meta ? `<span class="row-sub">${escapeHtml(meta)}</span>` : ""}</span>
+          <button type="button" class="icon-btn" data-arm="${a.id}" title="Supprimer ce repère" aria-label="Supprimer">${icon("close")}</button>
         </div>`;
       })
       .join("");
@@ -327,7 +334,7 @@ export function plannerAddPoint(latlng, name = null) {
   // Premier point posé = la carte devient l'outil de travail : la feuille se replie
   // d'elle-même (téléphone) pour libérer l'écran. Uniquement au PREMIER point — si on
   // l'a rouverte volontairement, les points suivants ne la referment pas dans le dos.
-  if (planner.waypoints.length === 1) planner.sheetCollapse?.();
+  if (planner.waypoints.length === 1 && isPhone()) sheet.collapse();
 }
 
 // Insertion d'un point SUR le tracé : on le glisse entre les deux waypoints dont le
@@ -521,37 +528,23 @@ function showCursorOnMap(p) {
 function fitRoute() {
   const r = planner.routed;
   if (!r?.track?.length || !planner.trackLine) return;
-  const bar = el("plan-bar");
-  const mobile = window.innerWidth < 700;
-  // Vue plein écran : le panneau borde à gauche, le dock (profil + stats) recouvre le
-  // bas — le cadrage doit éviter les deux, sinon départ ou arrivée finissent dessous.
-  // Padding de Leaflet (paddingTopLeft/BottomRight) traduit en {top,left,bottom,right}.
-  const dockH = mobile ? 0 : el("plan-result")?.offsetHeight || 0;
-  // Mobile : ce qui masque la carte n'est pas la feuille entière mais sa portion NON
-  // repliée. Réduite, elle ne mange que la poignée + le bandeau — réserver sa hauteur
-  // totale tasserait le tracé dans le tiers haut de l'écran pour rien.
-  const sheetY = mobile ? parseFloat(getComputedStyle(bar).getPropertyValue("--sheet-y")) || 0 : 0;
-  const sheetH = Math.max(0, (bar?.offsetHeight || 0) - sheetY);
-  const padding = mobile
-    ? { top: 90, left: 30, bottom: sheetH + 30, right: 30 }
-    : { top: 40, left: (bar?.offsetWidth || 380) + 40, bottom: dockH + 40, right: 50 };
-  fitBoundsL(planner.trackLine.getBounds(), { padding, maxZoom: 15 });
+  fitBoundsL(planner.trackLine.getBounds(), { maxZoom: 15 });
 }
 
 // ---------- Rendu panneau ----------
 function renderList() {
   const box = el("plan-steps");
   if (!planner.waypoints.length) {
-    box.innerHTML = `<p class="muted plan-hint">Aucun point de passage.</p>`;
+    box.innerHTML = "";
     return;
   }
   box.innerHTML = planner.waypoints
     .map(
-      (w, i) => `<div class="plan-row" data-wp="${w.id}">
-        <button class="plan-grip" data-drag aria-label="Réordonner">⠿</button>
+      (w, i) => `<div class="row plan-row" data-wp="${w.id}">
         <span class="plan-letter">${letterOf(i)}</span>
-        <span class="plan-name">${escapeHtml(w.name || `${w.lat.toFixed(4)}, ${w.lon.toFixed(4)}`)}</span>
-        <button class="plan-rm" data-rm="${w.id}" title="Retirer ce point" aria-label="Retirer">✕</button>
+        <span class="row-main">${escapeHtml(w.name || `${w.lat.toFixed(4)}, ${w.lon.toFixed(4)}`)}</span>
+        <button type="button" class="icon-btn" data-rm="${w.id}" title="Retirer ce point" aria-label="Retirer">${icon("close")}</button>
+        <button type="button" class="icon-btn plan-grip" data-drag title="Réordonner" aria-label="Réordonner">${icon("handle")}</button>
       </div>`
     )
     .join("");
@@ -563,10 +556,10 @@ function renderList() {
 function metricsHtml(dist, hours, gain, loss) {
   const fr = (v) => v.toLocaleString("fr-FR");
   return (
-    `<div class="dock-stat big"><span>${fr(dist)}<small> km</small></span><label>Distance</label></div>` +
-    `<div class="dock-stat big"><span>${fmtDuration(hours)}</span><label>Durée est.</label></div>` +
-    `<div class="dock-stat"><span>${gain != null ? fr(gain) : "—"}<small> m</small></span><label>Dénivelé +</label></div>` +
-    `<div class="dock-stat"><span>${loss != null ? fr(loss) : "—"}<small> m</small></span><label>Dénivelé −</label></div>`
+    `<div><span>${fr(dist)}<small> km</small></span><label>Distance</label></div>` +
+    `<div><span>${fmtDuration(hours)}</span><label>Durée</label></div>` +
+    `<div><span>${gain != null ? fr(gain) : "—"}<small> m</small></span><label>Montée</label></div>` +
+    `<div><span>${loss != null ? fr(loss) : "—"}<small> m</small></span><label>Descente</label></div>`
   );
 }
 
@@ -578,8 +571,7 @@ function renderMetrics() {
     el("plan-sac").classList.add("hidden");
     el("plan-peek").innerHTML = "";
     el("plan-peek").classList.add("hidden");
-    el("plan-bar").classList.remove("has-route");
-    planner.sheetRefit?.();
+    sheet.measure();
     planner.profile?.destroy();
     planner.profile = null;
     clearTimeout(planner.wxTimer);
@@ -599,7 +591,6 @@ function renderMetrics() {
   el("plan-metrics").innerHTML = stats;
   el("plan-peek").innerHTML = stats;
   el("plan-peek").classList.remove("hidden");
-  el("plan-bar").classList.add("has-route");
 
   // Profil du dock bas : large, non compact — c'est la pièce maîtresse de la vue
   // plein écran (survol lié à la carte, glisser pour zoomer, bande de revêtement,
@@ -607,7 +598,7 @@ function renderMetrics() {
   // `track`/`eles` coïncident et l'axe kilométrique est exact.
   planner.profile?.destroy();
   planner.profile = null;
-  const mobile = window.innerWidth < 700;
+  const mobile = isPhone();
   if (r.eles) {
     planner.profile = createProfile(el("plan-profile"), {
       eles: r.eles, track: r.track, ways: r.ways, totalKm: r.distance,
@@ -652,23 +643,18 @@ function renderMetrics() {
   if (sac.level) {
     // La provenance est affichée avec la cote, jamais tue : `sac_scale` est très
     // inégal dans OSM et une cote estimée qui se présente comme sûre est un piège.
-    pill.innerHTML =
-      `<span class="plan-sac-level">${sac.level}</span>` +
-      `<span class="plan-sac-src">${sac.estimated
-        ? (sac.source === "pente" ? "estimé — sentiers non cotés" : `estimé — ${Math.round(sac.coverage * 100)} % coté`)
-        : `d'après OSM · ${Math.round(sac.coverage * 100)} %`}</span>`;
+    const pct = Math.round(sac.coverage * 100);
+    pill.textContent = `Difficulté ${sac.level} · ${!sac.estimated ? `OSM, ${pct} % du parcours`
+      : sac.source === "pente" ? "estimée d'après la pente" : `estimée, ${pct} % coté`}`;
     pill.title = `${SAC_LABEL[sac.level]} — ${sac.source === "osm"
       ? `cotation OSM sur ${Math.round(sac.coverage * 100)} % du parcours`
       : "aucun tronçon coté ici : estimation d'après la pente, plafonnée à T4"}`;
-    pill.classList.toggle("estimated", sac.estimated);
     pill.classList.remove("hidden");
   } else {
     pill.classList.add("hidden");
   }
   box.classList.remove("hidden");
-  // Le bandeau vient d'apparaître (ou le profil de changer) : la feuille réduite s'est
-  // agrandie sous le pli et son décalage est périmé — on la recale sur la nouvelle hauteur.
-  planner.sheetRefit?.();
+  sheet.measure(); // le bandeau vient d'apparaître : le cran réduit descend jusqu'à lui
 }
 
 function render(errMsg) {
@@ -677,8 +663,9 @@ function render(errMsg) {
   renderAnnots(); // le tracé a pu changer : km / temps de marche des repères à jour
   const status = el("plan-status");
   let msg = "";
-  if (planner.routing) msg = "routage…";
-  else if (planner.routed?.fallback) msg = `Routage indisponible — tracé en ligne droite. ${errMsg || ""}`.trim();
+  if (planner.routing) msg = "Calcul de l'itinéraire…";
+  else if (planner.routed?.fallback) msg = `Tracé en ligne droite. ${errMsg || ""}`.trim();
+  paintTitle();
   status.textContent = msg;
   status.classList.toggle("hidden", !msg);
   el("plan-save").disabled = !planner.routed || planner.routed.fallback || planner.routing;
@@ -688,9 +675,10 @@ function render(errMsg) {
   // Rien à outiller tant qu'aucun point n'est posé : la rangée s'efface plutôt que de
   // présenter deux boutons morts.
   el("plan-tools").classList.toggle("hidden", !planner.waypoints.length);
+  el("plan-annot-head").classList.toggle("hidden", !planner.waypoints.length && !planner.annots.length);
   // « Boucler » n'a de sens qu'à partir du 2e point (avec un seul, il n'y a rien à
   // refermer) et disparaît dès que le parcours revient à son départ.
-  el("plan-loop-fab").classList.toggle("hidden", planner.waypoints.length < 2 || isLooped());
+  el("plan-loop").classList.toggle("hidden", planner.waypoints.length < 2 || isLooped());
 }
 
 // ---------- Réordonnancement par glisser ----------
@@ -886,24 +874,6 @@ function seedWaypoints(trail) {
   return out;
 }
 
-// Bascule le libellé du panneau/bouton entre « planifier » (nouveau) et « modifier »
-// (réédition), pour que l'utilisateur sache qu'il écrase l'itinéraire d'origine.
-function setEditingChrome(editing, name = "") {
-  const bar = el("plan-bar");
-  const title = bar.querySelector(".plan-title");
-  const lead = bar.querySelector(".plan-lead");
-  const save = el("plan-save");
-  if (editing) {
-    if (title) title.textContent = "Modifier l'itinéraire";
-    if (lead) lead.textContent = name ? `« ${name} »` : "";
-    if (save) save.textContent = "Enregistrer les modifications";
-  } else {
-    if (title) title.textContent = "Nouvel itinéraire";
-    if (lead) lead.textContent = "";
-    if (save) save.textContent = "Enregistrer";
-  }
-}
-
 export function openPlannerForEdit(trail) {
   if (!trail) return;
   const wps = seedWaypoints(trail);
@@ -911,11 +881,14 @@ export function openPlannerForEdit(trail) {
   const derived = !(Array.isArray(trail.waypoints) && trail.waypoints.length >= 2);
 
   switchTab("carte");     // le planificateur vit dans l'onglet Carte
-  if (planner.active) exitPlanner();
+  if (planner.active) leavePlanner();
+  if (planner.active) return; // brouillon gardé
   closeDetail();
+  if (!openPanel("plan", leavePlanner, stepBack)) return;
 
   planner.active = true;
   planner.editId = trail.id;
+  planner.title = trail.name;
   planner.seq = wps.length;
   planner.aSeq = 0;
   planner.waypoints = wps;
@@ -926,11 +899,8 @@ export function openPlannerForEdit(trail) {
   planner.history = [snapshot()]; // le fond de pile « annuler » est l'itinéraire chargé
   planner.hIndex = 0;
 
-  document.body.classList.add("loops-active");
   el("plan-bar").classList.remove("hidden");
-  planner.sheetReset?.();
-  el("sheet-planner").classList.add("active");
-  setEditingChrome(true, trail.name);
+  isPhone() ? sheet.collapse() : sheet.expand();
 
   drawAnnots();
   redraw();
@@ -941,16 +911,26 @@ export function openPlannerForEdit(trail) {
   const lats = wps.map((w) => w.lat), lons = wps.map((w) => w.lon);
   fitBoundsL(
     [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-    { padding: 80, maxZoom: 14 }
+    { maxZoom: 14 }
   );
 
   if (derived) toast("Tracé recalculé depuis ses points clés.");
 }
 
+// Croix, retour, ouverture d'un autre volet : un brouillon ne part jamais sans question.
+function leavePlanner() {
+  const draft = planner.editId ? planner.hIndex > 0 : planner.waypoints.length > 1;
+  if (draft && !confirm(planner.editId ? "Abandonner les modifications ?" : "Abandonner cet itinéraire ?")) return;
+  exitPlanner();
+}
+
+// Retour : on désarme d'abord la pose d'un repère.
+const stepBack = () => (planner.annotating ? setAnnotating(false) : leavePlanner());
+
 function exitPlanner() {
   planner.active = false;
   planner.editId = null;
-  setEditingChrome(false);
+  planner.title = "";
   planner.waypoints = [];
   planner.routed = null;
   planner.locate = null;
@@ -979,155 +959,54 @@ function exitPlanner() {
   planner.hIndex = 0;
   el("plan-peek").innerHTML = "";
   el("plan-peek").classList.add("hidden");
-  el("plan-loop-fab").classList.add("hidden");
-  document.body.classList.remove("loops-active");
-  planner.sheetReset?.();
-  el("plan-bar").classList.remove("has-route");
+  el("plan-loop").classList.add("hidden");
   el("plan-bar").classList.add("hidden");
-  el("sheet-planner").classList.remove("active");
+  closePanel("plan");
 }
 
-// ---------- Bottom-sheet glissable (mobile) ----------
-// Sur téléphone le panneau occupe l'écran : on doit pouvoir le tirer vers le bas pour
-// dégager la carte en grand, puis le remonter. Deux crans (ouvert / réduit), le doigt
-// colle au panneau pendant le geste, snap au relâchement selon la position et l'élan.
-// Desktop (panneau latéral, carte déjà visible à côté) : le geste ne s'arme jamais.
-function initSheet() {
-  const panel = el("plan-bar");
-  const grip = el("plan-sheet-grip");
-  const head = panel.querySelector(".plan-panel-head");
-  const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
-
-  let dragging = false, moved = false, startY = 0, baseY = 0, curY = 0, maxY = 0;
-  let lastY = 0, lastT = 0, vel = 0;
-
-  // Portion laissée visible en position réduite. Dès qu'un tracé existe, c'est le
-  // BANDEAU DE MÉTRIQUES qu'on garde à l'écran (distance, durée, D±) — c'est ce qu'on
-  // surveille en piquant ses points. Tant qu'il n'y a rien à mesurer, on retombe sur
-  // l'en-tête, pour que la feuille réduite s'annonce quand même.
-  const bandEl = () => {
-    const b = el("plan-peek");
-    return b && !b.classList.contains("hidden") && b.offsetHeight > 0 ? b : null;
-  };
-  const peek = () => {
-    const band = bandEl();
-    return band ? grip.offsetHeight + band.offsetHeight + 4 : grip.offsetHeight + (head?.offsetHeight || 0) + 12;
-  };
-  const setY = (y) => { curY = y; panel.style.setProperty("--sheet-y", `${y}px`); };
-  const collapse = () => { panel.classList.add("sheet-collapsed"); setY(maxY); };
-  const expand = () => { panel.classList.remove("sheet-collapsed"); setY(0); };
-
-  // Réarme à « ouvert » à chaque ouverture du planificateur (et purge l'inline style
-  // hérité si on repasse desktop).
-  planner.sheetReset = () => { panel.classList.remove("sheet-collapsed", "sheet-dragging"); panel.style.removeProperty("--sheet-y"); curY = 0; };
-
-  // Repli programmé (premier point posé) : mêmes crans que le geste, pas d'état à part.
-  planner.sheetCollapse = () => {
-    if (!isMobile() || dragging || panel.classList.contains("sheet-collapsed")) return;
-    maxY = Math.max(0, panel.offsetHeight - peek());
-    collapse();
-  };
-
-  // La feuille repliée est calée sur sa hauteur d'alors ; le routage qui arrive ensuite
-  // fait pousser le bandeau, le profil et le dock. Sans recalage, le bandeau se
-  // retrouverait à moitié sous le pli — ou flottant au-dessus du bas de l'écran.
-  planner.sheetRefit = () => {
-    if (!isMobile() || dragging || !panel.classList.contains("sheet-collapsed")) return;
-    maxY = Math.max(0, panel.offsetHeight - peek());
-    setY(maxY);
-  };
-
-  // Le contenu ne grandit pas d'un coup : le profil se dessine, la ligne d'état apparaît,
-  // les repères s'ajoutent — chacun après le rendu qui l'a déclenché. Recaler une seule
-  // fois depuis renderMetrics laissait donc filer tout ce qui poussait ensuite ; on suit
-  // la hauteur réelle. (Poser --sheet-y ne change que le transform : pas de boucle.)
-  new ResizeObserver(() => planner.sheetRefit()).observe(panel);
-
-  const onDown = (e) => {
-    if (!isMobile() || dragging) return;
-    // Un appui sur ✕ (ou tout autre bouton de l'en-tête) ne doit pas armer le glissement.
-    if (e.target.closest("button") && !e.target.closest("#plan-sheet-grip")) return;
-    dragging = true; moved = false;
-    startY = lastY = e.clientY; lastT = performance.now();
-    baseY = curY;
-    maxY = Math.max(0, panel.offsetHeight - peek());
-    panel.classList.add("sheet-dragging");
-    grip.setPointerCapture?.(e.pointerId);
-  };
-  const onMove = (e) => {
-    if (!dragging) return;
-    const dy = e.clientY - startY;
-    if (Math.abs(dy) > 4) moved = true;
-    setY(Math.min(maxY, Math.max(0, baseY + dy)));
-    const now = performance.now();
-    if (now > lastT) { vel = (e.clientY - lastY) / (now - lastT); lastY = e.clientY; lastT = now; }
-    if (moved) e.preventDefault(); // pas de scroll de page pendant qu'on tire la feuille
-  };
-  const onUp = (e) => {
-    if (!dragging) return;
-    dragging = false;
-    panel.classList.remove("sheet-dragging");
-    if (!moved) { // simple tap sur la poignée = bascule ouvert/réduit
-      if (e.target.closest("#plan-sheet-grip")) panel.classList.contains("sheet-collapsed") ? expand() : collapse();
-      return;
-    }
-    // L'élan tranche ; sinon la moitié parcourue décide.
-    (vel > 0.35 || (vel >= -0.35 && curY > maxY * 0.4)) ? collapse() : expand();
-  };
-
-  grip.addEventListener("pointerdown", onDown);
-  head?.addEventListener("pointerdown", onDown);
-  document.addEventListener("pointermove", onMove, { passive: false });
-  document.addEventListener("pointerup", onUp);
-  document.addEventListener("pointercancel", () => { if (dragging) { dragging = false; panel.classList.remove("sheet-dragging"); } });
-  // Clavier : la poignée est un contrôle, Entrée/Espace la basculent.
-  grip.addEventListener("keydown", (e) => {
-    if (!isMobile() || (e.key !== "Enter" && e.key !== " ")) return;
-    e.preventDefault();
-    maxY = Math.max(0, panel.offsetHeight - peek());
-    panel.classList.contains("sheet-collapsed") ? expand() : collapse();
-  });
-  window.addEventListener("resize", () => { if (!isMobile()) planner.sheetReset(); });
-}
+// Réduite, la feuille laisse voir le titre, et les chiffres dès qu'un itinéraire existe.
+let sheet = null;
 
 export function initPlanner() {
   initReorder();
-  initSheet();
+  const bar = el("plan-bar");
+  const head = bar.querySelector(".panel-head");
+  sheet = createSheet({
+    panel: bar, grip: el("plan-sheet-grip"), handle: head,
+    peek: () => (el("plan-peek").classList.contains("hidden") ? head : el("plan-peek")),
+  });
 
   // Deuxième instance du géocodeur Nominatim (la première sert la recherche carte).
-  // Les deux ne sont jamais actives ensemble : le planificateur masque la barre de
-  // recherche via `loops-active` → la politique ≤ 1 req/s reste tenue.
+  // Les deux ne sont jamais actives ensemble : la recherche de la carte s'efface quand le
+  // planificateur est ouvert → la politique ≤ 1 req/s reste tenue.
   planner.suggest = createGeoSuggest({
     input: el("plan-search"),
     box: el("plan-suggest"),
     container: el("plan-search-wrap"),
     onPick(r) {
       planner.suggest.clear();
+      if (isPhone()) el("plan-search").blur(); // le clavier rend la carte
       plannerAddPoint({ lat: r.lat, lng: r.lon }, r.name);
-      map.panTo([r.lon, r.lat]);
+      flyToL(r.lat, r.lon, null, { duration: 500 });
     },
   });
 
   el("sheet-planner").addEventListener("click", () => {
-    if (planner.active) { exitPlanner(); return; }
+    if (planner.active || !openPanel("plan", leavePlanner, stepBack)) return;
     closeDetail();
     planner.active = true;
     planner.history = [[]];
     planner.hIndex = 0;
-    // Même leçon qu'en S-BOUCLES : on masque la liste de résultats et la barre de
-    // recherche, sinon le panneau surgit par-dessus la carte (« la page saute »).
-    document.body.classList.add("loops-active");
     el("plan-bar").classList.remove("hidden");
-    planner.sheetReset?.(); // toujours ouverte à l'ouverture, jamais en position réduite héritée
-    el("sheet-planner").classList.add("active");
+    sheet.expand();
     render();
   });
 
   el("plan-annot").addEventListener("click", () => setAnnotating(!planner.annotating));
 
   el("plan-reverse").addEventListener("click", reverseRoute);
-  el("plan-loop-fab").addEventListener("click", closeLoop);
-  el("plan-cancel").addEventListener("click", exitPlanner);
+  el("plan-loop").addEventListener("click", closeLoop);
+  el("plan-cancel").addEventListener("click", leavePlanner);
   el("plan-save").addEventListener("click", savePlan);
   el("plan-gpx").addEventListener("click", () => { const d = plannerDraft(); if (d) downloadGPX(d); });
   el("plan-share").addEventListener("click", () => { const d = plannerDraft(); if (d) shareTrail(d); });
@@ -1137,9 +1016,6 @@ export function initPlanner() {
   // texte, pour ne pas voler ⌘Z à la zone de recherche ou aux notes.
   document.addEventListener("keydown", (e) => {
     if (!planner.active) return;
-    // Échap désarme le mode annotation (avant le filtre de saisie : il doit marcher
-    // même depuis le champ de note de la bulle).
-    if (e.key === "Escape" && planner.annotating) { setAnnotating(false); return; }
     const tag = e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -1156,7 +1032,8 @@ export function initPlanner() {
     if (!row) return;
     const a = planner.annots.find((x) => x.id === row.dataset.a);
     if (!a) return;
-    map.panTo([a.lon, a.lat]);
+    if (isPhone()) sheet.collapse();
+    flyToL(a.lat, a.lon, null, { duration: 500 });
     openAnnotEdit(a);
   });
 }

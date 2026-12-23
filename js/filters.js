@@ -1,4 +1,5 @@
 // Sancho Rossi — filtres et tri des itinéraires + panneau de filtres partagé
+import { showModal } from "./modal.js";
 import { state, allTrails, gainOf, estDurationH } from "./state.js";
 import { renderAll, renderList } from "./trails.js";
 import { fetchRetry } from "./net.js";
@@ -169,7 +170,7 @@ export function updateFiltersBadge(resultCount) {
 
 // Ouvre la modale de filtres (aussi appelée depuis le pont « Affiner par critères » de l'accueil).
 export function openFilters() {
-  document.getElementById("filters-modal").classList.remove("hidden");
+  showModal(document.getElementById("filters-modal"), "filtres");
   refreshRegionOptions();
   updateFiltersBadge(filteredTrails().length);
 }
@@ -182,16 +183,6 @@ function refresh() {
 }
 
 export function initFilters() {
-  const filtersModal = document.getElementById("filters-modal");
-
-  function closeFilters() {
-    filtersModal.classList.add("hidden");
-  }
-
-  document.getElementById("filters-close").addEventListener("click", closeFilters);
-  document.getElementById("filters-apply").addEventListener("click", closeFilters);
-  filtersModal.addEventListener("click", (e) => { if (e.target === filtersModal) closeFilters(); });
-
   function bindNumberFilter(id, key) {
     document.getElementById(id).addEventListener("input", (e) => {
       state[key] = e.target.value === "" ? null : Number(e.target.value);
@@ -216,12 +207,13 @@ export function initFilters() {
 
   // Temps de route depuis ma position (borné, OSRM Table à la demande).
   document.getElementById("filter-drive-pos").addEventListener("click", (e) => {
+    const btn = e.currentTarget; // la réponse du GPS arrive après le clic
     driveStatus("Localisation…");
     navigator.geolocation?.getCurrentPosition(
       (pos) => {
         state.userPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         driveCache.clear();
-        e.currentTarget.classList.add("faved");
+        btn.classList.add("active");
         driveStatus("Position acquise.");
         refresh();
       },
@@ -248,7 +240,7 @@ export function initFilters() {
       "filter-dur-max", "filter-drive-max"].forEach(
       (id) => (document.getElementById(id).value = "")
     );
-    document.getElementById("filter-drive-pos").classList.remove("faved");
+    document.getElementById("filter-drive-pos").classList.remove("active");
     driveStatus("");
     document.getElementById("search-input").value = "";
     renderAll();
