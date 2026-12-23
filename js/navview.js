@@ -138,9 +138,9 @@ function renderTrails() {
       hasPack(t.id) ? (packInfo(t.id).incomplete ? "pack incomplet" : "hors-ligne") : null,
     ].filter(Boolean).join(" · ");
     return `
-      <div class="itin-item" data-id="${t.id}">
+      <div class="itin-item" data-id="${esc(t.id)}">
         <div class="itin-swipe-bg">
-          <button class="itin-del" data-del="${t.id}" aria-label="Supprimer l'itinéraire" title="Supprimer">${ICON_TRASH}</button>
+          <button class="itin-del" data-del="${esc(t.id)}" aria-label="Supprimer l'itinéraire" title="Supprimer">${ICON_TRASH}</button>
         </div>
         <div class="itin-card">
           <div class="navview-info">
@@ -148,7 +148,7 @@ function renderTrails() {
             <span class="muted">${stats}</span>
           </div>
           <div class="itin-right">
-            <button class="btn navview-go" data-go="${t.id}">Suivre</button>
+            <button class="btn navview-go" data-go="${esc(t.id)}">Suivre</button>
             <div class="itin-quick" aria-hidden="true">
               <button class="itin-bubble" data-act="rename" aria-label="Renommer" title="Renommer">${ICON_PENCIL}</button>
               <button class="itin-bubble" data-act="edit" aria-label="Modifier le tracé" title="Modifier le tracé">${ICON_ROUTE}</button>

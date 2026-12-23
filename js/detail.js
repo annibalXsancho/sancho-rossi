@@ -317,9 +317,9 @@ export function isFullMapOpen() {
 // popstate que nous provoquons nous-mêmes.
 let selfBacks = 0;
 
-function selfBack() {
+export function selfBack(delta = -1) {
   selfBacks++;
-  history.back();
+  history.go(delta);
 }
 
 export function consumeSelfBack() {
@@ -1321,7 +1321,7 @@ export async function downloadPack(t, id, { buttonId = "btn-offline", onDone = n
 
 export function closeDetail(fromPopstate = false) {
   if (detailPanel.classList.contains("hidden")) return;
-  closeDepart();
+  closeDepart(true); // son entrée d'historique est dépilée ci-dessous, d'un seul saut
   closeFullMap(fromPopstate); // une fiche fermée ne laisse pas sa carte plein écran orpheline
   detailPanel.classList.add("hidden");
   destroyMiniMap();
@@ -1331,7 +1331,8 @@ export function closeDetail(fromPopstate = false) {
   state.selectedId = null;
   clearActiveTrack();
   renderList();
-  if (!fromPopstate && history.state?.srDetail) selfBack();
+  // Deux `history.back()` de suite n'en font qu'un : depuis « Avant de partir », on saute de 2.
+  if (!fromPopstate && history.state?.srDetail) selfBack(history.state.srDepart ? -2 : -1);
 }
 
 export function initDetail() {

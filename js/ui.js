@@ -4,6 +4,7 @@ import { state } from "./state.js";
 import { map, layersConfig, applyLayer, addMarker, markers, promptGeolocation } from "./map.js";
 import { renderAll, renderFavCount } from "./trails.js";
 import { isDetailOpen, closeDetail, isFullMapOpen, closeFullMap, consumeSelfBack } from "./detail.js";
+import { isDepartOpen, closeDepart } from "./depart.js";
 import { renderSafety, saveContacts } from "./security.js";
 import { loadWikiPhotos } from "./photos.js";
 import { saveTraces, putMeta, clearAll } from "./storage.js";
@@ -191,7 +192,8 @@ export function initUi() {
   // Échap : referme la carte plein écran, puis la fiche, puis le panneau de calques
   document.addEventListener("keydown", (e) => {
     if (e.key !== "Escape") return;
-    if (isFullMapOpen()) closeFullMap();
+    if (isDepartOpen()) closeDepart();
+    else if (isFullMapOpen()) closeFullMap();
     else if (isDetailOpen()) closeDetail();
     else document.getElementById("layers-panel").classList.add("hidden");
   });
@@ -200,7 +202,8 @@ export function initUi() {
   // Un popstate que l'app s'est provoqué à elle-même (Échap, ✕) est déjà traité.
   window.addEventListener("popstate", () => {
     if (consumeSelfBack()) return;
-    if (isFullMapOpen()) closeFullMap(true);
+    if (isDepartOpen()) closeDepart(true);
+    else if (isFullMapOpen()) closeFullMap(true);
     else if (isDetailOpen()) closeDetail(true);
   });
 

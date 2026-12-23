@@ -6,7 +6,7 @@ import { state, getTrail } from "./state.js";
 import { statusLine, lightLine, lightInfo, weatherLine, offlineLine } from "./ready.js";
 import { getDepartChosen, setDepartShared } from "./hikeweather.js";
 import { preparePlan, contactHref, armWatch, getWatch, ALERT_DELAY_H } from "./security.js";
-import { downloadPack, closeDetail } from "./detail.js";
+import { downloadPack, closeDetail, selfBack } from "./detail.js";
 import { initNav, startNavigation } from "./nav.js";
 import { switchTab } from "./ui.js";
 
@@ -72,7 +72,9 @@ export function openDepart(id) {
     </div>`;
   panel.classList.remove("hidden");
   panel.scrollTop = 0;
-  el("#dp-back").addEventListener("click", closeDepart);
+  // Entrée d'historique propre : le retour matériel referme cet écran, pas la fiche.
+  history.pushState({ srDetail: true, srDepart: true }, "");
+  el("#dp-back").addEventListener("click", () => closeDepart());
   el("#dp-depart").addEventListener("change", (e) => {
     const d = new Date(e.target.value);
     if (isNaN(d)) return;
@@ -83,7 +85,6 @@ export function openDepart(id) {
   });
   el("#dp-start").addEventListener("click", () => {
     const tid = trail.id;
-    closeDepart();
     closeDetail();
     initNav();
     startNavigation(tid);
@@ -91,9 +92,13 @@ export function openDepart(id) {
   paint();
 }
 
-export function closeDepart() {
-  panel?.classList.add("hidden");
+export const isDepartOpen = () => !!panel && !panel.classList.contains("hidden");
+
+export function closeDepart(fromPopstate = false) {
+  if (!isDepartOpen()) return;
+  panel.classList.add("hidden");
   seq++;
+  if (!fromPopstate && history.state?.srDepart) selfBack();
 }
 
 // Résumé recompté à partir des lignes affichées : jamais de « tout est prêt » sur une inconnue.
@@ -173,7 +178,6 @@ function paintContact() {
     navigator.share({ title: "Plan de marche", text: msg }).then(() => mark("")).catch(() => {});
   });
   el("#dp-add-contact")?.addEventListener("click", () => {
-    closeDepart();
     closeDetail();
     switchTab("securite");
     document.getElementById("contact-name")?.focus();
@@ -182,18 +186,35 @@ function paintContact() {
 
 function paintWatch() {
   const w = getWatch();
-  const armed = w?.armed && w.trailName === trail.name && w.retour === retour?.getTime();
+  const on = !!w?.armed;
+  const here = on && (w.trailId ? w.trailId === trail.id : w.trailName === trail.name);
+  const current = here && (!retour || w.retour === retour.getTime());
   const limits = "Seulement si le téléphone reste allumé, connecté et l'appli ouverte.";
-  el("#dp-watch").innerHTML = statusLine(armed
-    ? { ic: "lifebuoy", title: "Veille armée", sub: `Alerte ${ALERT_DELAY_H} h après le retour prévu, aux abonnés du canal ntfy. ${limits}` }
-    : { ic: "lifebuoy", level: retour ? "todo" : "unknown", title: "Veille non armée",
-        sub: `${limits} Elle ne remplace pas un proche qui appelle le 112.`,
-        action: retour ? `<button type="button" class="btn st-btn" id="dp-arm">Armer</button>` : "" });
+  const button = (label) => `<button type="button" class="btn st-btn" id="dp-arm">${label}</button>`;
+  el("#dp-watch").innerHTML = statusLine(current
+    ? { ic: "lifebuoy", title: `Veille armée pour ${hourLabel(w.retour)}`,
+        sub: `Alerte ${ALERT_DELAY_H} h après le retour prévu, aux abonnés du canal ntfy. ${limits}` }
+    : here
+      ? { ic: "lifebuoy", level: "todo", title: `Veille armée pour ${hourLabel(w.retour)}`,
+          sub: `L'heure de retour a changé. ${limits}`, action: button("Mettre à jour") }
+      : on
+        ? { ic: "lifebuoy", level: "todo", title: "Veille armée pour une autre randonnée",
+            sub: `« ${w.trailName} », retour ${hourLabel(w.retour)}.`, action: retour ? button("Remplacer") : "" }
+        : { ic: "lifebuoy", level: retour ? "todo" : "unknown", title: "Veille non armée",
+            sub: `${limits} Elle ne remplace pas un proche qui appelle le 112.`, action: retour ? button("Armer") : "" });
   el("#dp-arm")?.addEventListener("click", () => {
+    if (on && !here && !confirm(`Une veille est armée pour « ${w.trailName} » (retour ${hourLabel(w.retour)}). La remplacer par celle-ci ?`)) return;
     preparePlan(trail.id, retour);
     armWatch();
     paintWatch(); summarize();
   });
+}
+
+// « 18 h », « 18 h 30 » ; avec le jour si ce n'est pas aujourd'hui.
+function hourLabel(ms) {
+  const d = new Date(ms);
+  const day = d.toDateString() === new Date().toDateString() ? "" : `${d.toLocaleDateString("fr-FR", { weekday: "short" })} `;
+  return `${day}${d.getHours()} h${d.getMinutes() ? ` ${String(d.getMinutes()).padStart(2, "0")}` : ""}`;
 }
 
 // Batterie : ligne présente seulement là où le navigateur la donne.

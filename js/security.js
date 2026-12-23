@@ -48,6 +48,7 @@ export function armWatch() {
   if (!(retourMs > Date.now())) { toast("L'heure de retour prévue est déjà passée.", { type: "error" }); return; }
   watch = {
     armed: true,
+    trailId: t.id,
     trailName: t.name,
     retour: retourMs,
     deadline: retourMs + ALERT_DELAY_H * 3600000,
@@ -115,7 +116,10 @@ export function checkWatch() {
   }
 }
 
+// « Plus tard » (mémorisé avec la veille) ferme l'écran sans rien désarmer. Jamais par-dessus
+// le panneau d'urgence.
 function showPrealert(failed = false) {
+  if (watch.snoozed || !document.getElementById("sos-panel").classList.contains("hidden")) return;
   const hm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
   const due = Date.now() >= watch.deadline;
   document.getElementById("prealert-text").textContent = watch.alertSent
@@ -388,6 +392,7 @@ function renderSosPanel() {
 
 export function openSosPanel() {
   document.getElementById("sos-panel").classList.remove("hidden");
+  document.getElementById("prealert").classList.add("hidden");
   renderSosPanel();
   clearInterval(sosTimer);
   sosTimer = setInterval(renderSosPanel, 1000);
@@ -500,6 +505,12 @@ export function renderSafety() {
 export function initSecurity() {
   document.getElementById("prealert-ok").addEventListener("click", () => {
     disarmWatch("Confirmation « je vais bien » reçue.");
+  });
+
+  document.getElementById("prealert-sos").addEventListener("click", openSosPanel);
+  document.getElementById("prealert-later").addEventListener("click", () => {
+    if (watch) { watch.snoozed = true; saveWatch(); }
+    document.getElementById("prealert").classList.add("hidden");
   });
 
   document.getElementById("btn-arm-watch").addEventListener("click", () => {
