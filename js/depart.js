@@ -32,7 +32,12 @@ function suggestRetour() {
   return arrival ? new Date(Math.ceil((arrival.getTime() + 3600000) / 300000) * 300000) : null;
 }
 
-export function openDepart(id) {
+export function departState() {
+  if (!isDepartOpen()) return null;
+  return { depart: depart.getTime(), retour: retour?.getTime() ?? null, retourEdited, prepared };
+}
+
+export function openDepart(id, restore = null) {
   trail = getTrail(id);
   if (!trail) return;
   // Départ choisi sur la fiche s'il est à venir, sinon maintenant.
@@ -40,6 +45,15 @@ export function openDepart(id) {
   depart = chosen && new Date(chosen) > new Date() ? new Date(chosen) : new Date();
   retourEdited = false;
   retour = suggestRetour();
+  if (restore) {
+    // Un départ « maintenant » est déjà passé de quelques instants : on le garde un demi-jour.
+    if (restore.depart > Date.now() - 12 * 3600000) {
+      depart = new Date(restore.depart);
+      retour = restore.retourEdited ? (restore.retour ? new Date(restore.retour) : null) : suggestRetour();
+      retourEdited = restore.retourEdited;
+    }
+    prepared = restore.prepared;
+  }
   if (!panel) {
     panel = document.createElement("div");
     panel.id = "depart-panel";
@@ -73,7 +87,7 @@ export function openDepart(id) {
   panel.classList.remove("hidden");
   panel.scrollTop = 0;
   // Entrée d'historique propre : le retour matériel referme cet écran, pas la fiche.
-  history.pushState({ srDetail: true, srDepart: true }, "");
+  if (!(restore && history.state?.srDepart)) history.pushState({ srDetail: true, srDepart: true }, "");
   el("#dp-back").addEventListener("click", () => closeDepart());
   el("#dp-depart").addEventListener("change", (e) => {
     const d = new Date(e.target.value);

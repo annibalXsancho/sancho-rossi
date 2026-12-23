@@ -431,15 +431,27 @@ function buildStyle() {
   return { version: 8, glyphs: NAMES_GLYPHS, sources, layers };
 }
 
+// Cadrage repris au rafraîchissement (zoom MapLibre tel quel).
+let savedCamera = null;
+try { savedCamera = JSON.parse(localStorage.getItem("sr-map") || "null"); } catch {}
+
 export const map = new maplibregl.Map({
   container: "map",
   style: buildStyle(),
-  center: [9.8, 45.9],
-  zoom: 7 - ZOOM_OFFSET,
+  center: savedCamera?.center ?? [9.8, 45.9],
+  zoom: savedCamera?.zoom ?? 7 - ZOOM_OFFSET,
+  bearing: savedCamera?.bearing ?? 0,
+  pitch: savedCamera?.pitch ?? 0,
   maxZoom: 19 + OVERZOOM - ZOOM_OFFSET,
   attributionControl: false,
   // Le halo bleu du canvas au focus clavier n'apporte rien ici et casse le rendu épuré.
   refreshExpiredTiles: false,
+});
+
+map.on("moveend", () => {
+  localStorage.setItem("sr-map", JSON.stringify({
+    center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(),
+  }));
 });
 
 // ---------- Attente du style ----------

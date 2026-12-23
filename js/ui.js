@@ -12,6 +12,7 @@ import { listPacks, deletePack, deleteAllPacks, storageEstimate, listPending, de
 import { toast } from "./toast.js";
 import { initSync, renderSyncStatus, scheduleSync } from "./sync.js";
 import { renderOutingsBlock } from "./outings.js";
+import { forgetSession } from "./session.js";
 
 // Surface approximative d'une bbox, en km² (équirectangulaire — largement suffisant pour
 // une étiquette de pack de zone).
@@ -32,13 +33,13 @@ function applyTheme(theme) {
 
 // ---------- Navigation par onglets ----------
 let beforeSettings = "carte";
+export const getBeforeSettings = () => beforeSettings;
 
 export function switchTab(name) {
   if (name === "reglages" && state.view !== "reglages") beforeSettings = state.view || "carte";
   // Un clic d'onglet doit toujours répondre : on referme la fiche qui recouvre tout
   if (isDetailOpen()) closeDetail();
   state.view = name;
-  localStorage.setItem("sr-view", name); // dernier onglet restauré au prochain boot
   document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
   document.getElementById(`view-${name}`).classList.remove("hidden");
   document.querySelectorAll(".tab-nav-btn").forEach((b) =>
@@ -281,8 +282,9 @@ export function initUi() {
 
   document.getElementById("btn-reset-data").addEventListener("click", async () => {
     if (!confirm("Effacer favoris, notes, randos enregistrées, GPX importés, contacts et caches ? Cette action est définitive.")) return;
-    ["sr-favorites", "sr-notes", "sr-gpx", "sr-photos", "sr-baselayer", "sr-elev", "sr-contacts", "sr-lastpos", "sr-theme"]
+    ["sr-favorites", "sr-notes", "sr-gpx", "sr-photos", "sr-baselayer", "sr-elev", "sr-contacts", "sr-lastpos", "sr-theme", "sr-map"]
       .forEach((k) => localStorage.removeItem(k));
+    forgetSession();
     await deleteAllPacks();   // buckets Cache Storage sr-pack-*
     await clearAll();         // stores IndexedDB (dont manifeste/POI/météo des packs)
     caches?.delete("sr-tiles-v1");

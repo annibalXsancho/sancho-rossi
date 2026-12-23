@@ -23,6 +23,7 @@ import { initOutings, loadFieldOutings, renderOutingsBlock } from "./outings.js"
 import { checkOutingsVigilance } from "./vigie.js";
 import { initToast, toast } from "./toast.js";
 import { checkIncomingShare } from "./share.js";
+import { restoreSession, watchSession } from "./session.js";
 import { runSync, setSyncReady } from "./sync.js";
 
 // Écran de chargement : retiré une fois l'app prête, avec une durée minimale d'affichage
@@ -159,7 +160,7 @@ async function boot() {
 
     // Reprise après rechargement : une session de navigation interrompue (sr-nav)
     // redémarre d'elle-même — le tracé, le HUD et le GPS reviennent sans un geste.
-    // Sinon, on restaure simplement le dernier onglet visité (sr-view).
+    // Sinon, on revient exactement où l'on était (session.js).
     const NAV_MAX_AGE = 48 * 3600 * 1000; // au-delà du bivouac 2 jours : session caduque
     let savedNav = null;
     try { savedNav = JSON.parse(localStorage.getItem("sr-nav") || "null"); } catch {}
@@ -173,10 +174,12 @@ async function boot() {
       toast("Navigation reprise — votre session a été restaurée.", { type: "success" });
     } else {
       if (savedNav) localStorage.removeItem("sr-nav");
-      // Écran par défaut : la carte Explorer plein écran. switchTab redimensionne la carte
-      // et propose la géoloc au bon moment (map.js promptGeolocation, une seule fois).
-      switchTab("carte");
+      // Un lien de partage prime : sa modale se propose sur la carte. switchTab redimensionne
+      // la carte et propose la géoloc au bon moment (map.js promptGeolocation, une seule fois).
+      if (/^#s=./.test(location.hash)) switchTab("carte");
+      else restoreSession();
     }
+    watchSession();
 
     loadWikiPhotos();
     hideSplash();

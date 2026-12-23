@@ -519,10 +519,26 @@ function paintFmLayerPanel() {
   });
 }
 
-function openFullMap(t) {
+let pendingFull = null; // reprise pas encore appliquée (carte en cours de chargement)
+
+export function fullMapState() {
+  if (!isFullMapOpen() || !fullMap) return null;
+  if (pendingFull) return pendingFull;
+  return {
+    profile: profileOpen,
+    threeD: full3D,
+    // Avant le chargement, la caméra n'est pas encore celle du tracé.
+    camera: fullBounds && {
+      center: fullMap.getCenter().toArray(), zoom: fullMap.getZoom(),
+      bearing: fullMap.getBearing(), pitch: fullMap.getPitch(),
+    },
+  };
+}
+
+export function openFullMap(t, restore = null) {
   if (isFullMapOpen()) return;
   fullmapEl.classList.remove("hidden");
-  history.pushState({ srDetail: true, srFullmap: true }, "");
+  if (!(restore && history.state?.srFullmap)) history.pushState({ srDetail: true, srFullmap: true }, "");
 
   readLayerPrefs();
   fullTrail = t;
@@ -542,7 +558,8 @@ function openFullMap(t) {
     `<div class="dock-stat"><span id="fm-gain">${gain != null ? fr(gain) : "—"}<small> m</small></span><label>Dénivelé +</label></div>` +
     `<div class="dock-stat"><span id="fm-amax">${amax != null ? fr(amax) : "—"}<small> m</small></span><label>Altitude max</label></div>`;
 
-  setProfileOpen(false);
+  pendingFull = restore;
+  setProfileOpen(!!restore?.profile);
   paintFmLayerPanel();
   document.getElementById("fm-3d")?.classList.remove("active");
   document.getElementById("fm-3d")?.setAttribute("aria-pressed", "false");
@@ -560,6 +577,9 @@ function openFullMap(t) {
     addPoiMarkers(fullMap, t, { tooltips: true });
     fullBounds = line.getBounds();
     fitFullMap();
+    if (restore?.camera) fullMap.jumpTo(restore.camera);
+    if (restore?.threeD) setFull3D(true);
+    pendingFull = null;
     line.on("mousemove", (e) => {
       const km = fullProfile?.kmNear(e.lngLat.lat, e.lngLat.lng);
       if (km != null) fullProfile.setCursorKm(km);
@@ -607,14 +627,20 @@ export function closeFullMap(fromPopstate = false) {
   if (!fromPopstate && history.state?.srFullmap) selfBack();
 }
 
-export function renderDetail(id) {
+// Fiche affichée (null si fermée) — relevé par session.js.
+let shownId = null;
+export const getDetailId = () => (detailPanel.classList.contains("hidden") ? null : shownId);
+
+// `restore` : après un rafraîchissement, l'entrée d'historique existe peut-être déjà.
+export function renderDetail(id, { restore = false } = {}) {
+  shownId = id;
   const t = getTrail(id);
   const faved = state.favorites.has(id);
   const seq = ++renderSeq;
   const gain = t.elevationGain ?? state.elev[id]?.gain;
   const amax = t.altMax ?? state.elev[id]?.max ?? (t.eles?.length > 1 ? Math.max(...t.eles) : null);
   // Entrée dans l'historique à l'ouverture : le bouton retour referme la fiche
-  if (detailPanel.classList.contains("hidden")) history.pushState({ srDetail: true }, "");
+  if (detailPanel.classList.contains("hidden") && !(restore && history.state?.srDetail)) history.pushState({ srDetail: true }, "");
   destroyMiniMap();
   markHandles = []; // les marqueurs de l'ancienne fiche meurent avec sa carte
   window.SR3D?.destroy();
@@ -1336,8 +1362,8 @@ export function closeDetail(fromPopstate = false) {
 }
 
 export function initDetail() {
-  // closeDetail passé tel quel (l'event truthy évite le history.back), comme l'original
-  document.getElementById("detail-close").addEventListener("click", closeDetail);
+  // ✕ dépile l'entrée d'historique de la fiche : « retour » ne doit pas rester sans effet ensuite.
+  document.getElementById("detail-close").addEventListener("click", () => closeDetail());
   document.getElementById("detail-more").addEventListener("click", () =>
     document.getElementById("detail-menu")?.classList.toggle("hidden"));
   document.getElementById("fullmap-close").addEventListener("click", () => closeFullMap());
