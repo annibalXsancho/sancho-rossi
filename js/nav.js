@@ -9,7 +9,7 @@
 // animation en boucle, aucune animation de caméra), et il ne reste que deux chiffres :
 // km parcourus / km restants.
 import { getTrail, trackOf, sampleTrack, haversineKm } from "./state.js";
-import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from "./geo.js";
+import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from "./navgeo.js";
 import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress } from "./map.js";
 import { selectTrail } from "./trails.js";
 import { switchTab } from "./ui.js";

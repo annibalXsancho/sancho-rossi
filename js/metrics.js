@@ -1,7 +1,7 @@
 // Sancho Rossi — métriques d'itinéraire (dénivelés, durée, cotation SAC)
 // Rassemble ce qui était dupliqué (computeGain existait dans loops.js et, inline,
 // dans api.js) et ajoute ce qui manquait : le D− et la cotation de difficulté.
-import { haversineKm } from "./state.js";
+import { haversineKm } from "./geo.js";
 
 // Dénivelé cumulé avec hystérésis de 4 m : sans ce seuil, le bruit d'altitude de
 // chaque point s'additionne et triple le D+ sur un tracé plat.
@@ -25,13 +25,53 @@ export function computeLoss(eles) {
   return Math.round(loss);
 }
 
-export function naismithHours(distKm, gainM) {
-  return distKm / 4.5 + gainM / 600; // Naismith/Tobler : ~4,5 km/h + 600 m/h de montée
+// ---------- Durée de marche : norme DIN 33466 (source unique) ----------
+// 4 km/h à plat, 300 m/h en montée, 500 m/h en descente ; on prend le plus grand des
+// temps horizontal et vertical, plus la moitié du plus petit. Pauses non comprises.
+const FLAT_KMH = 4, UP_MH = 300, DOWN_MH = 500;
+const din = (horiz, vert) => Math.max(horiz, vert) + Math.min(horiz, vert) / 2;
+
+// D− inconnu : on le suppose égal au D+ (boucle ou aller-retour), jamais nul.
+export function hikeHours(distKm, gainM, lossM) {
+  const gain = gainM ?? 0;
+  return din(distKm / FLAT_KMH, gain / UP_MH + (lossM ?? gain) / DOWN_MH);
+}
+// Ancien nom, encore importé par nav.js.
+export const naismithHours = hikeHours;
+
+// Heures cumulées à chaque point (kms = distances cumulées) : même règle appliquée aux
+// cumuls, donc le dernier terme égale la durée totale affichée.
+export function cumulativeHours(kms, eles = null) {
+  const hours = [0];
+  let ref = eles ? eles[0] : 0, up = 0, down = 0;
+  for (let i = 1; i < kms.length; i++) {
+    if (eles) {
+      const d = eles[i] - ref;
+      if (d > HYST_M) { up += d; ref = eles[i]; }
+      else if (d < -HYST_M) { down -= d; ref = eles[i]; }
+    }
+    hours.push(din((kms[i] - kms[0]) / FLAT_KMH, up / UP_MH + down / DOWN_MH));
+  }
+  return hours;
 }
 
+// Les durées enregistrées avec l'ancienne formule (optimiste) sont recalculées au
+// chargement. `eles` : altitudes du tracé si on en a, pour mesurer le D− manquant.
+export function refreshDuration(t, eles = t.eles) {
+  const known = t.duration && t.duration !== "—";
+  if (!(t.distance > 0) || (t.elevationGain == null && !known)) return;
+  const usable = eles?.length > 1 ? eles : null;
+  const gain = t.elevationGain ?? (usable ? computeGain(usable) : 0);
+  const loss = t.elevationLoss ?? (usable ? computeLoss(usable) : null);
+  t.duration = fmtDuration(hikeHours(t.distance, gain, loss));
+}
+
+// Toujours en heures de marche, même au-delà d'une journée : le découpage en jours
+// dépend du marcheur, pas d'une division. L'arrondi porte sur les minutes totales
+// (jamais « 3 h 60 »).
 export function fmtDuration(h) {
-  if (h < 9) return `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
-  return `${Math.round(h / 7)} j (est.)`;
+  const min = Math.round(h * 60);
+  return `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
 }
 
 // Distances cumulées le long du tracé, en km. Indispensable dès qu'on raisonne « par
@@ -111,21 +151,41 @@ export function sacRating({ ways = [], eles = null, track = null } = {}) {
   return { level: sacFromSlope(eles, track), coverage: 0, estimated: true, source: "pente", cruxM: 0 };
 }
 
+// Cotes « par la pente » déjà enregistrées : elles ont pu être posées à T1 faute de
+// mesure. On les recalcule au chargement.
+export function refreshSlopeSac(trail) {
+  if (trail.sac?.source !== "pente" || !trail.track) return;
+  if (trail.eles?.length === trail.track.length) trail.sac.level = sacFromSlope(trail.eles, trail.track);
+  else if (trail.sac.level === "T1") trail.sac.level = null;
+}
+
 // Repli quand aucun tronçon n'est coté : la pente max soutenue sur ~100 m. Plafonné
 // à T4 — au-delà, la cote dépend de l'exposition et de l'usage des mains, que la
 // pente seule ne peut pas révéler. Mieux vaut sous-coter et le dire que bluffer.
+const SLOPE_WINDOW_KM = 0.1;
+// Au-delà de cette longueur, la pente moyenne d'un tronçon peut cacher un raidillon.
+const SLOPE_MAX_RUN_KM = 0.2;
+// Part du parcours qui doit être mesurée finement pour oser conclure « T1 ».
+const SLOPE_MIN_RESOLVED = 0.8;
+
 function sacFromSlope(eles, track) {
   if (!eles || !track || eles.length !== track.length || eles.length < 2) return null;
   const cum = cumulativeKm(track);
-  let maxSlope = 0, j = 0;
-  for (let i = 0; i < eles.length; i++) {
-    while (cum[i] - cum[j] > 0.1) j++; // fenêtre glissante ~100 m
-    const runM = (cum[i] - cum[j]) * 1000;
-    if (runM < 60) continue; // trop court pour être une pente « soutenue »
-    maxSlope = Math.max(maxSlope, Math.abs(eles[i] - eles[j]) / runM);
+  let maxSlope = 0, resolvedKm = 0, j = 0;
+  for (let i = 1; i < eles.length; i++) {
+    // Fenêtre la plus courte d'au moins ~100 m finissant en i. Des points espacés
+    // donnent une fenêtre plus longue (jamais nulle) : la pente mesurée est un minorant.
+    while (j + 1 < i && cum[i] - cum[j + 1] >= SLOPE_WINDOW_KM) j++;
+    const runKm = cum[i] - cum[j];
+    if (runKm < 0.06) continue; // trop court pour être une pente « soutenue »
+    maxSlope = Math.max(maxSlope, Math.abs(eles[i] - eles[j]) / (runKm * 1000));
+    if (cum[i] - cum[i - 1] <= SLOPE_MAX_RUN_KM) resolvedKm += cum[i] - cum[i - 1];
   }
-  if (maxSlope < 0.15) return "T1";
-  if (maxSlope < 0.25) return "T2";
-  if (maxSlope < 0.4) return "T3";
-  return "T4";
+  if (maxSlope >= 0.4) return "T4";
+  if (maxSlope >= 0.25) return "T3";
+  if (maxSlope >= 0.15) return "T2";
+  // « Facile » ne se déduit jamais d'une absence de mesure : sans résolution suffisante
+  // (ou sur un tracé plus court que la fenêtre), la cote est inconnue.
+  const total = cum[cum.length - 1];
+  return total >= 0.06 && resolvedKm / total >= SLOPE_MIN_RESOLVED ? "T1" : null;
 }

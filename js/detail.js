@@ -1,6 +1,6 @@
 // Sancho Rossi — fiche itinéraire (page plein écran, façon AllTrails) + vue 3D + profil
 import { esc } from "./escape.js";
-import { state, catalogTrails, getTrail, trackOf, sampleTrack, haversineKm, saveNote, outingsFor } from "./state.js";
+import { state, catalogTrails, getTrail, trackOf, sampleTrack, haversineKm, saveNote, outingsFor, estDurationH } from "./state.js";
 import { ensureElevation } from "./api.js";
 import { createProfile } from "./profile.js";
 import { loadWeatherTab } from "./weather.js";
@@ -19,7 +19,7 @@ import { createRouteWeather } from "./hikeweather.js";
 import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
-import { SAC_LABEL, computeLoss, naismithHours, cumulativeKm } from "./metrics.js";
+import { SAC_LABEL, computeLoss, cumulativeKm, fmtDuration } from "./metrics.js";
 import { openOutingForm, outingsSectionHtml } from "./outings.js";
 import { touchPrefs } from "./sync.js";
 import { shareTrail } from "./share.js";
@@ -1113,22 +1113,15 @@ function bindSunMode(view, trail, fly) {
 
   // Durée de marche estimée : c'est elle, et non la durée du survol (25–70 s), qui règle
   // la course du soleil — on veut voir le vrai soleil d'une vraie journée de marche.
-  const hikeHours = () => {
-    const gain = trail.elevationGain ?? state.elev[trail.id]?.gain ?? 0;
-    return Math.max(0.5, naismithHours(trail.distance || 0, gain) || 1);
-  };
+  const hikeHours = () => Math.max(0.5, estDurationH(trail) || 1);
 
   // Le curseur horaire EST l'heure de départ : pas de contrôle supplémentaire à
   // comprendre, juste la conséquence affichée en clair sous lui.
   function showDepart() {
     const h = hikeHours();
     const dep = Number(timeEl.value);
-    // Durée écrite en heures ici, et non via `fmtDuration` : au-delà de 9 h celle-ci bascule
-    // en jours (« 1 j (est.) »), ce qui contredirait le « 05 h 00 → 14 h 43 » de la même
-    // ligne — le survol, lui, déroule une seule journée de marche.
-    const walk = `${Math.floor(h)} h ${String(Math.round((h % 1) * 60)).padStart(2, "0")}`;
     departEl.textContent =
-      `Départ ${clockLabel(dep)} → arrivée ≈ ${clockLabel(dep + h * 60)} · ${walk} de marche`;
+      `Départ ${clockLabel(dep)} → arrivée ≈ ${clockLabel(dep + h * 60)} · ${fmtDuration(h)} de marche`;
   }
 
   // Bornes du curseur = la journée utile. Laisser glisser en pleine nuit ne montrerait

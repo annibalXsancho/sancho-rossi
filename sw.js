@@ -1,5 +1,5 @@
 // Sancho Rossi — service worker : coquille hors-ligne + cache des tuiles carto
-const SHELL_CACHE = "sr-shell-v82";
+const SHELL_CACHE = "sr-shell-v83";
 const TILES_CACHE = "sr-tiles-v1";
 const MAX_TILES = 1500;
 
@@ -21,6 +21,8 @@ const SHELL_FILES = [
   "assets/contours.svg",
   "js/main.js",
   "js/escape.js",
+  "js/geo.js",
+  "js/navgeo.js",
   "js/state.js",
   "js/storage.js",
   "js/net.js",
@@ -51,7 +53,6 @@ const SHELL_FILES = [
   "js/loops.js",
   "js/geosearch.js",
   "js/nav.js",
-  "js/geo.js",
   "js/navview.js",
   "js/security.js",
   "js/ui.js",
@@ -63,6 +64,8 @@ const SHELL_FILES = [
   "js/explorer.js",
   "js/fiche3d.js",
   "js/share.js",
+  "js/sharecodec.js",
+  "js/gpx.js",
   "js/sync.js",
   "js/outings.js",
   "js/dem.js",

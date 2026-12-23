@@ -6,7 +6,7 @@
 // VISIBLE, en ne gardant que les VRAIES randos : nommées, rattachées à un balisage officiel,
 // de longueur plausible (3–80 km) et à géométrie CONTINUE (pas des bouts disjoints).
 // Le cache IndexedDB par cellule est conservé (revisiter une zone = zéro appel réseau).
-import { state, catalogTrails, normalizeOsmTrail, trackDistanceKm } from "./state.js";
+import { state, catalogTrails, normalizeOsmTrail, chainedDistanceKm } from "./state.js";
 import { overpassFetch } from "./api.js";
 import { map, addMarker, mapZoom, boundsContain } from "./map.js";
 import { renderLists } from "./trails.js";
@@ -72,7 +72,7 @@ function parseRelation(rel) {
   if (track.length < 2) return null;
   const tags = rel.tags || {};
   const parts = [tags.from && `de ${tags.from}`, tags.to && `à ${tags.to}`].filter(Boolean).join(" ");
-  return normalizeOsmTrail({
+  const trail = normalizeOsmTrail({
     id: `osm-${rel.id}`,
     osm: true,
     name: tags.name || tags.ref || `Sentier OSM ${rel.id}`,
@@ -82,7 +82,7 @@ function parseRelation(rel) {
     type: "balisé",
     days: null,
     bivouac: false,
-    distance: Math.round(trackDistanceKm(track) * 10) / 10,
+    distance: 0,
     elevationGain: null,
     altMax: null,
     duration: "—",
@@ -97,6 +97,10 @@ function parseRelation(rel) {
     track,
     segments,
   });
+  // Mesurée APRÈS chaînage : sur les membres bruts, les sauts entre segments désordonnés
+  // s'ajoutaient à la longueur.
+  trail.distance = Math.round(chainedDistanceKm(trail.segments) * 10) / 10;
+  return trail;
 }
 
 // Cellules 0,25° intersectant la vue courante.
@@ -211,7 +215,11 @@ export async function hydrateCatalog() {
   try {
     const [keys, trails] = await Promise.all([loadZoneKeys(), loadCatalog()]);
     keys.forEach((k) => fetchedZones.add(k));
-    trails.forEach((t) => cached.set(t.id, t));
+    trails.forEach((t) => {
+      // Les caches antérieurs portent la distance gonflée par les sauts : on la remesure.
+      if (t.segments) t.distance = Math.round(chainedDistanceKm(t.segments) * 10) / 10;
+      cached.set(t.id, t);
+    });
   } catch {
     /* IndexedDB indisponible : le cache restera vide jusqu'au prochain chargement */
   }

@@ -57,8 +57,8 @@ export async function open(container, trail, track, eles = null, { onFrame = nul
   if (pts.length < 2) throw new Error("tracé illisible");
 
   // `ensureElevation` relève l'altitude sur sampleTrack(mainline, 100) et la vue reçoit
-  // sampleTrack(mainline, 300) : deux échantillons du MÊME fil, pris par proportion
-  // d'indice. Une fraction du parcours désigne donc le même endroit dans les deux — c'est
+  // sampleTrack(mainline, 300) : deux échantillons du MÊME fil, pris à intervalles réguliers
+  // de distance. Une fraction du parcours désigne donc le même endroit dans les deux — c'est
   // par cette fraction qu'on lit l'altitude, jamais par l'indice brut (qui pointerait
   // trois fois trop loin).
   const alts = Array.isArray(eles) && eles.length > 1 ? eles : null;

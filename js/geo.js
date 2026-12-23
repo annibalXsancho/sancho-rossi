@@ -1,95 +1,80 @@
-// Sancho Rossi — géométrie de navigation : fonctions PURES (aucun import, aucun DOM),
-// testables isolément. Points au format [lat, lon].
+// Sancho Rossi — géométrie pure des tracés ([lat, lon]) : aucun accès au DOM ni au
+// stockage, donc testable tel quel (tests/).
 
-const M_PER_DEG = 111195;       // rayon 6371 km, comme haversineKm
-const TIE_M = 20;               // passages à moins de 20 m du meilleur : ambigus, on départage
-const KEEP_STATE_M = 100;       // au-delà, on ne fait pas avancer la progression
-const MOVE_M = 20;              // déplacement minimal pour connaître le sens de marche
-const BACK_WEIGHT = 1.5;        // reculer sur le tracé est moins probable qu'avancer
-const OPPOSED_KM = 1;           // pénalité d'un passage parcouru à contre-sens
-
-export const OFF_BASE_M = 40;
-export const OFF_REPEAT_M = 100;
-
-function meters(a, b) {
-  const kx = Math.cos((a[0] * Math.PI) / 180) * M_PER_DEG;
-  return Math.hypot((b[1] - a[1]) * kx, (b[0] - a[0]) * M_PER_DEG);
+export function haversineKm([lat1, lon1], [lat2, lon2]) {
+  const R = 6371;
+  const toRad = (d) => (d * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) ** 2 +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLon / 2) ** 2;
+  return 2 * R * Math.asin(Math.sqrt(a));
 }
 
-export function bearing(a, b) {
-  const kx = Math.cos((a[0] * Math.PI) / 180);
-  return (Math.atan2((b[1] - a[1]) * kx, b[0] - a[0]) * 180 / Math.PI + 360) % 360;
+export function trackDistanceKm(track) {
+  let d = 0;
+  for (let i = 1; i < track.length; i++) d += haversineKm(track[i - 1], track[i]);
+  return d;
 }
 
-const angleDiff = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
+// Longueur d'un tracé en plusieurs chaînes : le saut d'une chaîne à la suivante n'est
+// pas un sentier, il ne se compte pas.
+export function chainedDistanceKm(chains) {
+  return chains.reduce((d, c) => d + trackDistanceKm(c), 0);
+}
 
-// Distances cumulées (km) le long d'un tracé.
-export function cumulative(line) {
+// Les membres d'une relation OSM arrivent dans un ordre arbitraire :
+// on reconstitue le fil du tracé par chaînage des extrémités les plus proches.
+export function orderSegments(segments) {
+  const near2 = 0.003 ** 2; // ~300 m : tolère les petites coupures du balisage
+  const d2 = (a, b) => (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2;
+  const segs = segments.filter((s) => s.length > 1).map((s) => s.slice());
+  if (!segs.length) return [segments.flat()];
+  const chains = [];
+  let cur = segs.shift();
+  while (segs.length) {
+    const end = cur[cur.length - 1];
+    let best = -1, bestD = Infinity, rev = false;
+    segs.forEach((s, i) => {
+      const d0 = d2(end, s[0]);
+      const d1 = d2(end, s[s.length - 1]);
+      if (d0 < bestD) { bestD = d0; best = i; rev = false; }
+      if (d1 < bestD) { bestD = d1; best = i; rev = true; }
+    });
+    if (bestD < near2) {
+      const s = segs.splice(best, 1)[0];
+      if (rev) s.reverse();
+      cur = cur.concat(s);
+    } else {
+      chains.push(cur);
+      cur = segs.shift();
+    }
+  }
+  chains.push(cur);
+  chains.sort((a, b) => b.length - a.length);
+  return chains;
+}
+
+// n points régulièrement espacés EN DISTANCE le long du tracé (interpolés sur ses
+// segments). Prendre un point sur k par indice suivait la densité des sommets : les
+// lacets étaient suréchantillonnés, les longues lignes droites sautées. Un tracé de n
+// points ou moins est rendu tel quel. Tous ceux qui réalignent des altitudes sur un
+// tracé DOIVENT passer par ici.
+export function sampleTrack(track, n = 100) {
+  if (track.length <= n || n < 2) return track;
   const cum = [0];
-  for (let i = 1; i < line.length; i++) cum.push(cum[i - 1] + meters(line[i - 1], line[i]) / 1000);
-  return cum;
-}
-
-export function pointAt(line, cum, km) {
-  let i = 1;
-  while (i < line.length - 1 && cum[i] < km) i++;
-  const span = cum[i] - cum[i - 1];
-  const f = span > 0 ? Math.max(0, Math.min(1, (km - cum[i - 1]) / span)) : 0;
-  const a = line[i - 1], b = line[i];
-  return [a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f];
-}
-
-// Projette une position sur les SEGMENTS du tracé. `prev` (état renvoyé au relevé
-// précédent, ou null) départage les passages superposés (boucle, aller-retour) : on garde
-// celui qui prolonge la progression, dans le sens de la marche.
-export function matchTrack(line, cum, pos, prev = null) {
-  const kx = Math.cos((pos[0] * Math.PI) / 180) * M_PER_DEG;
-  const segs = [];
-  for (let i = 0; i < line.length - 1; i++) {
-    const ax = (line[i][1] - pos[1]) * kx, ay = (line[i][0] - pos[0]) * M_PER_DEG;
-    const dx = (line[i + 1][1] - line[i][1]) * kx, dy = (line[i + 1][0] - line[i][0]) * M_PER_DEG;
-    const len2 = dx * dx + dy * dy;
-    const t = len2 ? Math.max(0, Math.min(1, -(ax * dx + ay * dy) / len2)) : 0;
-    segs.push({ i, d: Math.hypot(ax + t * dx, ay + t * dy), along: cum[i] + t * (cum[i + 1] - cum[i]) });
+  for (let i = 1; i < track.length; i++) cum.push(cum[i - 1] + haversineKm(track[i - 1], track[i]));
+  const total = cum[cum.length - 1];
+  const out = [track[0]];
+  for (let k = 1, i = 1; k < n - 1; k++) {
+    const d = (total * k) / (n - 1);
+    while (i < track.length - 1 && cum[i] < d) i++;
+    const len = cum[i] - cum[i - 1];
+    const f = len > 0 ? (d - cum[i - 1]) / len : 0;
+    const [a, b] = [track[i - 1], track[i]];
+    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
   }
-  if (!segs.length) return { along: 0, offM: Math.round(meters(pos, line[0])), state: prev };
-  const best = Math.min(...segs.map((s) => s.d));
-
-  // Sens de marche : relevé depuis un point d'ancrage distant d'au moins MOVE_M (bruit).
-  let anchor = prev?.anchor || pos;
-  let course = prev?.course ?? null;
-  if (meters(anchor, pos) >= MOVE_M) { course = bearing(anchor, pos); anchor = pos; }
-
-  // Un candidat par passage (minimum local de la distance le long du tracé). À distances
-  // égales on garde tout : au demi-tour, l'aller et le retour se touchent sans creux entre eux.
-  const passes = segs.filter((s, k) =>
-    s.d <= best + TIE_M && s.d <= (segs[k - 1]?.d ?? Infinity) + 0.5 && s.d <= (segs[k + 1]?.d ?? Infinity) + 0.5);
-  const cost = (s) => {
-    if (!prev) return s.along; // premier relevé : on est au début
-    const delta = s.along - prev.along;
-    let c = delta >= 0 ? delta : -delta * BACK_WEIGHT;
-    if (course != null && angleDiff(course, bearing(line[s.i], line[s.i + 1])) > 120) c += OPPOSED_KM;
-    return c;
-  };
-  const pick = passes.reduce((a, b) => (cost(b) < cost(a) ? b : a));
-  const offM = Math.round(pick.d);
-  return {
-    along: pick.along,
-    offM,
-    state: offM <= KEEP_STATE_M ? { along: pick.along, anchor, course } : prev,
-  };
-}
-
-export const offThreshold = (accM) => Math.max(OFF_BASE_M, 1.5 * (accM || 0));
-
-// Détection « hors tracé » : deux relevés consécutifs au-delà du seuil pour l'annoncer ;
-// une fois annoncé, seul un retour net sur le tracé (≤ 40 m) l'efface — un relevé imprécis
-// ne suffit pas.
-export function offStep(prev = { off: false, count: 0 }, offM, accM) {
-  if (offM > offThreshold(accM)) {
-    const count = prev.count + 1;
-    return { off: prev.off || count >= 2, count };
-  }
-  if (prev.off && offM > OFF_BASE_M) return prev;
-  return { off: false, count: 0 };
+  out.push(track[track.length - 1]);
+  return out;
 }
