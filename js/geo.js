@@ -56,9 +56,25 @@ export function orderSegments(segments) {
   return chains;
 }
 
+// n points régulièrement espacés EN DISTANCE le long du tracé (interpolés sur ses
+// segments). Prendre un point sur k par indice suivait la densité des sommets : les
+// lacets étaient suréchantillonnés, les longues lignes droites sautées. Un tracé de n
+// points ou moins est rendu tel quel. Tous ceux qui réalignent des altitudes sur un
+// tracé DOIVENT passer par ici.
 export function sampleTrack(track, n = 100) {
-  if (track.length <= n) return track;
-  const out = [];
-  for (let i = 0; i < n; i++) out.push(track[Math.round((i * (track.length - 1)) / (n - 1))]);
+  if (track.length <= n || n < 2) return track;
+  const cum = [0];
+  for (let i = 1; i < track.length; i++) cum.push(cum[i - 1] + haversineKm(track[i - 1], track[i]));
+  const total = cum[cum.length - 1];
+  const out = [track[0]];
+  for (let k = 1, i = 1; k < n - 1; k++) {
+    const d = (total * k) / (n - 1);
+    while (i < track.length - 1 && cum[i] < d) i++;
+    const len = cum[i] - cum[i - 1];
+    const f = len > 0 ? (d - cum[i - 1]) / len : 0;
+    const [a, b] = [track[i - 1], track[i]];
+    out.push([a[0] + (b[0] - a[0]) * f, a[1] + (b[1] - a[1]) * f]);
+  }
+  out.push(track[track.length - 1]);
   return out;
 }

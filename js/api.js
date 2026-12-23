@@ -30,21 +30,31 @@ export async function overpassFetch(query) {
 }
 
 // ---------- Altitudes réelles (API Open-Meteo Elevation) ----------
+const ELEV_V = 2;
 export async function ensureElevation(trail) {
   if (trail.eles?.length > 1) return trail.eles;
-  if (state.elev[trail.id]) return state.elev[trail.id].eles;
+  // `v: 2` = relevé à intervalles réguliers en distance. Un relevé plus ancien est refait
+  // quand le réseau le permet, et sert tel quel sinon.
+  const old = state.elev[trail.id];
+  if (old?.v === ELEV_V) return old.eles;
   // Profil calculé sur le fil principal du tracé (chaîné), pas sur les segments épars
   const pts = sampleTrack(trail.mainline || trackOf(trail));
   const url =
     `https://api.open-meteo.com/v1/elevation` +
     `?latitude=${pts.map((p) => p[0].toFixed(5)).join(",")}` +
     `&longitude=${pts.map((p) => p[1].toFixed(5)).join(",")}`;
-  const res = await fetchRetry(url);
-  if (!res.ok) throw new Error(`Elevation ${res.status}`);
-  const eles = (await res.json()).elevation;
+  let eles;
+  try {
+    const res = await fetchRetry(url);
+    if (!res.ok) throw new Error(`Elevation ${res.status}`);
+    eles = (await res.json()).elevation;
+  } catch (err) {
+    if (old) return old.eles;
+    throw err;
+  }
 
   state.elev[trail.id] = {
-    eles, gain: computeGain(eles), loss: computeLoss(eles), max: Math.round(Math.max(...eles)),
+    v: ELEV_V, eles, gain: computeGain(eles), loss: computeLoss(eles), max: Math.round(Math.max(...eles)),
   };
   putMeta("elev", state.elev);
   return eles;
