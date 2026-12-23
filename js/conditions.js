@@ -152,15 +152,18 @@ function computeBadges({ wdata, aq, samples, tl, depart }) {
 }
 
 // ---------- Nuit ----------
-function computeNightLine(depart, totalH, lat, lon) {
+// La nuit à comparer est celle du JOUR DU DÉPART : avec celle du jour d'arrivée, une
+// arrivée après minuit passait pour être « avant la nuit » du soir suivant.
+export function computeNightLine(depart, totalH, lat, lon) {
   const arrive = new Date(depart.getTime() + totalH * 3600000);
-  const { sunset, civilDusk } = sunTimes(lat, lon, arrive);
-  if (!sunset) return { text: `arrivée estimée ${fmtHM(arrive)}`, late: false };
-  const cutoff = civilDusk || sunset;
-  const late = arrive > cutoff;
+  const noon = new Date(depart);
+  noon.setHours(12, 0, 0, 0);
+  const { sunset, civilDusk } = sunTimes(lat, lon, noon);
+  const nextDay = arrive.toDateString() !== depart.toDateString() ? " (un autre jour)" : "";
+  if (!sunset) return { text: `arrivée estimée ${fmtHM(arrive)}${nextDay}`, late: false };
   return {
-    text: `arrivée estimée ${fmtHM(arrive)} — nuit à ${fmtHM(sunset)}`,
-    late,
+    text: `arrivée estimée ${fmtHM(arrive)}${nextDay} — nuit à ${fmtHM(sunset)}`,
+    late: arrive > (civilDusk || sunset),
   };
 }
 
@@ -204,7 +207,8 @@ export function createRouteConditions(container, trail, { eles = null, track = n
 
   function paintFrozen(snap) {
     bodyEl.innerHTML = renderBadges(snap.badges);
-    footEl.innerHTML = `📦 conditions du ${new Date(snap.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} (hors-ligne) · ${snap.night.text}`;
+    footEl.classList.toggle("warn", snap.night.late);
+    footEl.innerHTML = `conditions du ${new Date(snap.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} (hors-ligne) · ${snap.night.text}`;
     blockEl.classList.toggle("hidden", !snap.badges.length && !snap.night.late);
   }
 
@@ -212,10 +216,25 @@ export function createRouteConditions(container, trail, { eles = null, track = n
     const depart = departDate();
     const badges = computeBadges({ wdata: st.wdata, aq: st.aq, samples, tl, depart });
     const night = computeNightLine(depart, tl.totalH, samples[0].lat, samples[0].lon);
-    bodyEl.innerHTML = renderBadges(badges);
+    // Départ au-delà de la prévision : ne pas laisser croire à une journée sans risque.
+    const covered = samples.some((s, i) => {
+      const hourly = st.wdata[i]?.hourly;
+      const idx = hourlyAt(hourly, new Date(depart.getTime() + s.h * 3600000));
+      return idx != null && hourly.temperature_2m[idx] != null;
+    });
+    bodyEl.innerHTML = renderBadges(badges) + (covered ? "" : `<p class="muted">Prévision indisponible pour cette date.</p>`);
     footEl.innerHTML = night.text;
     footEl.classList.toggle("warn", night.late);
-    blockEl.classList.toggle("hidden", !badges.length && !night.late);
+    blockEl.classList.toggle("hidden", covered && !badges.length && !night.late);
+  }
+
+  // Ni réseau ni snapshot : le dire. La nuit, calculée sur l'appareil, reste affichée.
+  function paintUnavailable() {
+    const night = computeNightLine(departDate(), tl.totalH, samples[0].lat, samples[0].lon);
+    bodyEl.innerHTML = `<p class="muted">Conditions indisponibles (hors connexion ou service injoignable).</p>`;
+    footEl.innerHTML = night.text;
+    footEl.classList.toggle("warn", night.late);
+    blockEl.classList.remove("hidden");
   }
 
   async function load() {
@@ -231,7 +250,7 @@ export function createRouteConditions(container, trail, { eles = null, track = n
       // Hors-ligne : snapshot figé du pack, s'il existe.
       const snap = await getPackMeta(`cond:${trail.id}`).catch(() => null);
       if (destroyed) return;
-      if (!snap) { container.innerHTML = ""; return; }
+      if (!snap) { paintUnavailable(); return; }
       paintFrozen(snap);
     }
   }
