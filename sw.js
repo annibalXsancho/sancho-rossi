@@ -63,6 +63,8 @@ const SHELL_FILES = [
   "js/explorer.js",
   "js/fiche3d.js",
   "js/share.js",
+  "js/sharecodec.js",
+  "js/gpx.js",
   "js/sync.js",
   "js/outings.js",
   "js/dem.js",

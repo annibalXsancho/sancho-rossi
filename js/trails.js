@@ -10,10 +10,11 @@ import { switchTab } from "./ui.js";
 import { saveTraces } from "./storage.js";
 import { toast } from "./toast.js";
 import { trailMarks } from "./fieldmarks.js";
-import { ANNOT_KINDS, annotKind, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
+import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { touchPrefs, tombstoneTrace } from "./sync.js";
 import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
 import { emptyState } from "./icons.js";
+import { buildGPX } from "./gpx.js";
 
 // ---------- Rendu des cartes d'itinéraires ----------
 export function cardHTML(t) {
@@ -195,53 +196,10 @@ export function selectTrail(id, { pan = true, openDetail = true } = {}) {
 
 // Échappe le texte inséré dans un nœud XML (name/desc) : un repère ou un nom de
 // tracé peut contenir &, <, >, ", ' — sans échappement le GPX généré serait invalide.
-function xmlEsc(s) {
-  return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
-}
-
 // ---------- GPX : export ----------
-// Pleine résolution, un <trkseg> par tronçon : pas de lignes droites entre
-// segments disjoints, pas de sous-échantillonnage.
-// Repères en <wpt> (S-V2-PARTAGE) : `trailMarks` fusionne pois préparés + repères de
-// terrain (fieldmarks.js) — fonctionne aussi sur un brouillon sans id (planificateur
-// non enregistré, `trailMarks({})` → `fieldMarks(undefined)` → []).
-export function trailToGPX(trail) {
-  const segs = trail.segments || [trail.track];
-  // Altitudes incluses seulement si relevées point par point (GPX importés)
-  const eles = trail.eles && trail.eles.length === trackOf(trail).length ? trail.eles : null;
-  let k = 0;
-  const segXml = segs
-    .map(
-      (seg) =>
-        "    <trkseg>\n" +
-        seg
-          .map(([lat, lon]) => {
-            const e = eles ? `<ele>${Math.round(eles[k++])}</ele>` : "";
-            return `      <trkpt lat="${lat}" lon="${lon}">${e}</trkpt>`;
-          })
-          .join("\n") +
-        "\n    </trkseg>"
-    )
-    .join("\n");
-  const marks = trailMarks(trail);
-  const wptXml = marks
-    .map((m) => {
-      const k = ANNOT_KINDS[m.kind] ? m.kind : "note";
-      const label = annotKind(k).icon + " " + annotKind(k).label;
-      const ele = m.ele != null ? `<ele>${Math.round(m.ele)}</ele>` : "";
-      const desc = m.note ? `<desc>${xmlEsc(m.note)}</desc>` : "";
-      return `  <wpt lat="${m.lat}" lon="${m.lon}">${ele}<name>${xmlEsc(label)}</name>${desc}<sym>${k}</sym></wpt>`;
-    })
-    .join("\n");
-  return `<?xml version="1.0" encoding="UTF-8"?>
-<gpx version="1.1" creator="Sancho Rossi" xmlns="http://www.topografix.com/GPX/1/1">
-  <metadata><name>${xmlEsc(trail.name)}</name></metadata>
-${wptXml ? wptXml + "\n" : ""}  <trk>
-    <name>${xmlEsc(trail.name)}</name>
-${segXml}
-  </trk>
-</gpx>`;
-}
+// La construction du XML est pure (gpx.js, testée) ; `trailMarks` fusionne pois préparés
+// + repères de terrain — fonctionne aussi sur un brouillon sans id.
+export const trailToGPX = (trail) => buildGPX(trail, trailMarks(trail));
 
 export function downloadGPX(trail) {
   const blob = new Blob([trailToGPX(trail)], { type: "application/gpx+xml" });
