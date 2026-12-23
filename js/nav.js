@@ -9,6 +9,7 @@
 // animation en boucle, aucune animation de caméra), et il ne reste que deux chiffres :
 // km parcourus / km restants.
 import { getTrail, trackOf, sampleTrack, haversineKm } from "./state.js";
+import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from "./geo.js";
 import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress } from "./map.js";
 import { selectTrail } from "./trails.js";
 import { switchTab } from "./ui.js";
@@ -23,7 +24,7 @@ import { addFieldMark, updateFieldMark, removeFieldMark, trailMarks } from "./fi
 import { daylightRemainingMin } from "./astro.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 
-const OFF_BASE_M = 120;      // seuil de base « hors tracé » (m)
+const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
 const GPS_TIMEOUT_MS = 30000;
 const NAV_ZOOM = 16;         // zoom de navigation (lit les lacets du sentier)
@@ -54,14 +55,17 @@ const nav = {
   primal: false,
   trail: null,
   watchId: null,
-  samples: null,
-  cum: null,        // distances cumulées (km) le long des échantillons
+  line: null,       // tracé complet : l'écart se mesure à ses segments
+  cum: null,        // distances cumulées (km) le long du tracé
+  match: null,      // progression retenue (départage boucle / aller-retour)
+  offState: { off: false, count: 0 },
+  offM: 0,
+  offTimer: null,
   total: 0,
   lastUi: 0,
   marker: null,
   wakeLock: null,
   poiLayer: null,   // POI eau/refuges/secours du pack offline, visibles hors-ligne
-  offAlerted: false, // vrai tant qu'on est signalé hors tracé (vibration one-shot)
   lastFixTs: 0,      // horodatage du dernier fix reçu (détection de perte de signal)
   staleTimer: null,
   startedAt: 0,      // départ de la session (survit au rechargement via sr-nav)
@@ -104,7 +108,7 @@ const nav = {
 function persistNav() {
   if (!nav.active) return;
   localStorage.setItem("sr-nav", JSON.stringify({
-    id: nav.trail.id, startedAt: nav.startedAt, primal: nav.primal,
+    id: nav.trail.id, startedAt: nav.startedAt, primal: nav.primal, match: nav.match,
   }));
 }
 
@@ -133,15 +137,6 @@ function onVisibility() {
   if (!nav.wakeLock) requestWakeLock();
 }
 
-function bearingDeg([lat1, lon1], [lat2, lon2]) {
-  const toRad = (d) => (d * Math.PI) / 180;
-  const y = Math.sin(toRad(lon2 - lon1)) * Math.cos(toRad(lat2));
-  const x =
-    Math.cos(toRad(lat1)) * Math.sin(toRad(lat2)) -
-    Math.sin(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.cos(toRad(lon2 - lon1));
-  return (Math.atan2(y, x) * 180 / Math.PI + 360) % 360;
-}
-
 // Lissage angulaire par le plus court arc : sans lui, le cap saute de 359° à 1° et la
 // carte fait un tour complet ; à l'arrêt le cap GPS devient erratique, le lissage l'amortit.
 function smoothBearing(prev, target, factor = 0.25) {
@@ -151,19 +146,43 @@ function smoothBearing(prev, target, factor = 0.25) {
 }
 
 function navMetrics(lat, lon) {
-  let best = 0;
-  let bestD = Infinity;
-  nav.samples.forEach((p, i) => {
-    const d = haversineKm([lat, lon], p);
-    if (d < bestD) { bestD = d; best = i; }
-  });
-  const next = nav.samples[Math.min(best + 3, nav.samples.length - 1)];
+  const m = matchTrack(nav.line, nav.cum, [lat, lon], nav.match);
+  nav.match = m.state;
+  persistNav(); // la progression survit à un rechargement (retour d'un aller-retour)
   return {
-    done: nav.cum[best],
-    remaining: nav.total - nav.cum[best],
-    offM: Math.round(bestD * 1000),
-    heading: bearingDeg([lat, lon], next),
+    done: m.along,
+    remaining: Math.max(0, nav.total - m.along),
+    offM: m.offM,
+    heading: bearing([lat, lon], pointAt(nav.line, nav.cum, m.along + 0.03)),
   };
+}
+
+// ---------- Hors tracé ----------
+const buzz = () => navigator.vibrate?.([220, 90, 220]);
+
+// L'état ne change que sur un relevé : une perte de signal le laisse affiché.
+function updateOff(m, acc) {
+  const was = nav.offState.off;
+  nav.offState = offStep(nav.offState, m.offM, acc);
+  nav.offM = m.offM;
+  if (nav.offState.off && !was) buzz();
+  // Rappel toutes les 60 s au-delà de 100 m, indépendant de la cadence des relevés.
+  const far = nav.offState.off && m.offM > OFF_REPEAT_M;
+  if (far && !nav.offTimer) nav.offTimer = setInterval(buzz, OFF_REPEAT_MS);
+  else if (!far) stopOffTimer();
+  paintOff();
+}
+
+function stopOffTimer() {
+  clearInterval(nav.offTimer);
+  nav.offTimer = null;
+}
+
+function paintOff() {
+  const { off } = nav.offState;
+  document.getElementById("nav-offtrack")?.classList.toggle("hidden", !off);
+  if (off) document.getElementById("nav-offdist").textContent = nav.offM;
+  document.getElementById("primal-off")?.classList.toggle("hidden", !off);
 }
 
 // État GPS partagé HUD complet (#nav-gps) + primal (#primal-gps, visible si perdu)
@@ -420,17 +439,16 @@ function onPrimalFix(pos) {
   nav.lastM = m;
   setGps(`◉ signal GPS ±${acc ?? "?"} m`, "ok");
 
-  // Alerte d'écart conservée (S6) : seuil adaptatif + une seule vibration au franchissement.
-  const off = m.offM > Math.max(OFF_BASE_M, acc || 0);
-  if (off && !nav.offAlerted) { navigator.vibrate?.([220, 90, 220]); nav.offAlerted = true; }
-  else if (!off) nav.offAlerted = false;
+  updateOff(m, acc);
 
   ensureMarker(lat, lon);
   pulsePing();
   keepPingInView(lat, lon);
 
-  primalSchedule(nextPrimalDelay(nav.primalDelay, movedM, acc));
-  renderPrimal(m, acc, off);
+  // Écart à confirmer : second relevé en cadence rapide, pas dans 5 minutes.
+  const toConfirm = nav.offState.count > 0 && !nav.offState.off;
+  primalSchedule(toConfirm ? PRIMAL_FAST_MS : nextPrimalDelay(nav.primalDelay, movedM, acc));
+  renderPrimal(m, acc);
 }
 
 // Pas de fix : on n'insiste pas toutes les 20 s (c'est exactement là que la puce consomme
@@ -439,18 +457,17 @@ function onPrimalError(err) {
   if (!nav.primal) return;
   setGps(`⚠ GPS : ${err.message}`, "lost");
   primalSchedule(nextPrimalDelay(nav.primalDelay, 0, null));
-  renderPrimal(nav.lastM, null, false);
+  renderPrimal(nav.lastM, null);
 }
 
 // ---------- Rendu : deux chiffres, une ligne d'état, rien d'autre ----------
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
-function renderPrimal(m, acc, off = false) {
+function renderPrimal(m, acc) {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set("primal-done", m ? m.done.toFixed(1) : "—");
   set("primal-remaining", m ? m.remaining.toFixed(1) : "—");
   set("primal-status", primalStatus(acc));
-  document.getElementById("primal-off")?.classList.toggle("hidden", !off);
 }
 
 function primalStatus(acc) {
@@ -711,7 +728,7 @@ export function startNavigation(id, { resume = null } = {}) {
   }
   nav.trail = t;
   nav.active = true;
-  nav.offAlerted = false;
+  nav.match = resume?.match || null;
   nav.lastFixTs = 0;
   nav.lastM = null;
   nav.follow = true;
@@ -725,11 +742,8 @@ export function startNavigation(id, { resume = null } = {}) {
   startCompass(onNavHeading); // tap utilisateur (btn-follow) ou reprise auto — repli propre si refusé
 
   const line = t.mainline || trackOf(t);
-  nav.samples = sampleTrack(line, 400);
-  nav.cum = [0];
-  for (let i = 1; i < nav.samples.length; i++) {
-    nav.cum.push(nav.cum[i - 1] + haversineKm(nav.samples[i - 1], nav.samples[i]));
-  }
+  nav.line = line;
+  nav.cum = cumulative(line);
   nav.total = nav.cum[nav.cum.length - 1];
 
   switchTab("carte");
@@ -816,14 +830,7 @@ function onNavFix(pos) {
     ? heading : m.heading;
   nav.navBearing = smoothBearing(nav.navBearing, rawBearing);
 
-  // Seuil adaptatif : un fix imprécis (couvert, gorge) ne doit pas crier « hors tracé ».
-  const off = m.offM > Math.max(OFF_BASE_M, acc || 0);
-  if (off && !nav.offAlerted) {
-    navigator.vibrate?.([220, 90, 220]); // une seule vibration au franchissement
-    nav.offAlerted = true;
-  } else if (!off) {
-    nav.offAlerted = false;
-  }
+  updateOff(m, acc);
 
   const gain = gainDoneAt(m.done);
   const altGps = altitude != null ? Math.round(altitude) : null;
@@ -847,9 +854,6 @@ function onNavFix(pos) {
   document.getElementById("nav-eta").textContent = etaH != null
     ? new Date(now + etaH * 3600e3).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })
     : "—";
-  document.getElementById("nav-offtrack").classList.toggle("hidden", !off);
-  if (off) document.getElementById("nav-offdist").textContent = m.offM;
-
   // Profil : curseur = progression (notify:false → ne rappelle pas onHover).
   nav.profile?.setCursorKm(m.done);
 
@@ -892,7 +896,7 @@ export function setPrimal(on) {
     nav.primalDelay = PRIMAL_FAST_MS;
     nav.primalNextAt = 0;
     initBattery();
-    renderPrimal(nav.lastM, null, false);
+    renderPrimal(nav.lastM, null);
     brighten(); // on vient de taper : la carte reste lisible 12 s, puis s'éteint
     primalNow();
   } else {
@@ -926,7 +930,9 @@ export function stopNavigation() {
   nav.active = false;
   clearNavMarks();
   setLongPress(null); // la bulle de coordonnées retrouve l'appui long
-  nav.offAlerted = false;
+  stopOffTimer();
+  nav.offState = { off: false, count: 0 };
+  paintOff();
   nav.marker?.remove();
   nav.marker = null;
   nav.poiLayer?.remove();
@@ -942,6 +948,11 @@ export function stopNavigation() {
   // Retour à une carte plate, nord en haut, après le suivi incliné.
   map.easeTo({ bearing: 0, pitch: 0, duration: 400 });
   setTimeout(() => map.resize(), 60);
+}
+
+// Geste utilisateur « Terminer » : une session ne se perd pas sur un tap involontaire.
+function confirmStop() {
+  if (confirm("Terminer la navigation ?")) stopNavigation();
 }
 
 // Instantané de la session pour l'onglet Navigation (null si aucune nav en cours).
@@ -1012,8 +1023,8 @@ let navInited = false;
 export function initNav() {
   if (navInited) return;
   navInited = true;
-  document.getElementById("nav-stop").addEventListener("click", stopNavigation);
-  document.getElementById("primal-stop").addEventListener("click", stopNavigation);
+  document.getElementById("nav-stop").addEventListener("click", confirmStop);
+  document.getElementById("primal-stop").addEventListener("click", confirmStop);
   document.getElementById("nav-mode").addEventListener("click", () => setPrimal(true));
   document.getElementById("primal-full").addEventListener("click", () => setPrimal(false));
   document.getElementById("primal-info").addEventListener("click", () => showPrimalInfo());

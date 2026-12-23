@@ -51,6 +51,7 @@ const SHELL_FILES = [
   "js/loops.js",
   "js/geosearch.js",
   "js/nav.js",
+  "js/geo.js",
   "js/navview.js",
   "js/security.js",
   "js/ui.js",
