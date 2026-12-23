@@ -6,7 +6,10 @@ import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { touchPrefs } from "./sync.js";
 
-// ---------- Veille automatique : alerte si aucune activité après l'heure prévue ----------
+// ---------- Veille : alerte si le retour n'est pas confirmé ----------
+// Elle ne se lève QUE sur un geste explicite (« Je suis rentré » / « Je vais bien ») :
+// être actif après l'heure de retour ne prouve pas qu'on est rentré. Elle ne tourne que
+// tant que l'appli est ouverte sur un téléphone allumé (aucun serveur).
 let watchTopic = localStorage.getItem("sr-topic");
 if (!watchTopic) {
   watchTopic = "sancho-" + Math.random().toString(36).slice(2, 10);
@@ -17,15 +20,7 @@ let watch = JSON.parse(localStorage.getItem("sr-watch") || "null");
 const ALERT_DELAY_H = 5;    // alerte 5 h après l'heure de retour prévue
 const PREWARN_MIN = 30;     // pré-alerte adressée à l'utilisateur 30 min avant
 
-// Toute interaction ou position GPS compte comme signe de vie
-let lastActThrottle = 0;
-function markActivity() {
-  const now = Date.now();
-  if (now - lastActThrottle < 30000) return;
-  lastActThrottle = now;
-  localStorage.setItem("sr-lastact", String(now));
-}
-
+// Renvoie la Response, ou null si le réseau n'a pas répondu — l'appelant vérifie `ok`.
 function ntfyPush(title, body, priority = "default") {
   // Alerte sécurité : un 5xx/timeout transitoire ne doit pas perdre un SOS → retries généreux.
   // Title percent-encodé : les en-têtes HTTP n'acceptent que ISO-8859-1, `fetch()` lève sinon
@@ -36,7 +31,7 @@ function ntfyPush(title, body, priority = "default") {
     headers: { Title: encodeURIComponent(title), Priority: priority, Tags: "sos,mountain" },
     timeout: 12000,
     retries: 4,
-  }).catch(() => {});
+  }).catch(() => null);
 }
 
 function saveWatch() {
@@ -50,6 +45,7 @@ function armWatch() {
   const retour = document.getElementById("plan-retour").value;
   if (!t || !date || !retour) { toast("Complétez le plan de marche (itinéraire, date, heure de retour).", { type: "error" }); return; }
   const retourMs = new Date(`${date}T${retour}`).getTime();
+  if (!(retourMs > Date.now())) { toast("L'heure de retour prévue est déjà passée.", { type: "error" }); return; }
   watch = {
     armed: true,
     trailName: t.name,
@@ -61,7 +57,11 @@ function armWatch() {
   saveWatch();
   ntfyPush("🛡 Veille armée — Sancho Rossi",
     `${t.name} — retour prévu ${new Date(retourMs).toLocaleString("fr-FR")}. ` +
-    `Alerte automatique si aucune activité d'ici ${new Date(watch.deadline).toLocaleString("fr-FR")}.`);
+    `Sans confirmation de retour, alerte le ${new Date(watch.deadline).toLocaleString("fr-FR")} ` +
+    `(seulement si l'appli reste ouverte et le téléphone allumé).`)
+    .then((res) => {
+      if (!res?.ok) toast("Canal d'alerte injoignable : vos proches n'ont pas été prévenus de l'armement.", { type: "error" });
+    });
 }
 
 function disarmWatch(reason) {
@@ -69,55 +69,73 @@ function disarmWatch(reason) {
   watch.armed = false;
   saveWatch();
   document.getElementById("prealert").classList.add("hidden");
-  ntfyPush("✓ Veille levée — Sancho Rossi", reason || "Tout va bien, veille désarmée.");
+  ntfyPush("✓ Veille levée — Sancho Rossi", reason);
+}
+
+// Envois en vol (évite les doublons entre le tick, le retour au premier plan et `online`).
+const sending = new Set();
+
+// Le drapeau `flag` n'est posé qu'APRÈS un envoi accepté : un échec se retente au tick
+// suivant (60 s) et au retour du réseau.
+async function sendOnce(w, flag, title, body, priority) {
+  if (w[flag] || sending.has(flag)) return;
+  sending.add(flag);
+  const res = await ntfyPush(title, body, priority);
+  sending.delete(flag);
+  if (watch !== w) return; // veille réarmée entre-temps
+  if (res?.ok) {
+    w[flag] = true;
+    saveWatch();
+    // Levée pendant l'envoi : l'alerte est partie après le « tout va bien », on le redit.
+    if (!w.armed) ntfyPush("✓ Veille levée — Sancho Rossi", "Retour confirmé : ignorez le message précédent.");
+  } else {
+    renderWatchStatus();
+  }
+  if (w.armed) showPrealert(!res?.ok);
 }
 
 export function checkWatch() {
   if (!watch?.armed) return;
+  const w = watch;
   const now = Date.now();
-  const lastAct = Number(localStorage.getItem("sr-lastact") || 0);
-
-  // Activité après l'heure de retour : tout va bien, la veille se lève seule
-  if (lastAct > watch.retour) {
-    disarmWatch("Activité détectée après l'heure de retour — veille levée automatiquement.");
-    return;
-  }
-  if (now >= watch.deadline && !watch.alertSent) {
-    watch.alertSent = true;
-    saveWatch();
+  if (now >= w.deadline) {
+    showPrealert();
     const pos = state.lastPos
       ? `Dernière position connue : https://maps.google.com/?q=${state.lastPos.lat.toFixed(5)},${state.lastPos.lon.toFixed(5)} (${new Date(state.lastPos.ts).toLocaleString("fr-FR")})`
       : "Dernière position inconnue.";
-    ntfyPush("🚨 ALERTE — Sancho Rossi",
-      `Aucune activité ${ALERT_DELAY_H} h après le retour prévu.\n` +
-      `Itinéraire : ${watch.trailName}\nRetour prévu : ${new Date(watch.retour).toLocaleString("fr-FR")}\n${pos}\n` +
+    sendOnce(w, "alertSent", "🚨 ALERTE — Sancho Rossi",
+      `Retour non confirmé ${ALERT_DELAY_H} h après l'heure prévue.\n` +
+      `Itinéraire : ${w.trailName}\nRetour prévu : ${new Date(w.retour).toLocaleString("fr-FR")}\n${pos}\n` +
       `Prévenir les secours : 112 (numéro d'urgence européen, secours en montagne inclus).`, "urgent");
-    showPrealert(true);
-  } else if (now >= watch.deadline - PREWARN_MIN * 60000 && !watch.prewarned) {
-    watch.prewarned = true;
-    saveWatch();
-    ntfyPush("⚠ Pré-alerte — Sancho Rossi",
-      `Aucune activité détectée. Sans confirmation dans les ${PREWARN_MIN} min, l'alerte sera envoyée.`, "high");
-    navigator.vibrate?.([300, 100, 300, 100, 300]);
-    showPrealert(false);
+  } else if (now >= w.deadline - PREWARN_MIN * 60000) {
+    if (!w.prewarned && !sending.has("prewarned")) navigator.vibrate?.([300, 100, 300, 100, 300]);
+    showPrealert();
+    sendOnce(w, "prewarned", "⚠ Pré-alerte — Sancho Rossi",
+      `Retour non confirmé. Sans réponse dans les ${PREWARN_MIN} min, l'alerte sera envoyée.`, "high");
   }
 }
 
-function showPrealert(sent) {
-  const el = document.getElementById("prealert");
-  document.getElementById("prealert-text").textContent = sent
-    ? `L'alerte a été envoyée automatiquement sur ntfy.sh/${watchTopic} (retour prévu dépassé de ${ALERT_DELAY_H} h sans activité). Si c'est une fausse alerte, désarmez et prévenez vos proches.`
-    : `Aucune activité détectée depuis votre heure de retour prévue (${new Date(watch.retour).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}). Sans réponse d'ici ${new Date(watch.deadline).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}, l'alerte sera envoyée automatiquement à vos proches.`;
-  document.getElementById("prealert-links").innerHTML = sent
+function showPrealert(failed = false) {
+  const hm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+  const due = Date.now() >= watch.deadline;
+  document.getElementById("prealert-text").textContent = watch.alertSent
+    ? `L'alerte a été envoyée sur ntfy.sh/${watchTopic} (retour non confirmé ${ALERT_DELAY_H} h après l'heure prévue). Si c'est une fausse alerte, levez la veille et prévenez vos proches.`
+    : due
+      ? (failed
+        ? "L'alerte n'a PAS pu être envoyée (réseau). Nouvel essai chaque minute tant que l'appli reste ouverte. Prévenez vos proches directement."
+        : "Envoi de l'alerte en cours…")
+      : `Retour prévu à ${hm(watch.retour)}, non confirmé. Sans réponse d'ici ${hm(watch.deadline)}, l'alerte sera envoyée à vos proches.`;
+  document.getElementById("prealert-links").innerHTML = due
     ? state.contacts.map((c) => {
-        const msg = encodeURIComponent(`FAUSSE ALERTE / ou besoin d'aide — ${watch.trailName}. ${planMessage()}`);
+        const head = watch.alertSent ? "FAUSSE ALERTE / ou besoin d'aide" : "Retour non confirmé";
+        const msg = encodeURIComponent(`${head} — ${watch.trailName}. ${planMessage()}`);
         const href = c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
           : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
           : `mailto:${c.addr}?body=${msg}`;
-        return `<a class="btn" href="${esc(href)}" target="_blank" rel="noopener">📤 ${esc(c.name)}</a>`;
+        return `<a class="btn" href="${esc(href)}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
       }).join("")
     : "";
-  el.classList.remove("hidden");
+  document.getElementById("prealert").classList.remove("hidden");
 }
 
 function renderWatchStatus() {
@@ -127,12 +145,16 @@ function renderWatchStatus() {
   link.textContent = `ntfy.sh/${watchTopic}`;
   link.href = `https://ntfy.sh/${watchTopic}`;
   if (watch?.armed) {
-    statusEl.innerHTML = `🛡 <strong>Veille armée</strong> — ${esc(watch.trailName)}, alerte auto le
-      ${new Date(watch.deadline).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" })} sans activité.`;
-    btn.textContent = "Désarmer";
+    const when = new Date(watch.deadline).toLocaleString("fr-FR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+    statusEl.innerHTML = watch.alertSent
+      ? `<strong>Alerte envoyée</strong> — ${esc(watch.trailName)}. Confirmez votre retour.`
+      : Date.now() >= watch.deadline
+        ? `<strong>Alerte pas encore envoyée</strong> — nouvel essai tant que l'appli reste ouverte.`
+        : `<strong>Veille armée</strong> — ${esc(watch.trailName)}, alerte le ${when} sans confirmation. Gardez l'appli ouverte.`;
+    btn.textContent = "Je suis rentré";
   } else {
-    statusEl.textContent = watch?.alertSent ? "Alerte envoyée puis veille désarmée." : "Veille désarmée.";
-    btn.textContent = "🛡 Armer la veille";
+    statusEl.textContent = watch?.alertSent ? "Alerte envoyée, puis veille levée." : "Veille désarmée.";
+    btn.textContent = "Armer la veille";
   }
 }
 
@@ -215,7 +237,6 @@ export function resumePosWatch() {
 }
 
 export function savePos(pos) {
-  markActivity(); // une position GPS vaut signe de vie pour la veille
   state.lastPos = {
     lat: pos.coords.latitude,
     lon: pos.coords.longitude,
@@ -351,8 +372,8 @@ ${t.distance} km · ${gain ? Math.round(gain) + " m D+ · " : ""}${t.duration}${
 Date : ${dateFr} — retour prévu à ${retour}
 Point de départ : https://maps.google.com/?q=${start[0].toFixed(5)},${start[1].toFixed(5)}
 ${posLine}
-🔔 Abonne-toi à mon canal d'alerte automatique : https://ntfy.sh/${watchTopic} (application ou site ntfy — tu recevras une notification si je ne donne pas signe de vie)
-⚠️ Sans nouvelles de moi ${ALERT_DELAY_H} h après l'heure de retour prévue, appelle les secours : 112 (numéro d'urgence européen, secours en montagne inclus) en indiquant ce message.`;
+🔔 Abonne-toi à mon canal d'alerte : https://ntfy.sh/${watchTopic} (application ou site ntfy). Une alerte y part si je n'ai pas confirmé mon retour, mais seulement si mon téléphone est allumé, connecté, et l'appli ouverte : ne compte pas uniquement dessus.
+⚠️ Sans nouvelles de moi ${ALERT_DELAY_H} h après l'heure de retour prévue, même sans aucune notification, appelle les secours : 112 (numéro d'urgence européen, secours en montagne inclus) en indiquant ce message.`;
 }
 
 function renderPlanPreview() {
@@ -368,7 +389,7 @@ function renderPlanPreview() {
           c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
           : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
           : `mailto:${c.addr}?subject=${encodeURIComponent("Plan de marche — Sancho Rossi")}&body=${msg}`;
-        return `<a class="btn btn-primary" href="${esc(href)}" target="_blank" rel="noopener">📤 ${esc(c.name)}</a>`;
+        return `<a class="btn btn-primary" href="${esc(href)}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
       })
       .join("") +
     (canNative ? `<button class="btn" id="btn-native-share">Partager…</button>` : "") +
@@ -403,17 +424,12 @@ export function renderSafety() {
 }
 
 export function initSecurity() {
-  ["pointerdown", "keydown", "touchstart"].forEach((evt) =>
-    document.addEventListener(evt, markActivity, { capture: true, passive: true })
-  );
-
   document.getElementById("prealert-ok").addEventListener("click", () => {
-    markActivity();
     disarmWatch("Confirmation « je vais bien » reçue.");
   });
 
   document.getElementById("btn-arm-watch").addEventListener("click", () => {
-    if (watch?.armed) disarmWatch("Veille désarmée manuellement.");
+    if (watch?.armed) disarmWatch("Retour confirmé : je suis rentré.");
     else armWatch();
   });
 
@@ -425,7 +441,7 @@ export function initSecurity() {
 
   setInterval(() => { checkWatch(); drainSosQueue(); }, 60000);
   document.addEventListener("visibilitychange", checkWatch);
-  window.addEventListener("online", drainSosQueue);
+  window.addEventListener("online", () => { checkWatch(); drainSosQueue(); });
 
   document.getElementById("btn-sos-position").addEventListener("click", shareSosPosition);
 

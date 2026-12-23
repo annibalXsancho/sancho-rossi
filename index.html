@@ -531,19 +531,19 @@
 
       <div class="settings-group">
         <h3>Veille automatique</h3>
-        <p class="muted">Armez la veille avec votre plan de marche : si votre téléphone ne montre
-        <strong>aucune activité 5 h après l'heure de retour prévue</strong>, une pré-alerte vous est adressée
-        30 min avant l'échéance (« tout va bien ? ») ; sans réponse, un message d'alerte est
-        <strong>envoyé automatiquement</strong> sur votre canal sécurisé ntfy — vos proches y sont abonnés
-        en un clic depuis le plan de marche. Fonctionne tant que l'app est ouverte sur le téléphone
-        (écran verrouillé inclus en PWA installée).</p>
+        <p class="muted">Si vous ne confirmez pas votre retour (« Je suis rentré »), une pré-alerte s'affiche
+        4 h 30 après l'heure prévue, puis une alerte part à 5 h sur votre canal ntfy, auquel vos proches
+        s'abonnent depuis le plan de marche.</p>
+        <p class="muted"><strong>L'appli doit rester ouverte, sur un téléphone allumé et connecté.</strong>
+        Écran verrouillé, appli fermée, batterie vide ou pas de réseau : l'alerte peut ne pas partir.
+        Donnez toujours votre heure de retour à un proche.</p>
         <div class="settings-row">
           <span>Canal d'alerte : <a id="watch-topic-link" href="#" target="_blank" rel="noopener"></a></span>
           <button class="btn" id="btn-copy-topic">Copier le lien</button>
         </div>
         <div class="settings-row">
           <span id="watch-status" class="muted">Veille désarmée.</span>
-          <button class="btn btn-primary" id="btn-arm-watch">🛡 Armer la veille</button>
+          <button class="btn btn-primary" id="btn-arm-watch">Armer la veille</button>
         </div>
       </div>
 
@@ -768,7 +768,7 @@
   <section id="prealert" class="prealert hidden">
     <div class="prealert-title">Tout va bien ?</div>
     <p class="prealert-text" id="prealert-text"></p>
-    <button class="prealert-ok" id="prealert-ok">✓ Je vais bien — désarmer la veille</button>
+    <button class="prealert-ok" id="prealert-ok">Je vais bien — lever la veille</button>
     <div class="prealert-links" id="prealert-links"></div>
   </section>
 
