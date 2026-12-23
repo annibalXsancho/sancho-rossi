@@ -111,21 +111,41 @@ export function sacRating({ ways = [], eles = null, track = null } = {}) {
   return { level: sacFromSlope(eles, track), coverage: 0, estimated: true, source: "pente", cruxM: 0 };
 }
 
+// Cotes « par la pente » déjà enregistrées : elles ont pu être posées à T1 faute de
+// mesure. On les recalcule au chargement.
+export function refreshSlopeSac(trail) {
+  if (trail.sac?.source !== "pente" || !trail.track) return;
+  if (trail.eles?.length === trail.track.length) trail.sac.level = sacFromSlope(trail.eles, trail.track);
+  else if (trail.sac.level === "T1") trail.sac.level = null;
+}
+
 // Repli quand aucun tronçon n'est coté : la pente max soutenue sur ~100 m. Plafonné
 // à T4 — au-delà, la cote dépend de l'exposition et de l'usage des mains, que la
 // pente seule ne peut pas révéler. Mieux vaut sous-coter et le dire que bluffer.
+const SLOPE_WINDOW_KM = 0.1;
+// Au-delà de cette longueur, la pente moyenne d'un tronçon peut cacher un raidillon.
+const SLOPE_MAX_RUN_KM = 0.2;
+// Part du parcours qui doit être mesurée finement pour oser conclure « T1 ».
+const SLOPE_MIN_RESOLVED = 0.8;
+
 function sacFromSlope(eles, track) {
   if (!eles || !track || eles.length !== track.length || eles.length < 2) return null;
   const cum = cumulativeKm(track);
-  let maxSlope = 0, j = 0;
-  for (let i = 0; i < eles.length; i++) {
-    while (cum[i] - cum[j] > 0.1) j++; // fenêtre glissante ~100 m
-    const runM = (cum[i] - cum[j]) * 1000;
-    if (runM < 60) continue; // trop court pour être une pente « soutenue »
-    maxSlope = Math.max(maxSlope, Math.abs(eles[i] - eles[j]) / runM);
+  let maxSlope = 0, resolvedKm = 0, j = 0;
+  for (let i = 1; i < eles.length; i++) {
+    // Fenêtre la plus courte d'au moins ~100 m finissant en i. Des points espacés
+    // donnent une fenêtre plus longue (jamais nulle) : la pente mesurée est un minorant.
+    while (j + 1 < i && cum[i] - cum[j + 1] >= SLOPE_WINDOW_KM) j++;
+    const runKm = cum[i] - cum[j];
+    if (runKm < 0.06) continue; // trop court pour être une pente « soutenue »
+    maxSlope = Math.max(maxSlope, Math.abs(eles[i] - eles[j]) / (runKm * 1000));
+    if (cum[i] - cum[i - 1] <= SLOPE_MAX_RUN_KM) resolvedKm += cum[i] - cum[i - 1];
   }
-  if (maxSlope < 0.15) return "T1";
-  if (maxSlope < 0.25) return "T2";
-  if (maxSlope < 0.4) return "T3";
-  return "T4";
+  if (maxSlope >= 0.4) return "T4";
+  if (maxSlope >= 0.25) return "T3";
+  if (maxSlope >= 0.15) return "T2";
+  // « Facile » ne se déduit jamais d'une absence de mesure : sans résolution suffisante
+  // (ou sur un tracé plus court que la fenêtre), la cote est inconnue.
+  const total = cum[cum.length - 1];
+  return total >= 0.06 && resolvedKm / total >= SLOPE_MIN_RESOLVED ? "T1" : null;
 }

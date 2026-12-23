@@ -4,6 +4,7 @@
 // et à terme les tuiles offline. Feuille sans dépendance interne.
 
 import { chainedDistanceKm } from "./geo.js";
+import { refreshSlopeSac } from "./metrics.js";
 
 const DB_NAME = "sancho-rossi";
 const DB_VERSION = 6;
@@ -180,6 +181,7 @@ export async function loadPersisted() {
     for (const t of imported || []) {
       if (t.osm && t.segments) t.distance = Math.round(chainedDistanceKm(t.segments) * 10) / 10;
     }
+    (imported || []).forEach(refreshSlopeSac);
     return {
       imported: imported || [],
       elev: elev || {},
