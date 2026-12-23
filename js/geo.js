@@ -60,9 +60,10 @@ export function matchTrack(line, cum, pos, prev = null) {
   let course = prev?.course ?? null;
   if (meters(anchor, pos) >= MOVE_M) { course = bearing(anchor, pos); anchor = pos; }
 
-  // Un candidat par passage (minimum local de la distance le long du tracé).
+  // Un candidat par passage (minimum local de la distance le long du tracé). À distances
+  // égales on garde tout : au demi-tour, l'aller et le retour se touchent sans creux entre eux.
   const passes = segs.filter((s, k) =>
-    s.d <= best + TIE_M && s.d <= (segs[k - 1]?.d ?? Infinity) && s.d < (segs[k + 1]?.d ?? Infinity));
+    s.d <= best + TIE_M && s.d <= (segs[k - 1]?.d ?? Infinity) + 0.5 && s.d <= (segs[k + 1]?.d ?? Infinity) + 0.5);
   const cost = (s) => {
     if (!prev) return s.along; // premier relevé : on est au début
     const delta = s.along - prev.along;
