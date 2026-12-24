@@ -11,7 +11,7 @@ import { renderAll, selectTrail } from "./trails.js";
 import { closeDetail } from "./detail.js";
 import { saveTraces } from "./storage.js";
 import { brouterRoute } from "./brouter.js";
-import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm } from "./metrics.js";
+import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm, fmtM, figure, stat } from "./metrics.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { openPanel, closePanel } from "./panels.js";
@@ -22,6 +22,7 @@ const loops = {
   targetKm: 12,
   baseAngle: 0,       // orientation de l'anneau (tournée par « Autre proposition »)
   busy: false,
+  run: 0,             // numéro du calcul en cours : fermé entre-temps, son résultat est ignoré
   routed: null,       // dernière boucle retenue { track, eles, distance, retrace }
   nodes: null,        // nœuds de sentier autour du départ (cache Overpass)
   nodesKey: null,
@@ -264,12 +265,9 @@ function renderResult() {
   const altMax = r.eles ? Math.round(Math.max(...r.eles)) : null;
   const dist = Math.round(r.distance * 10) / 10;
   const hours = hikeHours(dist, gain, r.eles ? computeLoss(r.eles) : null);
-  const fr = (v) => v.toLocaleString("fr-FR");
   el("loops-metrics").innerHTML =
-    `<div><span>${fr(dist)}<small> km</small></span><label>Distance</label></div>` +
-    `<div><span>${fmtDuration(hours)}</span><label>Durée</label></div>` +
-    `<div><span>${gain != null ? fr(gain) : "—"}<small> m</small></span><label>Montée</label></div>` +
-    `<div><span>${altMax != null ? fr(altMax) : "—"}<small> m</small></span><label>Point haut</label></div>`;
+    stat(figure(dist, "km"), "Distance") + stat(fmtDuration(hours), "Durée") +
+    stat(figure(gain, "m"), "Montée") + stat(figure(altMax, "m"), "Point haut");
   box.classList.remove("hidden");
 }
 
@@ -289,20 +287,23 @@ async function runGeneration() {
   const target = Number(el("loops-target").value);
   if (!(target >= 2)) { toast("Distance minimale : 2 km.", { type: "error" }); return; }
   loops.targetKm = target;
+  const run = ++loops.run;
   setBusy(true, "");
   drawGhost(true);
   try {
     const routed = await generateLoop();
+    if (run !== loops.run) return; // volet fermé pendant le calcul
     loops.routed = routed;
     drawGhost(false);
-    drawLoop(routed);
     renderResult();
     const ratio = routed.distance / target;
     const notes = [];
     if (ratio < 0.8 || ratio > 1.2) notes.push(`${fmtKm(routed.distance)} km au lieu de ${fmtKm(target)}`);
     if (routed.retrace > 0.3) notes.push("allers-retours");
     setBusy(false, notes.join(" · "));
+    drawLoop(routed); // une fois le volet à sa hauteur : le cadrage en tient compte
   } catch (e) {
+    if (run !== loops.run) return;
     drawGhost(false);
     loops.routed = null;
     renderResult();
@@ -359,7 +360,7 @@ function saveLoop() {
     gradient: "linear-gradient(135deg, #3a3a40, #6a6a72)",
     description:
       `Boucle générée le ${new Date().toLocaleDateString("fr-FR")}, ${dist} km` +
-      (gain != null ? ` · ${gain} m D+` : "") +
+      (gain != null ? ` · ${fmtM(gain)} D+` : "") +
       `, aimantée sur les sentiers (BRouter, profil rando-montagne).`,
     eau: "—",
     bivouacSpot: "—",
@@ -375,8 +376,32 @@ function saveLoop() {
   selectTrail(trail.id);
 }
 
+function enterLoops() {
+  if (!openPanel("boucle", exitLoops, () => {
+    const { start, targetKm, baseAngle, routed } = loops;
+    return { start, targetKm, baseAngle, routed };
+  })) return false;
+  closeDetail();
+  loops.active = true;
+  el("loops-bar").classList.remove("hidden");
+  renderStartLabel();
+  renderResult();
+  setBusy(false, "");
+  return true;
+}
+
+/** Après un rafraîchissement : même départ, même distance, même boucle. */
+export function resumeLoops(kept) {
+  Object.assign(loops, kept);
+  el("loops-target").value = loops.targetKm;
+  if (!enterLoops() || !loops.start) return;
+  if (loops.routed) drawLoop(loops.routed);
+  else { drawStart(); drawGhost(true); startNodes(loops.start, loops.targetKm); }
+}
+
 function exitLoops() {
   loops.active = false;
+  loops.run++;
   loops.start = null;
   loops.routed = null;
   loops.busy = false;
@@ -393,15 +418,7 @@ function exitLoops() {
 }
 
 export function initLoops() {
-  el("sheet-loops").addEventListener("click", () => {
-    if (!openPanel("boucle", exitLoops)) return;
-    closeDetail();
-    loops.active = true;
-    el("loops-bar").classList.remove("hidden");
-    renderStartLabel();
-    renderResult();
-    setBusy(false, "");
-  });
+  el("sheet-loops").addEventListener("click", enterLoops);
 
   el("loops-target").addEventListener("input", (e) => {
     loops.targetKm = e.target.value ? Number(e.target.value) : loops.targetKm;

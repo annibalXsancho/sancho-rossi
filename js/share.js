@@ -19,7 +19,7 @@ import { state, trackDistanceKm } from "./state.js";
 import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { brouterRoute } from "./brouter.js";
-import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm, sacRating } from "./metrics.js";
+import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm, fmtM, sacRating } from "./metrics.js";
 import { trailToGPX, renderAll, selectTrail } from "./trails.js";
 import { addMarker } from "./map.js";
 import { switchTab } from "./ui.js";
@@ -110,7 +110,7 @@ async function buildFromWaypoints(payload) {
     center: track[Math.floor(track.length / 2)],
     gradient: "linear-gradient(135deg, #3a3a40, #6a6a72)",
     description: `Itinéraire reçu par lien de partage — ${dist} km` +
-      (gain != null ? ` · ${gain} m D+` : "") +
+      (gain != null ? ` · ${fmtM(gain)} D+` : "") +
       (pois.length ? ` · ${pois.length} repère${pois.length > 1 ? "s" : ""}` : "") + ".",
     eau: "—", bivouacSpot: "—", periode: "—",
     track, segments: [track],
@@ -161,7 +161,7 @@ async function doImport(payload) {
 export function decodeShareFromLocation() {
   if (!/^#s=./.test(location.hash)) return null;
   const hash = location.hash;
-  history.replaceState(null, "", location.pathname + location.search);
+  history.replaceState(history.state, "", location.pathname + location.search);
   try {
     return parseShareHash(hash);
   } catch {
@@ -187,7 +187,7 @@ function showImportModal(payload) {
   showModal(modal, "partage");
 }
 
-// Point d'entrée boot (main.js) : lien de partage détecté → modale de confirmation.
+// Lien de partage détecté, au démarrage (main.js) ou appli déjà ouverte → modale de confirmation.
 export function checkIncomingShare() {
   const payload = decodeShareFromLocation();
   if (payload) showImportModal(payload);

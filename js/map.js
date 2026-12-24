@@ -17,9 +17,8 @@ import { renderDetail } from "./detail.js";
 import { startCompass, shortestRotate } from "./compass.js";
 import { savePos } from "./security.js";
 import { openCompassView, initCompassView } from "./compassview.js";
-import { openPanel, closePanel, openOver, closeOver, isOver, mapInsets } from "./panels.js";
-import { isPhone } from "./sheet.js";
-import { fmtKm } from "./metrics.js";
+import { openPanel, closePanel, openOver, closeOver, isOver, mapInsets, lastInsets } from "./panels.js";
+import { fmtKm, fmtM } from "./metrics.js";
 
 // ---------- Description des calques (source unique) ----------
 // Une entrée décrit tout ce qu'un calque a besoin d'exposer : URL modèle, sous-domaines,
@@ -520,15 +519,55 @@ export function fitBoundsL(bounds, opts = {}) {
   });
 }
 
+// Milieu de ce que les volets laissent de la carte, en écart à son centre.
+const freeCenter = (m) => [(m.left - m.right) / 2, (m.top - m.bottom) / 2];
+
+// Téléphone tourné, fenêtre élargie : ce qui était au milieu de la partie visible y reste.
+function keepCenter() {
+  let width = innerWidth, waiting = false;
+  addEventListener("resize", () => {
+    if (innerWidth === width || waiting) return;
+    width = innerWidth;
+    if (state.view !== "carte" || document.body.classList.contains("nav-active")) return;
+    waiting = true;
+    const c = map.getCanvas(), [dx, dy] = freeCenter(lastInsets()); // encore aux dimensions d'avant
+    const center = map.unproject([c.clientWidth / 2 + dx, c.clientHeight / 2 + dy]);
+    map.once("resize", () => {
+      waiting = false;
+      width = innerWidth;
+      map.easeTo({ center, offset: freeCenter(mapInsets()), duration: 0 });
+      if (previewTrail) revealL(trackOf(previewTrail));
+    });
+  });
+}
+
 // Le point visé arrive au milieu de ce que les volets laissent de la carte.
 export function flyToL(lat, lon, zoom, opts = {}) {
-  const m = mapInsets();
   map.flyTo({
     center: [lon, lat],
-    offset: [(m.left - m.right) / 2, (m.top - m.bottom) / 2],
+    offset: freeCenter(mapInsets()),
     ...(zoom != null ? { zoom: zoom - ZOOM_OFFSET } : {}),
     ...opts,
   });
+}
+
+/** Les volets cachent-ils un de ces points ([lat, lon]) ? La carte glisse juste assez ; sinon elle ne bouge pas. */
+export function revealL(points) {
+  const px = points.map(([lat, lon]) => map.project([lon, lat]));
+  const box = { left: Math.min(...px.map((p) => p.x)), right: Math.max(...px.map((p) => p.x)),
+    top: Math.min(...px.map((p) => p.y)), bottom: Math.max(...px.map((p) => p.y)) };
+  const m = mapInsets(), { clientWidth: w, clientHeight: h } = map.getContainer();
+  if (box.right - box.left > w - m.left - m.right || box.bottom - box.top > h - m.top - m.bottom)
+    fitBoundsL(boundsOf(points), { maxZoom: mapZoom(), duration: 300 }); // ne tient pas à cette échelle
+  else revealBox(box);
+}
+
+/** Même chose pour un cadre en pixels de la carte, sans jamais changer d'échelle. */
+export function revealBox({ left, right, top, bottom }, margins = {}) {
+  const m = { ...mapInsets(), ...margins }, { clientWidth: w, clientHeight: h } = map.getContainer();
+  const shift = (lo, hi, min, max) => (lo < min ? lo - min : hi > max ? Math.min(hi - max, lo - min) : 0);
+  const by = [shift(left, right, m.left, w - m.right), shift(top, bottom, m.top, h - m.bottom)];
+  if (by[0] || by[1]) map.panBy(by, { duration: 300 });
 }
 
 // Zoom projet le plus serré qui contient la bbox — remplace getBoundsZoom de Leaflet.
@@ -1047,7 +1086,7 @@ export const POI_DEFS = {
   },
   peak: {
     icon: "peak",
-    label: (t) => [t.name || "Col", t.ele && `${Math.round(parseFloat(t.ele))} m`].filter(Boolean).join(" · "),
+    label: (t) => [t.name || "Col", parseFloat(t.ele) && fmtM(parseFloat(t.ele))].filter(Boolean).join(" · "),
     query: (b) => `node["natural"~"^(peak|saddle)$"]["name"](${b});node["mountain_pass"="yes"]["name"](${b});`,
   },
 };
@@ -1167,7 +1206,7 @@ function hoverCardHTML(trail) {
       <div class="hover-photo" style="${url ? `background-image:url('${url}')` : `background-image:${trail.gradient}`}"></div>
       <div class="hover-body">
         <div class="hover-title">${esc(trail.name)}</div>
-        <div class="hover-meta">${fmtKm(trail.distance)} km${gain ? ` · ${Math.round(gain)} m D+` : ""} · ${esc(trail.duration)}${trail.bivouac ? " · bivouac" : ""}</div>
+        <div class="hover-meta">${fmtKm(trail.distance)} km${gain ? ` · ${fmtM(gain)} D+` : ""} · ${esc(trail.duration)}${trail.bivouac ? " · bivouac" : ""}</div>
       </div>
     </div>`;
 }
@@ -1242,7 +1281,7 @@ const accessCache = new Map();
 
 let previewTrail = null;
 
-export function closePreview() {
+function closePreview() {
   if (!previewTrail) return;
   previewTrail = null;
   document.getElementById("trail-preview").classList.add("hidden");
@@ -1258,24 +1297,6 @@ export function restorePreview() {
   if (!t) closePreview();
   state.selectedId = t?.id ?? null;
   if (t) drawActiveTrack(t); else clearActiveTrack();
-}
-
-// Sur ordinateur, la carte de prévisualisation se pose à côté du marqueur touché, sans jamais
-// recouvrir le volet de gauche ; sur téléphone c'est une feuille du bas, comme les autres.
-function positionPreview(trail) {
-  const el = document.getElementById("trail-preview");
-  const phone = isPhone();
-  el.classList.toggle("anchored", !phone);
-  if (phone) { el.style.left = el.style.top = ""; return; }
-  const box = document.getElementById("map");
-  const pt = map.project([trail.center[1], trail.center[0]]);
-  const x = pt.x + box.offsetLeft, y = pt.y + box.offsetTop;
-  const view = el.offsetParent || box;
-  const w = el.offsetWidth, h = el.offsetHeight, gap = 16;
-  const minLeft = mapInsets().left - gap;
-  const above = y - h - gap;
-  el.style.left = `${Math.max(minLeft, Math.min(x - w / 2, view.clientWidth - w - 88))}px`;
-  el.style.top = `${Math.max(gap, Math.min(above < gap ? y + gap : above, view.clientHeight - h - gap))}px`;
 }
 
 async function fetchAccess(trail, el) {
@@ -1306,7 +1327,7 @@ async function fetchAccess(trail, el) {
 }
 
 export function showPreview(trail, { fit = false } = {}) {
-  if (!openPanel("apercu", closePreview)) return;
+  if (!openPanel("apercu", closePreview, () => previewTrail.id)) return;
   previewTrail = trail;
   state.selectedId = trail.id;
   drawActiveTrack(trail);
@@ -1319,7 +1340,7 @@ export function showPreview(trail, { fit = false } = {}) {
   document.getElementById("preview-title").textContent = trail.name;
   document.getElementById("preview-meta").textContent = [
     `${fmtKm(trail.distance)} km`,
-    gain ? `${Math.round(gain).toLocaleString("fr-FR")} m D+` : "",
+    gain ? `${fmtM(gain)} D+` : "",
     trail.duration !== "—" ? trail.duration : "",
     trail.bivouac ? "bivouac" : "",
   ].filter(Boolean).join(" · ");
@@ -1338,8 +1359,8 @@ export function showPreview(trail, { fit = false } = {}) {
   }
   document.getElementById("trail-preview").classList.remove("hidden");
   // Après l'affichage de l'onglet : la carte a besoin de sa taille pour cadrer.
-  if (fit) setTimeout(() => fitBoundsL(activeTrack?.getBounds(), { maxZoom: 14 }), 100);
-  positionPreview(trail);
+  if (fit) setTimeout(() => activeTrack && fitBoundsL(activeTrack.getBounds(), { maxZoom: 14 }), 100);
+  else if (trail.center) revealL([trail.center]);
 }
 
 // ---------- Appui long / clic droit sur un point ----------
@@ -1393,7 +1414,6 @@ function enableLongPress(onLongPress) {
 // damier porte lui-même le contraste, quel que soit le fond.
 const SCALE_MAX_PX = 132;   // largeur maximale allouée à la barre
 const SCALE_SEGMENTS = 4;
-const SCALE_MID_MIN_PX = 108;  // en deçà, la graduation médiane chevauche celle de droite
 
 // Plus grande distance « ronde » (1, 2 ou 5 × 10ⁿ) tenant dans la largeur allouée : c'est
 // ce qui donne des graduations lisibles (0 · 10 · 20 km) plutôt qu'un « 17,3 km ».
@@ -1420,19 +1440,10 @@ function initScale() {
     if (!(span > 0)) return;
     const total = niceDistance(span);
     const px = (SCALE_MAX_PX * total) / span;
-    // La largeur pilote la BARRE, pas la plaque : depuis que l'échelle est posée sur un
-    // fond translucide (S-UI-V3), imposer la largeur au conteneur faisait déborder les
-    // graduations hors de la plaque (« 50 km100 km » collés au bord).
     host.style.setProperty("--scale-w", `${px}px`);
 
     barEl.innerHTML = Array.from({ length: SCALE_SEGMENTS }, () => "<i></i>").join("");
-    // La graduation médiane n'apparaît que si la barre est assez large pour la porter :
-    // en dessous, « 500 m » et « 1 km » se chevauchaient (constaté à z13 sur mobile).
-    const ticks = px >= SCALE_MID_MIN_PX ? [0, total / 2, total] : [0, total];
-    const classes = ticks.length === 3 ? ["start", "mid", "end"] : ["start", "end"];
-    ticksEl.innerHTML = ticks
-      .map((v, i) => `<span class="tick-${classes[i]}">${v === 0 ? "0" : formatDistance(v)}</span>`)
-      .join("");
+    ticksEl.innerHTML = `<span>0</span><span class="tick-end">${formatDistance(total)}</span>`;
   };
 
   map.on("move", update);
@@ -1602,6 +1613,7 @@ export function initMap() {
   initScale();
   initCompass();
   initCompassView();
+  keepCenter();
 
   document.getElementById("btn-3d")?.addEventListener("click", () => set3D(!terrain3d));
 
@@ -1659,11 +1671,6 @@ export function initMap() {
   map.on("moveend", () => {
     clearTimeout(poiMoveTimer);
     poiMoveTimer = setTimeout(() => Object.keys(poiState).forEach(refreshPoi), 700);
-  });
-
-  // La prévisualisation reste collée à son marqueur pendant les déplacements de carte
-  map.on("move", () => {
-    if (previewTrail && !isPhone()) positionPreview(previewTrail);
   });
 
   // ---- Bouton de localisation ----

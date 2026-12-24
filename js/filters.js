@@ -175,6 +175,39 @@ export function openFilters() {
   updateFiltersBadge(filteredTrails().length);
 }
 
+// Ce qui se garde au rafraîchissement (session.js).
+const BLANK = {
+  days: "", difficulty: "", source: "", region: "", type: "",
+  distMin: null, distMax: null, gainMin: null, gainMax: null, durMax: null,
+  needsWater: false, needsShelter: false, driveMax: null, userPos: null,
+};
+const NUMBERS = {
+  "filter-dist-min": "distMin", "filter-dist-max": "distMax", "filter-gain-min": "gainMin",
+  "filter-gain-max": "gainMax", "filter-dur-max": "durMax", "filter-drive-max": "driveMax",
+};
+const CHIPS = { "filter-days": "days", "filter-difficulty": "difficulty", "filter-source": "source" };
+
+export const filtersState = () => Object.fromEntries([...Object.keys(BLANK), "sortBy"].map((k) => [k, state[k]]));
+
+export function restoreFilters(saved) {
+  Object.assign(state, saved);
+  paintFilters();
+  refresh();
+}
+
+// Les commandes affichent l'état, qu'il vienne d'une remise à zéro ou d'un rafraîchissement.
+function paintFilters() {
+  for (const [id, key] of Object.entries(NUMBERS)) document.getElementById(id).value = state[key] ?? "";
+  for (const [id, key] of Object.entries(CHIPS))
+    document.querySelectorAll(`#${id} .chip`).forEach((c) => c.classList.toggle("active", c.dataset.value === state[key]));
+  document.querySelectorAll("#filter-terrain .chip").forEach((c) =>
+    c.classList.toggle("active", c.dataset.terrain === "water" ? state.needsWater : state.needsShelter));
+  refreshRegionOptions();
+  document.getElementById("filter-type").value = state.type;
+  document.getElementById("sort-by").value = state.sortBy;
+  document.getElementById("filter-drive-pos").classList.toggle("active", !!state.userPos);
+}
+
 // Un changement de filtre re-rend puis, si le filtre temps de route est actif, complète
 // le cache OSRM pour les nouveaux candidats (no-op sinon).
 function refresh() {
@@ -183,17 +216,11 @@ function refresh() {
 }
 
 export function initFilters() {
-  function bindNumberFilter(id, key) {
+  for (const [id, key] of Object.entries(NUMBERS))
     document.getElementById(id).addEventListener("input", (e) => {
       state[key] = e.target.value === "" ? null : Number(e.target.value);
       refresh();
     });
-  }
-  bindNumberFilter("filter-dist-min", "distMin");
-  bindNumberFilter("filter-dist-max", "distMax");
-  bindNumberFilter("filter-gain-min", "gainMin");
-  bindNumberFilter("filter-gain-max", "gainMax");
-  bindNumberFilter("filter-dur-max", "durMax");
 
   // Critères terrain : chips à bascule indépendantes (eau, refuge).
   document.querySelectorAll("#filter-terrain .chip").forEach((chip) => {
@@ -220,27 +247,11 @@ export function initFilters() {
       (err) => driveStatus(`Position indisponible : ${err.message}`)
     );
   });
-  document.getElementById("filter-drive-max").addEventListener("input", (e) => {
-    state.driveMax = e.target.value === "" ? null : Number(e.target.value);
-    refresh();
-  });
 
   document.getElementById("filters-reset").addEventListener("click", () => {
-    Object.assign(state, {
-      days: "", difficulty: "", source: "", region: "", type: "",
-      distMin: null, distMax: null, gainMin: null, gainMax: null, durMax: null,
-      needsWater: false, needsShelter: false, driveMax: null, userPos: null, search: "",
-    });
+    Object.assign(state, BLANK, { search: "" });
     driveCache.clear();
-    document.querySelectorAll("#filters-modal .filter-group").forEach((g) => {
-      g.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c.dataset.value === ""));
-    });
-    ["filter-region", "filter-type"].forEach((id) => (document.getElementById(id).value = ""));
-    ["filter-dist-min", "filter-dist-max", "filter-gain-min", "filter-gain-max",
-      "filter-dur-max", "filter-drive-max"].forEach(
-      (id) => (document.getElementById(id).value = "")
-    );
-    document.getElementById("filter-drive-pos").classList.remove("active");
+    paintFilters();
     driveStatus("");
     document.getElementById("search-input").value = "";
     renderAll();
@@ -252,19 +263,13 @@ export function initFilters() {
     renderList();
   });
 
-  function bindChips(groupId, key) {
-    document.querySelectorAll(`#${groupId} .chip`).forEach((chip) => {
+  for (const [id, key] of Object.entries(CHIPS))
+    document.querySelectorAll(`#${id} .chip`).forEach((chip) =>
       chip.addEventListener("click", () => {
-        document.querySelectorAll(`#${groupId} .chip`).forEach((c) => c.classList.remove("active"));
-        chip.classList.add("active");
         state[key] = chip.dataset.value;
+        paintFilters();
         refresh();
-      });
-    });
-  }
-  bindChips("filter-days", "days");
-  bindChips("filter-difficulty", "difficulty");
-  bindChips("filter-source", "source");
+      }));
 
   const regionSelect = document.getElementById("filter-region");
   refreshRegionOptions();

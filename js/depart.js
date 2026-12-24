@@ -7,7 +7,7 @@ import { statusLine, lightLine, lightInfo, weatherLine, offlineLine } from "./re
 import { getDepartChosen, setDepartShared } from "./hikeweather.js";
 import { preparePlan, contactHref, armWatch, getWatch, ALERT_DELAY_H } from "./security.js";
 import { downloadPack, closeDetail } from "./detail.js";
-import { pushEntry, dropEntries } from "./overlay.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 import { initNav, startNavigation } from "./nav.js";
 import { switchTab } from "./ui.js";
 
@@ -64,9 +64,9 @@ export function openDepart(id, restore = null) {
   panel.innerHTML = `
     <div class="detail-page">
       <div class="detail-topbar">
-        <button type="button" class="icon-btn glass" id="dp-back" aria-label="Retour">${icon("back")}</button>
+        <button type="button" class="icon-btn is-bare" id="dp-back" aria-label="Retour">${icon("back")}</button>
+        <h1>Avant de partir</h1>
       </div>
-      <h1 class="detail-title">Avant de partir</h1>
       <p class="fiche-sub">${esc(trail.name)}</p>
       <div class="st-list">
         <label class="row"><span class="row-main">Départ</span>
@@ -89,9 +89,8 @@ export function openDepart(id, restore = null) {
     </div>`;
   panel.classList.remove("hidden");
   panel.scrollTop = 0;
-  // Entrée d'historique propre : le retour matériel referme cet écran, pas la fiche.
-  pushEntry((s) => (restore && s?.srDepart ? null : { srDetail: true, srDepart: true }));
-  el("#dp-back").addEventListener("click", () => closeDepart());
+  openOverlay("depart", closeDepart); // le retour referme cet écran, pas la fiche
+  el("#dp-back").addEventListener("click", closeDepart);
   el("#dp-depart").addEventListener("change", (e) => {
     const d = new Date(e.target.value);
     if (isNaN(d)) return;
@@ -121,11 +120,11 @@ export function openDepart(id, restore = null) {
 
 export const isDepartOpen = () => !!panel && !panel.classList.contains("hidden");
 
-export function closeDepart(fromPopstate = false) {
+export function closeDepart() {
   if (!isDepartOpen()) return;
   panel.classList.add("hidden");
   seq++;
-  if (!fromPopstate) dropEntries((s) => (s?.srDepart ? 1 : 0));
+  closeOverlay("depart");
 }
 
 // Résumé recompté à partir des lignes affichées : jamais de « tout est prêt » sur une inconnue.

@@ -13,6 +13,7 @@ import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
 import { buildTimeline, buildSamples, defaultDepart, getDepartShared } from "./hikeweather.js";
 import { sunTimes } from "./astro.js";
+import { fmtM } from "./metrics.js";
 
 const SNAPSHOT_DAYS = 7;
 
@@ -119,7 +120,7 @@ function computeBadges({ wdata, aq, samples, tl, depart }) {
   });
 
   if (snowAboveM != null) {
-    badges.push({ icon: "snow", text: `Neige probable > ${Math.round(snowAboveM / 50) * 50} m`, level: "warn" });
+    badges.push({ icon: "snow", text: `Neige probable > ${fmtM(Math.round(snowAboveM / 50) * 50)}`, level: "warn" });
   }
   if (rainPast3d >= MUD_RAIN_MM) {
     badges.push({ icon: "mud", text: "Boue probable", level: "warn" });

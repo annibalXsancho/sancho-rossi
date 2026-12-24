@@ -13,7 +13,8 @@
 //
 // Le jeu est minuscule (quelques dizaines de points) : il est chargé en entier au boot, ce
 // qui permet aux rendus de le lire de façon SYNCHRONE.
-import { map, domMarker, flyToL, mapZoom, setPinHandler, setTapHandler } from "./map.js";
+import { map, domMarker, flyToL, revealL, mapZoom, setPinHandler, setTapHandler } from "./map.js";
+import { fmtM } from "./metrics.js";
 import { state } from "./state.js";
 import { loadPlaces, putPlace, delPlace } from "./storage.js";
 import { fetchRetry } from "./net.js";
@@ -185,9 +186,9 @@ export function pingSearchResult({ lat, lon, name, sub }) {
 // tout juste épinglé (à nommer, à garder) et un lieu déjà enregistré (à retoucher, à
 // supprimer). Le bouton primaire porte la différence — « Enregistrer » puis « OK ».
 function openSheet({ lat, lon, place = null, seed = null }) {
-  if (!openPanel("lieu", closeSheet)) { if (!seed) clearPin(); return; }
+  if (!openPanel("lieu", closeSheet, keepPlace)) { if (!seed) clearPin(); return; }
   commitName(); // un nom en cours de saisie sur un AUTRE lieu n'est jamais perdu
-  sheet = { place, lat, lon, saved: !!place, context: seed?.context || "" };
+  sheet = { place, lat, lon, saved: !!place, context: seed?.context || "", found: !!seed };
   const token = ++lookupToken;
 
   el("place-eyebrow").textContent = place ? "Mon lieu" : seed ? "Lieu trouvé" : "Point épinglé";
@@ -199,43 +200,57 @@ function openSheet({ lat, lon, place = null, seed = null }) {
   const nameInput = el("place-name");
   nameInput.value = place?.name || seed?.name || "";
   nameInput.placeholder = place || seed ? "Nom du lieu" : "Recherche du lieu…";
-  setMeta(place ? metaOf(place) : seed ? metaOf({ context: seed.context }) : "");
+  setMeta(place ? metaOf(place) : metaOf({ context: seed?.context }) || "…"); // « … » : la ligne garde sa place
 
   el("place-sheet").classList.remove("hidden");
+  if (!map.isMoving()) revealL([[lat, lon]]);
 
   if (place) return;
   // L'altitude manque toujours ; le nom, lui, est déjà là quand le point vient d'une
   // recherche — pas de géocodage inverse dans ce cas.
-  pointElevation(lat, lon)
-    .then((ele) => {
+  const done = () => { if (token === lookupToken && sheet) setMeta(metaOf(sheet)); };
+  const ele = pointElevation(lat, lon)
+    .then((v) => {
       if (token !== lookupToken || !sheet) return;
-      sheet.ele = ele;
-      setMeta(metaOf({ ele, context: sheet.context }));
+      sheet.ele = v;
+      if (metaOf(sheet)) done();
     })
     .catch(() => {});
-  if (seed) return;
+  if (seed) { ele.then(done); return; }
   // Point neuf : le nom arrive en tâche de fond et s'affiche dès qu'il est là — un réseau
   // lent ne doit pas retarder le geste « Enregistrer ».
-  reverseName(lat, lon)
-    .then(({ name, context }) => {
+  const name = reverseName(lat, lon)
+    .then((r) => {
       if (token !== lookupToken || !sheet) return;
-      sheet.context = context;
-      if (!nameInput.value) nameInput.value = name || "";
-      nameInput.placeholder = "Nom du lieu";
-      setMeta(metaOf({ ele: sheet.ele, context }));
+      sheet.context = r.context;
+      if (!nameInput.value) nameInput.value = r.name || "";
+      if (metaOf(sheet)) done();
     })
-    .catch(() => {
-      if (token !== lookupToken) return;
-      nameInput.placeholder = "Nom du lieu";
-    });
+    .catch(() => {})
+    .finally(() => { if (token === lookupToken) nameInput.placeholder = "Nom du lieu"; });
+  Promise.all([ele, name]).then(done);
 }
 
-const metaOf = (p) => [p.ele != null ? `${p.ele} m` : null, p.context].filter(Boolean).join(" · ");
+const metaOf = (p) => [p.ele != null ? fmtM(p.ele) : null, p.context].filter(Boolean).join(" · ");
 
 function setMeta(text) {
   const node = el("place-meta");
   node.textContent = text;
   node.classList.toggle("hidden", !text);
+}
+
+const keepPlace = () => {
+  const { place, lat, lon, context, found } = sheet;
+  return { id: place?.id, lat, lon, name: el("place-name").value, context, found };
+};
+
+/** Après un rafraîchissement : le lieu enregistré, ou la punaise pas encore gardée. */
+export function resumePlace({ id, lat, lon, name, context, found }) {
+  if (id) { if (byId.has(id)) openPlace(byId.get(id)); return; }
+  if (found) pingSearchResult({ lat, lon, name, sub: context });
+  else showPin(lat, lon);
+  openSheet({ lat, lon, seed: found || name ? { name, context } : null });
+  if (!found) el("place-eyebrow").textContent = "Point épinglé";
 }
 
 function closeSheet() {
@@ -359,7 +374,7 @@ export function renderPlacesList() {
   }
   host.innerHTML = list
     .map(
-      (p) => `<div class="row place-row" data-place="${p.id}">
+      (p) => `<div class="row place-row" data-place="${escapeHtml(p.id)}">
         <span class="row-ic">${icon("pin")}</span>
         <button type="button" class="row-main place-row-main">${escapeHtml(p.name)}
           <span class="row-sub">${escapeHtml(metaOf(p) || decimals(p.lat, p.lon))}</span>
@@ -381,6 +396,8 @@ export function initPlaces() {
   // Rôle par défaut de l'appui long / clic droit hors navigation. Enregistré ici plutôt
   // qu'importé par map.js : c'est places.js qui dépend de la carte, pas l'inverse.
   setPinHandler((lngLat) => {
+    // Un appui long pendant un dessin fermerait le volet, et le brouillon avec.
+    if (["plan", "boucle"].includes(document.body.dataset.panel)) return;
     showPin(lngLat.lat, lngLat.lng);
     openSheet({ lat: lngLat.lat, lon: lngLat.lng });
   });

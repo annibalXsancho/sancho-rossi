@@ -7,7 +7,7 @@ import { brouterRoute } from "./brouter.js";
 import { createFicheMap, trackView, drawTrackOn, TRACK_COLOR } from "./map.js";
 import { toast } from "./toast.js";
 import { askModal } from "./modal.js";
-import { fmtKm } from "./metrics.js";
+import { fmtKm, fmtM } from "./metrics.js";
 
 const MIN_SEP_KM = 0.03; // même contrainte que brouter.js — deux points confondus refusés
 
@@ -89,6 +89,7 @@ export function openImportChoice(rawTrail) {
     wire(el, done) {
       const $ = (sel) => el.querySelector(sel);
       let mode = "raw", step = 1, routed = null;
+      let asked = 0; // « Retour » pendant un recalage : la réponse en retard est ignorée
 
       function showStep(n) {
         step = n;
@@ -113,9 +114,11 @@ export function openImportChoice(rawTrail) {
         if (mode === "raw") { done({ mode: "raw" }); return; }
         routed = null;
         showStep(2);
+        const mine = ++asked;
+        const late = () => mine !== asked || step !== 2 || !el.isConnected;
         try {
           const { before, after } = await previewSnap(rawTrail);
-          if (step !== 2 || !el.isConnected) return;
+          if (late()) return;
           routed = after;
           const m = (previewMap = createFicheMap("import-preview-map", { inert: true, view: trackView(before.track, 24) }));
           m.once("style.load", () => {
@@ -123,10 +126,10 @@ export function openImportChoice(rawTrail) {
             drawTrackOn(m, after.track, { color: TRACK_COLOR, weight: 3.5 });
           });
           $("#import-delta").textContent = `${fmtKm(before.distance)} km → ${fmtKm(after.distance)} km` +
-            (after.ascend != null ? ` · ${Math.round(after.ascend)} m D+` : "");
+            (after.ascend != null ? ` · ${fmtM(after.ascend)} D+` : "");
           $("#import-go").disabled = false;
         } catch (err) {
-          if (!el.isConnected) return;
+          if (late()) return;
           toast(`Recalage impossible : ${err.message}`, { type: "error" });
           showStep(1);
         }

@@ -13,7 +13,7 @@ import { openPlannerForEdit } from "./planner.js";
 import { toast } from "./toast.js";
 import { renderPlacesList } from "./places.js";
 import { emptyState, icon } from "./icons.js";
-import { fmtKm } from "./metrics.js";
+import { fmtKm, fmtM, figure, stat } from "./metrics.js";
 
 // Gestes sur « Mes itinéraires » :
 //   glisser vers la gauche   révèle la corbeille
@@ -61,9 +61,9 @@ function renderSession() {
       <div class="section-head"><h3>En cours</h3><span class="muted" id="nav-session-elapsed"></span></div>
       <p>${esc(s.name)}</p>
       <div class="stats">
-        <div><span>${fmtKm(s.lastM?.done)}<small> km</small></span><label>Parcourus</label></div>
-        <div><span>${fmtKm(s.lastM?.remaining)}<small> km</small></span><label>Restants</label></div>
-        <div><span>${fmtKm(s.total)}<small> km</small></span><label>Total</label></div>
+        ${stat(figure(fmtKm(s.lastM?.done), "km"), "Parcourus")}
+        ${stat(figure(fmtKm(s.lastM?.remaining), "km"), "Restants")}
+        ${stat(figure(fmtKm(s.total), "km"), "Total")}
       </div>
       <div class="actions">
         <button type="button" class="btn btn-round" id="navview-primal" title="Primal mode" aria-label="Primal mode">${icon("primal")}</button>
@@ -120,7 +120,7 @@ function renderTrails() {
     const g = gainOf(t);
     const stats = [
       `${fmtKm(t.distance)} km`,
-      g != null ? `${Math.round(g).toLocaleString("fr-FR")} m D+` : null,
+      g != null ? `${fmtM(g)} D+` : null,
       t.duration && t.duration !== "—" ? esc(t.duration) : null,
       hasPack(t.id) ? (packInfo(t.id).incomplete ? "carte incomplète" : "hors ligne") : null,
     ].filter(Boolean).join(" · ");

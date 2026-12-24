@@ -5,6 +5,7 @@ import { openFilters } from "./filters.js";
 import { buildZonePack, packWarning } from "./offline.js";
 import { toast } from "./toast.js";
 import { createSheet, isPhone } from "./sheet.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -33,6 +34,17 @@ async function startZoneDownload() {
   else toast(`Zone « ${name} » prête hors-ligne.`, { type: "success" });
 }
 
+// transit.js + trains.js chargés à la demande : rien à faire dans le démarrage.
+export async function showTrains(stop) {
+  const m = await import("./trains.js");
+  m.initTrains();
+  m.openTrains(stop);
+}
+
+let sheet = null;
+/** Après un rafraîchissement : la feuille reprend son cran. */
+export const openHome = () => sheet.expand();
+
 export function initExplorer() {
   const panel = el("results-panel");
   const edgeToggle = el("panel-edge-toggle");
@@ -40,16 +52,15 @@ export function initExplorer() {
   // « Créer », « Boucle » et « Randos de la zone » sont câblés par leurs modules (planner.js,
   // loops.js, catalog.js).
   el("sheet-filters").addEventListener("click", openFilters);
-  // transit.js + trains.js chargés à la demande : rien à faire dans le démarrage.
-  el("sheet-trains").addEventListener("click", async () => {
-    const m = await import("./trains.js");
-    m.initTrains();
-    m.openTrains();
-  });
+  el("sheet-trains").addEventListener("click", () => showTrains());
   el("btn-pack-zone")?.addEventListener("click", startZoneDownload);
 
   const actions = panel.querySelector(".sheet-actions");
-  const sheet = createSheet({ panel, grip: el("sheet-grip"), handle: actions, peek: () => actions });
+  sheet = createSheet({
+    panel, grip: el("sheet-grip"), handle: actions, peek: () => actions,
+    // Ouverte, le retour du téléphone la replie.
+    onChange: (open) => (open ? openOverlay("accueil", sheet.collapse) : closeOverlay("accueil")),
+  });
 
   edgeToggle.addEventListener("click", () =>
     edgeToggle.classList.toggle("collapsed", panel.classList.toggle("collapsed")));

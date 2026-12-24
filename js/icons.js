@@ -34,8 +34,6 @@ const PATHS = {
   map: '<path d="m9 5-5 2v12l5-2 6 2 5-2V5l-5 2z"/><path d="M9 5v12M15 7v12"/>',
   // Presse-papier avec trace — plan de marche
   route: '<circle cx="6" cy="18" r="2.2"/><circle cx="18" cy="6" r="2.2"/><path d="M8.2 17.2c3.4-.6 3.6-3 1.6-4.2s-1.6-3.6 1.8-4.3l4.2-1"/>',
-  play: '<path d="M8 5.5v13l10-6.5z" fill="currentColor"/>',
-  pause: '<path d="M9 5.5v13M15 5.5v13"/>',
   heartFull: '<path d="M12 20s-7.2-4.4-7.2-9.3A4.1 4.1 0 0 1 12 8a4.1 4.1 0 0 1 7.2 2.7C19.2 15.6 12 20 12 20z" fill="currentColor"/>',
   sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.5M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/>',
   cloudSun: '<circle cx="8" cy="8" r="3"/><path d="M8 2.500v1M2.500 8h1M4.200 4.200l.7.7M11.800 4.200l-.7.7"/><path d="M8.500 19h8.500a3.500 3.500 0 0 0 .3-7 5 5 0 0 0-9.500 1.200A3 3 0 0 0 8.500 19z"/>',
@@ -62,7 +60,6 @@ const PATHS = {
   download: '<path d="M12 4v11"/><path d="m7.500 11 4.500 4.500L16.500 11"/><path d="M4.500 20h15"/>',
   share: '<path d="M7 17 17 7M9 7h8v8"/>',
   check: '<path d="m5 12.500 4.500 4.500L19 7.500"/>',
-  sync: '<path d="M19.600 11.200A7.800 7.800 0 0 0 5.800 7.500M4.400 12.800a7.800 7.800 0 0 0 13.800 3.7"/><path d="M5.400 3.500v4.300h4.3M18.600 20.500v-4.300h-4.300"/>',
   road: '<path d="M7 4 4 20M17 4l3 16M12 5v2.500M12 11v2.500M12 17v2.500"/>',
   thermometer: '<path d="M10 14V5a2 2 0 1 1 4 0v9a4 4 0 1 1-4 0z"/><path d="M12 9v8"/>',
   mud: '<path d="M7 4h6v9l5 2a3 3 0 0 1 2 3v2H7z"/><path d="M7 16h13"/>',

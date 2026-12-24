@@ -97,7 +97,7 @@ export function createProfile(container, {
 
   const PAD_L = 8, PAD_R = 8;
   const padTop = compact ? 4 : 8;
-  const axisH = compact ? 12 : 15;
+  const axisH = 18;
   const bandH = bands ? (compact ? 4 : 6) : 0;
   const bandGap = bands ? 4 : 0;
 
@@ -259,10 +259,12 @@ export function createProfile(container, {
       // survol, elle est simplement vide tant que les données ne sont pas là.
       (annotate ? annotate(km[i]) || "" : "");
     tip.classList.remove("hidden");
-    // Recentré sur le curseur mais maintenu dans le cadre : une bulle qui déborde
-    // provoquerait un débordement horizontal du panneau.
+    // Recentré sur le curseur mais maintenu dans la colonne ; la bulle et la cote du
+    // sommet partagent le même coin : la cote s'efface quand la bulle passe dessus.
     const tw = tip.offsetWidth;
-    tip.style.left = `${clamp(x - tw / 2, 2, Math.max(2, W - tw - 2))}px`;
+    const left = clamp(x - tw / 2, PAD_L, Math.max(PAD_L, W - tw - PAD_R));
+    tip.style.left = `${left}px`;
+    gStatic.querySelector(".prof-alt")?.classList.toggle("hidden", left < PAD_L + 60);
 
     if (notify && onHover && pts) onHover({ lat: pts[i][0], lon: pts[i][1], km: km[i], alt: eles[i], index: i });
   }
@@ -270,6 +272,7 @@ export function createProfile(container, {
   function hideCursor({ notify = true } = {}) {
     gCursor.classList.add("hidden");
     tip.classList.add("hidden");
+    gStatic.querySelector(".prof-alt")?.classList.remove("hidden");
     if (notify && onHover) onHover(null);
   }
 

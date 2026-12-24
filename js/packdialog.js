@@ -39,11 +39,11 @@ function ask({ title, name = null, estimate }) {
         <input type="text" id="pack-name" maxlength="60" value="${name}" /></label></div>` : ""}
       <div class="modal-section">
         <h3>Niveau de détail</h3>
-        <div class="filter-group" id="pack-zooms">${LEVELS.map((o) => chip("z", o.z, o.label)).join("")}</div>
+        <div class="filter-group">${LEVELS.map((o) => chip("z", o.z, o.label)).join("")}</div>
       </div>
       <div class="modal-section" id="pack-layers-section">
         <h3>Fonds détaillés <span class="row-sub">${DEEP_MAX_LAYERS} maximum</span></h3>
-        <div class="filter-group" id="pack-layers">${DEEP_LAYERS.map((n) => chip("layer", n, LAYER_LABEL[n] || n)).join("")}</div>
+        <div class="filter-group">${DEEP_LAYERS.map((n) => chip("layer", n, LAYER_LABEL[n] || n)).join("")}</div>
       </div>
       <div class="modal-section">
         <div class="stats">

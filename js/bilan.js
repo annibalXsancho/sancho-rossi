@@ -10,8 +10,9 @@ import { loadPoints, loadPhotos, putPhoto, delPhoto } from "./recstore.js";
 import { toLatLngs, REC_COLOR } from "./recorder.js";
 import { buildRecordedGPX } from "./gpx.js";
 import { createFicheMap, trackView, drawTrackOn, TRACK_COLOR } from "./map.js";
-import { fmtDuration, fmtKm } from "./metrics.js";
-import { pushEntry, dropEntries } from "./overlay.js";
+import { fmtDuration, fmtKm, fmtM } from "./metrics.js";
+import { isPhone } from "./sheet.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 import { openViewer } from "./viewer.js";
 import { toast } from "./toast.js";
 
@@ -25,7 +26,6 @@ let urls = [];
 let noteTimer = null;
 
 const $ = (s) => panel.querySelector(s);
-const fr = (v) => Math.round(v).toLocaleString("fr-FR");
 const dur = (ms) => (ms == null ? "—" : fmtDuration(ms / 3600000));
 const nameOf = (o) => o.plan?.name || state.imported.find((t) => t.id === o.trailId)?.name || "Sortie";
 const dayLabel = (o) => {
@@ -36,13 +36,13 @@ const dayLabel = (o) => {
 export const isBilanOpen = () => !!panel && !panel.classList.contains("hidden");
 export const getBilanId = () => (isBilanOpen() ? oid : null);
 
-export function closeBilan(fromPopstate = false) {
+export function closeBilan() {
   if (!isBilanOpen()) return;
   commitNote();
   panel.classList.add("hidden");
   freeResources();
   oid = null;
-  if (!fromPopstate) dropEntries((s) => (s?.srBilan ? 1 : 0));
+  closeOverlay("bilan");
   renderPastOutings();
 }
 
@@ -79,7 +79,7 @@ export async function openBilan(id, { restore = false } = {}) {
   const line = (label, planned, walked) => (planned || walked
     ? `<tr><th scope="row">${label}</th><td>${planned || "—"}</td><td>${walked || "—"}</td></tr>` : "");
   const km = (v) => (v != null ? `${fmtKm(v)} km` : "");
-  const m = (v) => (v != null ? `${fr(v)} m` : "");
+  const m = (v) => (v != null ? fmtM(v) : "");
   const note = !points.length
     ? (stats?.points ? "Trace sur l'autre appareil." : "Aucune trace.")
     : stats.gaps ? `${stats.gaps} interruption${stats.gaps > 1 ? "s" : ""} non comptée${stats.gaps > 1 ? "s" : ""}` : "";
@@ -95,7 +95,7 @@ export async function openBilan(id, { restore = false } = {}) {
       <table class="compare">
         <thead><tr><td></td>
           <th scope="col"><i style="background:${TRACK_COLOR}"></i>Prévu</th>
-          <th scope="col"><i style="background:${REC_COLOR}"></i>Parcouru</th></tr></thead>
+          <th scope="col"><i class="is-walked" style="background:${REC_COLOR}"></i>Parcouru</th></tr></thead>
         <tbody>
           ${line("Distance", km(o.plan?.distance), km(stats?.km))}
           ${line("Durée", d.plannedMs ? dur(d.plannedMs) : "", d.totalMs != null ? dur(d.totalMs) : "")}
@@ -126,10 +126,10 @@ export async function openBilan(id, { restore = false } = {}) {
     </div>`;
   panel.classList.remove("hidden");
   if (!restore) panel.scrollTop = 0;
-  pushEntry((s) => (restore && s?.srBilan ? null : { srBilan: true }));
+  openOverlay("bilan", closeBilan);
 
-  $("#bl-back").addEventListener("click", () => closeBilan());
-  $("#bl-done").addEventListener("click", () => closeBilan());
+  $("#bl-back").addEventListener("click", closeBilan);
+  $("#bl-done").addEventListener("click", closeBilan);
   $(".bl-feel").addEventListener("click", (e) => {
     const b = e.target.closest("[data-feel]");
     if (!b) return;
@@ -167,7 +167,9 @@ function drawMap(o, points) {
   const walked = toLatLngs(points);
   const planned = o.track || [];
   if (!planned.length && !walked.length) { $("#bl-map").remove(); return; }
-  const m = (miniMap = createFicheMap("bl-map", { attribution: true, view: trackView([...planned, ...walked], 32) }));
+  // Au téléphone, la carte passe sous la barre du haut et s'efface vers le bas : le tracé reste entre les deux.
+  const pad = isPhone() ? { top: 76, bottom: 84, left: 32, right: 32 } : 32;
+  const m = (miniMap = createFicheMap("bl-map", { attribution: true, view: trackView([...planned, ...walked], pad) }));
   m.once("style.load", () => {
     if (miniMap !== m) return;
     if (planned.length) drawTrackOn(m, planned);

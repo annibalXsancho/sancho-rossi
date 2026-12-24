@@ -9,7 +9,7 @@ import { esc } from "./escape.js";
 import { askModal } from "./modal.js";
 import { state, getTrail, outingsFor, upcomingOutings, estDurationH, gainOf } from "./state.js";
 import { loadOutings, putOuting, delOuting, delPackMeta } from "./storage.js";
-import { cumulativeKm, hikeHours, fmtDuration, fmtKm } from "./metrics.js";
+import { cumulativeKm, hikeHours, fmtDuration, fmtKm, fmtM } from "./metrics.js";
 import { getDepartShared } from "./hikeweather.js";
 import { touchOutings, tombstone } from "./sync.js";
 import { delRecords } from "./recstore.js";
@@ -130,7 +130,7 @@ export function outingsSectionHtml(trail) {
     <h3 class="section-title">Étapes de la sortie</h3>
     <div>${steps.map((s) => `
       <div class="row">
-        <span class="row-main">${esc(s.label || "Étape")}<span class="row-sub">${fmtKm(s.distKm)} km${s.gain != null ? ` · ${s.gain} m D+` : ""}</span></span>
+        <span class="row-main">${esc(s.label || "Étape")}<span class="row-sub">${fmtKm(s.distKm)} km${s.gain != null ? ` · ${fmtM(s.gain)} D+` : ""}</span></span>
       </div>`).join("")}
     </div>`;
 }

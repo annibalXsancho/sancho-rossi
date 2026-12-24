@@ -70,6 +70,13 @@ export function refreshDuration(t, eles = t.eles) {
 export const fmtKm = (v) =>
   v != null && Number.isFinite(+v) ? (+v).toLocaleString("fr-FR", { maximumFractionDigits: 1 }) : "—";
 
+/** Altitudes et dénivelés : « 1 240 m ». */
+export const fmtM = (v) => `${Math.round(v).toLocaleString("fr-FR")} m`;
+
+/** Une case de `.stats` : le chiffre, son unité en petit, son libellé. Un tiret : on ne sait pas. */
+export const figure = (v, unit) => (v == null || v === "—" ? "—" : `${typeof v === "number" ? v.toLocaleString("fr-FR") : v}<small> ${unit}</small>`);
+export const stat = (value, label, id = "") => `<div><span${id ? ` id="${id}"` : ""}>${value}</span><label>${label}</label></div>`;
+
 // Toujours en heures de marche, même au-delà d'une journée : le découpage en jours
 // dépend du marcheur, pas d'une division. L'arrondi porte sur les minutes totales
 // (jamais « 3 h 60 »).

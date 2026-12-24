@@ -18,7 +18,7 @@
 // pack (`hw:<id>`, écrit par offline.js), même contrat que la météo S5.
 import { icon } from "./icons.js";
 import { state, trackOf, sampleTrack } from "./state.js";
-import { cumulativeKm, cumulativeHours, fmtKm } from "./metrics.js";
+import { cumulativeKm, cumulativeHours, fmtKm, fmtM } from "./metrics.js";
 import { wmoInfo } from "./weather.js";
 import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
@@ -255,7 +255,7 @@ export function createRouteWeather(container, trail, { eles = null, track = null
         if (!w) { anyOut = true; return `<div class="rwx-cell rwx-out" title="Hors prévision"><span class="rwx-time">${String(eta.getHours()).padStart(2, "0")} h</span><span class="rwx-ico">—</span></div>`; }
         const rainTxt = (w.rain >= 0.1 || (w.proba ?? 0) >= 25)
           ? `${icon("drop")}${w.proba != null ? `${w.proba} %` : fmtKm(w.rain)}` : "";
-        return `<div class="rwx-cell" title="km ${fmtKm(s.km)}${s.ele != null ? ` · ${s.ele} m` : ""} · ${fmtHM(eta)} · ${w.label} · ${w.temp}° · pluie ${fmtKm(w.rain)} mm${w.proba != null ? ` (${w.proba} %)` : ""} · vent ${w.wind} km/h">
+        return `<div class="rwx-cell" title="km ${fmtKm(s.km)}${s.ele != null ? ` · ${fmtM(s.ele)}` : ""} · ${fmtHM(eta)} · ${w.label} · ${w.temp}° · pluie ${fmtKm(w.rain)} mm${w.proba != null ? ` (${w.proba} %)` : ""} · vent ${w.wind} km/h">
           <span class="rwx-time">${String(eta.getHours()).padStart(2, "0")} h${dayShift > 0 ? `<em>+${dayShift}</em>` : ""}</span>
           <span class="rwx-ico">${w.icon}</span>
           <span class="rwx-temp">${w.temp}°</span>

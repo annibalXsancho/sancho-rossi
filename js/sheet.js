@@ -12,9 +12,10 @@ export const isPhone = () => matchMedia("(max-width: 700px)").matches;
  * handle   autre zone qui la tire (en-tête)
  * peek     élément dont le bas marque la partie visible une fois réduite
  * enabled  la feuille glisse-t-elle sur cet écran ?
+ * onChange (ouverte) => void, quand elle change de cran
  */
-export function createSheet({ panel, grip, handle, peek, enabled = isPhone }) {
-  let dragging = false, moved = false, startY = 0, baseY = 0, curY = 0, maxY = 0;
+export function createSheet({ panel, grip, handle, peek, enabled = isPhone, onChange }) {
+  let dragging = false, moved = false, pulled = -Infinity, startY = 0, baseY = 0, curY = 0, maxY = 0;
   let lastY = 0, lastT = 0, vel = 0;
 
   const isLow = () => panel.classList.contains("sheet-collapsed");
@@ -26,8 +27,13 @@ export function createSheet({ panel, grip, handle, peek, enabled = isPhone }) {
     const h = peekPx();
     if (h) panel.style.setProperty("--sheet-peek", `${h}px`);
   };
-  const collapse = () => { measure(); panel.classList.add("sheet-collapsed"); };
-  const expand = () => panel.classList.remove("sheet-collapsed");
+  const set = (low) => {
+    if (isLow() === low) return;
+    panel.classList.toggle("sheet-collapsed", low);
+    onChange?.(!low);
+  };
+  const collapse = () => { measure(); set(true); };
+  const expand = () => set(false);
   const toggle = () => (isLow() ? expand() : collapse());
   const setY = (y) => { curY = y; panel.style.setProperty("--sheet-y", `${y}px`); };
 
@@ -35,31 +41,31 @@ export function createSheet({ panel, grip, handle, peek, enabled = isPhone }) {
   new ResizeObserver(measure).observe(panel);
 
   const onDown = (e) => {
-    if (!enabled() || dragging) return;
-    // Un appui sur un bouton ou un champ n'arme pas le glissement.
-    if (e.target.closest("button, input, a") && !grip.contains(e.target)) return;
+    if (!enabled() || dragging || e.target.closest("input")) return;
     dragging = true; moved = false;
     startY = lastY = e.clientY; lastT = performance.now(); vel = 0;
     maxY = Math.max(0, panel.offsetHeight - peekPx());
     baseY = isLow() ? maxY : 0;
-    setY(baseY);
-    panel.classList.add("sheet-dragging");
-    grip.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e) => {
     if (!dragging) return;
     const dy = e.clientY - startY;
-    if (Math.abs(dy) > 4) moved = true;
+    if (!moved) {
+      if (Math.abs(dy) <= 6) return; // un doigt posé tremble : ce n'est pas encore un glissement
+      moved = true;
+      panel.classList.add("sheet-dragging");
+    }
     setY(Math.min(maxY, Math.max(0, baseY + dy)));
     const now = performance.now();
     if (now > lastT) { vel = (e.clientY - lastY) / (now - lastT); lastY = e.clientY; lastT = now; }
-    if (moved) e.preventDefault(); // pas de défilement de page pendant qu'on tire la feuille
+    e.preventDefault(); // pas de défilement de page pendant qu'on tire la feuille
   };
   const onUp = (e) => {
     if (!dragging) return;
     dragging = false;
     panel.classList.remove("sheet-dragging");
     if (!moved) { if (grip.contains(e.target)) toggle(); return; }
+    pulled = performance.now();
     // L'élan tranche ; sinon la distance parcourue décide.
     vel > 0.35 || (vel >= -0.35 && curY > maxY * 0.4) ? collapse() : expand();
   };
@@ -72,8 +78,16 @@ export function createSheet({ panel, grip, handle, peek, enabled = isPhone }) {
     field.addEventListener("focusout", () => { typed = setTimeout(() => panel.classList.remove("sheet-typing"), 300); });
   }
 
-  grip.addEventListener("pointerdown", onDown);
-  handle?.addEventListener("pointerdown", onDown);
+  for (const zone of [grip, handle]) {
+    zone?.classList.add("sheet-handle");
+    zone?.addEventListener("pointerdown", onDown);
+  }
+  // Tirée depuis un bouton, la feuille suit le doigt et le bouton ne s'active pas.
+  panel.addEventListener("click", (e) => {
+    if (performance.now() - pulled > 400) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   document.addEventListener("pointermove", onMove, { passive: false });
   document.addEventListener("pointerup", onUp);
   document.addEventListener("pointercancel", () => { dragging = false; panel.classList.remove("sheet-dragging"); });
@@ -83,5 +97,5 @@ export function createSheet({ panel, grip, handle, peek, enabled = isPhone }) {
     toggle();
   });
 
-  return { collapse, expand, toggle, isLow, measure };
+  return { collapse, expand, measure };
 }

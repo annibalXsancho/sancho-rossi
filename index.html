@@ -173,6 +173,7 @@
         <button class="search-toggle" id="search-toggle" title="Rechercher un lieu" aria-label="Rechercher un lieu" aria-expanded="false" data-ic="search"></button>
         <input id="search-input" type="search" placeholder="Rechercher un lieu" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
         <div id="search-suggest" class="search-suggest hidden" role="listbox"></div>
+        <button type="button" class="icon-btn glass search-close" id="search-close" title="Fermer" aria-label="Fermer la recherche" data-ic="close"></button>
       </div>
       <button type="button" class="map-settings" data-open-settings title="Réglages" aria-label="Réglages" data-ic="gear"></button>
 
@@ -193,8 +194,8 @@
         <div class="nav-top">
           <div class="nav-title" id="nav-title"></div>
           <div class="nav-big">
-            <div><span id="nav-remaining">—</span><label>km restants</label></div>
-            <div class="nav-big-end"><span id="nav-eta">—</span><label id="nav-eta-label">arrivée est.</label></div>
+            <div><span id="nav-remaining">—</span><label>Restants</label></div>
+            <div class="nav-big-end"><span id="nav-eta">—</span><label id="nav-eta-label">Arrivée</label></div>
           </div>
           <div class="nav-gps" id="nav-gps" data-state="search">Recherche du signal GPS…</div>
           <div id="nav-offtrack" class="nav-offtrack hidden" role="alert">
@@ -217,9 +218,9 @@
         <div id="nav-sheet" class="sheet nav-sheet sheet-collapsed">
           <div class="sheet-grip" id="nav-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir les métriques"></div>
           <div class="stats nav-peek">
-            <div><span id="nav-climb">—</span><label>montée restante</label></div>
-            <div><span id="nav-alt">—</span><label>altitude</label></div>
-            <div><span id="nav-water">—</span><label>prochaine eau</label></div>
+            <div><span id="nav-climb">—</span><label>Montée restante</label></div>
+            <div><span id="nav-alt">—</span><label>Altitude</label></div>
+            <div><span id="nav-water">—</span><label>Prochaine eau</label></div>
           </div>
           <div class="nav-actions">
             <button type="button" id="nav-stop" class="nav-action">Terminer</button>
@@ -228,12 +229,12 @@
           </div>
           <div class="sheet-scroll nav-sheet-body">
             <div class="stats nav-grid">
-              <div class="nav-stat-progress"><span><span id="nav-done">—</span><small> / </small><span id="nav-total">—</span></span><label>km parcourus</label></div>
-              <div><span id="nav-gain">—</span><label>D+ réalisé</label></div>
-              <div><span id="nav-speed">—</span><label>km/h</label></div>
-              <div><span id="nav-daylight">—</span><label>avant la nuit</label></div>
-              <div><span id="nav-remain-time">—</span><label>durée restante</label></div>
-              <div><span id="nav-recorded">—</span><label>trace enregistrée</label></div>
+              <div class="nav-stat-progress"><span><span id="nav-done">—</span><small> / <span id="nav-total">—</span> km</small></span><label>Parcourus</label></div>
+              <div><span id="nav-gain">—</span><label>Montée faite</label></div>
+              <div><span id="nav-speed">—</span><label>Vitesse</label></div>
+              <div><span id="nav-daylight">—</span><label>Avant la nuit</label></div>
+              <div><span id="nav-remain-time">—</span><label>Durée restante</label></div>
+              <div><span id="nav-recorded">—</span><label>Trace enregistrée</label></div>
             </div>
             <div class="nav-profile" id="nav-profile"></div>
             <button type="button" id="nav-mode" class="btn nav-eco-btn" data-ic="primal"><span>Primal mode</span></button>
@@ -726,8 +727,8 @@
     </div>
     <div class="sheet primal-panel" id="primal-panel">
       <div class="primal-metrics">
-        <div><span id="primal-done">—</span><label>km parcourus</label></div>
-        <div><span id="primal-remaining">—</span><label>km restants</label></div>
+        <div><span id="primal-done">—</span><label>Parcourus</label></div>
+        <div><span id="primal-remaining">—</span><label>Restants</label></div>
       </div>
       <div id="primal-status" class="primal-status"></div>
       <div id="primal-off" class="primal-off hidden">Hors tracé</div>
@@ -890,8 +891,8 @@
         <text x="120" y="206" text-anchor="middle" fill="var(--text-soft)" font-size="15" font-weight="600">S</text>
         <text x="38" y="125" text-anchor="middle" fill="var(--text-soft)" font-size="15" font-weight="600">O</text>
         <g id="compass-view-needle" style="transform-origin: 120px 120px;">
-          <path d="M120 40 108 128 120 118 132 128Z" fill="currentColor" />
-          <path d="M120 118 132 128 120 200 108 128Z" fill="currentColor" opacity="0.5" />
+          <path d="M120 54 109 128 120 119 131 128Z" fill="currentColor" />
+          <path d="M120 119 131 128 120 188 109 128Z" fill="currentColor" opacity="0.5" />
         </g>
       </svg>
     </div>

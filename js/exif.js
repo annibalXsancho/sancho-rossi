@@ -79,5 +79,5 @@ function readTiff(v, base, out) {
 export function noGpsReason(info) {
   if (!info.jpeg) return "Format sans position lisible (PNG, HEIC…).";
   if (!info.exif) return "Aucune donnée de prise de vue dans le fichier.";
-  return "Position absente du fichier.";
+  return "";
 }

@@ -12,7 +12,7 @@ import { toast } from "./toast.js";
 import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { touchPrefs, tombstoneTrace } from "./sync.js";
-import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm, sacRating } from "./metrics.js";
+import { computeGain, computeLoss, hikeHours, fmtDuration, fmtKm, fmtM, sacRating } from "./metrics.js";
 import { emptyState, icon } from "./icons.js";
 import { buildGPX } from "./gpx.js";
 
@@ -22,20 +22,20 @@ export function cardHTML(t) {
   const gain = t.elevationGain ?? state.elev[t.id]?.gain;
   const meta = [
     `${fmtKm(t.distance)} km`,
-    gain ? `${Math.round(gain).toLocaleString("fr-FR")} m D+` : "",
+    gain ? `${fmtM(gain)} D+` : "",
     t.duration && t.duration !== "—" ? esc(t.duration) : "",
   ].filter(Boolean).join(" · ");
   const kind = t.imported ? (t.custom ? "Mon circuit" : "GPX") : t.osm ? "Balisé" : t.difficulty;
   const place = [t.location, kind, t.bivouac ? "2 jours" : ""].filter(Boolean).map(esc).join(" · ");
   return `
-  <article class="trail-card ${t.id === state.selectedId ? "selected" : ""}" data-id="${t.id}">
+  <article class="trail-card ${t.id === state.selectedId ? "selected" : ""}" data-id="${esc(t.id)}">
     <div class="card-photo" style="${photoStyle(t)}">${photoOf(t) ? "" : trackShape(t)}</div>
     <div class="card-body">
       <h3 class="card-title">${esc(t.name)}</h3>
       <div class="card-location">${place}</div>
       <div class="card-meta">${meta}</div>
     </div>
-    <button type="button" class="icon-btn card-fav${faved ? " faved" : ""}" data-fav="${t.id}" title="${faved ? "Retirer" : "Enregistrer"}" aria-label="${faved ? "Retirer" : "Enregistrer"}">${icon(faved ? "heartFull" : "heart")}</button>
+    <button type="button" class="icon-btn card-fav${faved ? " faved" : ""}" data-fav="${esc(t.id)}" title="${faved ? "Retirer" : "Enregistrer"}" aria-label="${faved ? "Retirer" : "Enregistrer"}">${icon(faved ? "heartFull" : "heart")}</button>
   </article>`;
 }
 

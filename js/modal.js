@@ -2,7 +2,7 @@
 // se ferme par la croix, « Annuler », un appui à côté, Échap ou le retour du téléphone.
 import { icon } from "./icons.js";
 import { esc } from "./escape.js";
-import { openOverlay, closeOverlay } from "./overlay.js";
+import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 
 /** Affiche une boîte présente dans la page. `[data-close]` et l'appui à côté la ferment. */
 export function showModal(el, key, onClose) {
@@ -19,6 +19,7 @@ export const hideModal = closeOverlay;
  * wire(el, done) câble le contenu ; `done(réponse)` ferme.
  */
 export function askModal({ title, body, foot, wire }) {
+  if (overlayOpen("dialogue")) return Promise.resolve(null); // double appui
   return new Promise((resolve) => {
     let answer = null;
     const el = document.createElement("section");

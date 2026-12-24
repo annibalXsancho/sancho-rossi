@@ -109,12 +109,14 @@ async function renderPhotos() {
     : emptyState("camera", "Aucune photo géolocalisée.");
 }
 
-// ---------- Photo sans position : expliquer, puis placer à la main ----------
+// ---------- Photo sans position : la placer à la main ----------
 function askPlacement(info, record) {
   return new Promise((resolve) => {
     const url = URL.createObjectURL(record.thumb);
     $("nogps-img").src = url;
-    $("nogps-reason").textContent = noGpsReason(info);
+    const why = noGpsReason(info);
+    $("nogps-reason").textContent = why;
+    $("nogps-reason").classList.toggle("hidden", !why);
     let choice = false;
     showModal($("nogps"), "nogps", () => {
       URL.revokeObjectURL(url);

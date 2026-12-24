@@ -11,7 +11,7 @@
 import { icon } from "./icons.js";
 import { getTrail, trackOf, sampleTrack, haversineKm } from "./state.js";
 import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from "./navgeo.js";
-import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress, toggleLayers } from "./map.js";
+import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress, toggleLayers, restorePreview } from "./map.js";
 import { selectTrail } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { savePos, suspendPosWatch, resumePosWatch, offerReturned } from "./security.js";
@@ -20,7 +20,7 @@ import { hasPack, packPoiLayer, packPois } from "./offline.js";
 import { toast } from "./toast.js";
 import { createProfile } from "./profile.js";
 import { ensureElevation } from "./api.js";
-import { naismithHours, fmtDuration, cumulativeKm } from "./metrics.js";
+import { naismithHours, fmtDuration, cumulativeKm, figure } from "./metrics.js";
 import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M } from "./annotations.js";
 import { addFieldMark, updateFieldMark, removeFieldMark, trailMarks } from "./fieldmarks.js";
 import { daylightRemainingMin, sunTimes } from "./astro.js";
@@ -32,6 +32,7 @@ import { openCompassView } from "./compassview.js";
 import { createSheet } from "./sheet.js";
 import { clearPanels } from "./panels.js";
 import { showModal, hideModal } from "./modal.js";
+import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
@@ -102,7 +103,6 @@ const nav = {
   primalPrev: null,    // position du relevé précédent (détection de mouvement)
   primalNextAt: 0,     // horodatage du prochain relevé prévu (affiché, pas décompté)
   primalSince: 0,
-  fixCount: 0,         // relevés depuis l'entrée : proxy honnête de consommation
   veilTimer: null,
   pingTimer: null,
   batt: null,          // mesure %/h quand navigator.getBattery existe
@@ -121,7 +121,7 @@ function persistNav() {
   if (!nav.active) return;
   localStorage.setItem("sr-nav", JSON.stringify({
     id: nav.trail.id, startedAt: nav.startedAt, primal: nav.primal, match: nav.match,
-    outingId: nav.outingId, paused: recPaused(),
+    outingId: nav.outingId, paused: recPaused(), open: overlayOpen("chiffres"),
   }));
 }
 
@@ -246,11 +246,16 @@ function paintNight() {
     if (margin == null) text = sunset ? "nuit" : "";
     else if (margin < 60) text = `nuit ${sunset.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ")}`;
   }
-  label.textContent = text ? `arrivée · ${text}` : "arrivée est.";
+  label.textContent = text ? `Arrivée · ${text}` : "Arrivée";
   label.classList.toggle("is-night", !!text);
 }
 
-const fmtKm = (km) => km.toLocaleString("fr-FR", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+// Toujours une décimale (le chiffre ne saute pas en marchant), sauf à partir de 100 km.
+const fmtKm = (km) => {
+  const d = km < 99.95 ? 1 : 0;
+  return km.toLocaleString("fr-FR", { minimumFractionDigits: d, maximumFractionDigits: d });
+};
+const put = (id, html) => { document.getElementById(id).innerHTML = html; };
 
 // Chaque passage du tracé près d'un point d'eau (un aller-retour en compte deux).
 async function loadWater(id) {
@@ -273,8 +278,7 @@ async function loadWater(id) {
 function paintWater(done) {
   const next = nav.waterKm.find((km) => km >= done - 0.05);
   const dist = next == null ? null : Math.max(0, next - done);
-  document.getElementById("nav-water").textContent =
-    dist == null ? "—" : dist < 1 ? `${Math.round(dist * 20) * 50} m` : `${fmtKm(dist)} km`;
+  put("nav-water", dist == null ? "—" : dist < 1 ? figure(Math.round(dist * 20) * 50, "m") : figure(fmtKm(dist), "km"));
 }
 
 function showGpsFix(acc) {
@@ -513,7 +517,6 @@ function onPrimalFix(pos) {
   const acc = accuracy != null ? Math.round(accuracy) : null;
   nav.lastFixTs = Date.now();
   nav.lastPos = { lat, lon };
-  nav.fixCount++;
 
   const movedM = nav.primalPrev
     ? haversineKm([nav.primalPrev.lat, nav.primalPrev.lon], [lat, lon]) * 1000
@@ -549,10 +552,9 @@ function onPrimalError(err) {
 const hhmm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
 
 function renderPrimal(m, acc) {
-  const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
-  set("primal-done", m ? fmtKm(m.done) : "—");
-  set("primal-remaining", m ? fmtKm(m.remaining) : "—");
-  set("primal-status", primalStatus(acc));
+  put("primal-done", figure(m && fmtKm(m.done), "km"));
+  put("primal-remaining", figure(m && fmtKm(m.remaining), "km"));
+  document.getElementById("primal-status").textContent = primalStatus(acc);
 }
 
 function primalStatus(acc) {
@@ -732,7 +734,7 @@ function fillSavedMark(m) {
   markEl("mark-saved-name").textContent = d.label;
   markEl("mark-saved-meta").textContent = [
     m.km != null ? `km ${fmtKm(m.km)}` : "hors itinéraire",
-    m.ele != null ? `${m.ele} m` : null,
+    m.ele != null ? `${m.ele.toLocaleString("fr-FR")} m` : null,
     hhmm(m.ts),
   ].filter(Boolean).join(" · ");
   const input = markEl("mark-note");
@@ -824,6 +826,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
 
   switchTab("carte");
   clearPanels("plan"); // avant `nav-active` : un volet ouvert ne survit pas sous la navigation
+  openOverlay("navigation", () => !nav.active || confirmStop());
   setTimeout(() => selectTrail(id, { openDetail: false }), 80);
   document.body.classList.add("nav-active");
   setPlannerHidden(true); // le brouillon est gardé, il revient à la fin de la sortie
@@ -837,7 +840,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
   nav.waterKm = [];
   setGps("Recherche du signal GPS…", "search");
   map.on("rotate", paintOffArrow);
-  sheet.collapse();
+  resume?.open ? sheet.expand() : sheet.collapse();
 
   // Repères de l'itinéraire (préparés + posés sur le terrain) + appui long détourné vers
   // la pose de repère le temps de la navigation.
@@ -920,20 +923,19 @@ function onNavFix(pos) {
   const gain = gainDoneAt(m.done);
   const altGps = altitude != null ? Math.round(altitude) : null;
   const altVal = altGps != null ? altGps : eleDoneAt(m.done);
-  const altText = altVal != null ? `${altVal} m` : "—";
 
   ensureMarker(lat, lon);
 
   // Métriques de la feuille
   const remGain = nav.totalGain != null && gain != null ? Math.max(0, nav.totalGain - gain) : null;
   const etaH = remGain != null ? naismithHours(m.remaining, remGain) : null;
-  document.getElementById("nav-remaining").textContent = fmtKm(m.remaining);
+  put("nav-remaining", figure(fmtKm(m.remaining), "km"));
   document.getElementById("nav-done").textContent = fmtKm(m.done);
-  document.getElementById("nav-climb").textContent = remGain != null ? `${remGain} m` : "—";
+  put("nav-climb", figure(remGain, "m"));
   paintWater(m.done);
-  document.getElementById("nav-gain").textContent = gain != null ? `${gain} m` : "—";
-  document.getElementById("nav-alt").textContent = altText;
-  document.getElementById("nav-speed").textContent = speed != null ? fmtKm(speed * 3.6) : "—";
+  put("nav-gain", figure(gain, "m"));
+  put("nav-alt", figure(altVal, "m"));
+  put("nav-speed", figure(speed != null ? fmtKm(speed * 3.6) : null, "km/h"));
   const daylightMin = daylightRemainingMin(lat, lon, new Date(now));
   document.getElementById("nav-daylight").textContent =
     daylightMin == null ? "0 min" : daylightMin >= 60 ? fmtDuration(daylightMin / 60) : `${daylightMin} min`;
@@ -954,6 +956,7 @@ export function setPrimal(on) {
   nav.primal = on;
   document.getElementById("primal-hud").classList.toggle("hidden", !on);
   document.body.classList.toggle("primal-active", on);
+  if (on) openOverlay("primal", () => setPrimal(false)); else closeOverlay("primal");
   nav.marker?.getElement().classList.toggle("is-ping", on);
 
   if (on) {
@@ -973,9 +976,8 @@ export function setPrimal(on) {
     if (nav.lastPos) view.center = [nav.lastPos.lon, nav.lastPos.lat];
     map.jumpTo(view);
 
-    // 3. Session de mesure + premier point tout de suite.
+    // 3. Premier point tout de suite.
     nav.primalSince = Date.now();
-    nav.fixCount = 0;
     // Un relevé encore en vol au moment où l'on avait quitté le mode laisserait la garde
     // levée et la boucle morte au retour : on repart toujours d'une garde propre.
     nav.primalBusy = false;
@@ -1018,6 +1020,8 @@ export function stopNavigation() {
   document.querySelector("#nav-heading .compass-device-bar")?.classList.add("hidden");
   closeMarkSheet();   // avant `active = false` : la note en cours part en base
   nav.active = false;
+  sheet?.collapse();
+  closeOverlay("navigation");
   clearNavMarks();
   setLongPress(null); // la bulle de coordonnées retrouve l'appui long
   stopOffTimer();
@@ -1047,12 +1051,11 @@ function paintRec() {
   const paused = recPaused();
   const btn = document.getElementById("nav-pause");
   if (btn) {
-    btn.innerHTML = `${icon(paused ? "play" : "pause")}<span>${paused ? "Reprendre" : "Pause"}</span>`;
+    btn.textContent = paused ? "Reprendre" : "Pause";
     btn.setAttribute("aria-pressed", String(paused));
   }
   document.getElementById("nav-paused")?.classList.toggle("hidden", !paused);
-  const el = document.getElementById("nav-recorded");
-  if (el) el.textContent = `${fmtKm(recStats().km)} km`;
+  put("nav-recorded", figure(fmtKm(recStats().km), "km"));
 }
 
 function togglePause() {
@@ -1061,10 +1064,11 @@ function togglePause() {
   paintRec();
 }
 
-// Geste utilisateur « Terminer » : une session ne se perd pas sur un tap involontaire.
+// « Terminer » ou retour du téléphone : une session ne se perd pas sur un geste involontaire.
 function confirmStop() {
-  if (!confirm("Terminer la navigation ?")) return;
+  if (!confirm("Terminer la navigation ?")) return false;
   endOuting();
+  return true;
 }
 
 // Fin voulue par l'utilisateur (et elle seule) : la sortie passe à « terminée ».
@@ -1072,6 +1076,7 @@ export function endOuting() {
   const id = nav.outingId;
   const stats = recStats();
   stopNavigation();
+  restorePreview(); // le tracé suivi quitte la carte
   finishOuting(id, stats);
   // Le bilan s'ouvre après la réponse à « Je suis rentré » quand une veille est armée.
   offerReturned(() => openBilan(id), id);
@@ -1126,5 +1131,9 @@ export function initNav() {
   sheet = createSheet({
     panel: el, grip: document.getElementById("nav-sheet-grip"), handle: el.querySelector(".nav-peek"),
     peek: () => el.querySelector(".nav-actions"), enabled: () => true,
+    onChange(open) {
+      open ? openOverlay("chiffres", sheet.collapse) : closeOverlay("chiffres");
+      persistNav();
+    },
   });
 }

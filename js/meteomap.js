@@ -19,6 +19,7 @@ import {
   map, mapZoom, layersConfig, applyLayer, whenMapReady, fieldCanvas, setFieldHandler,
 } from "./map.js";
 import { fetchRetry } from "./net.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -396,9 +397,17 @@ function setStatus(text) {
 }
 
 // ---------- Ouverture / fermeture ----------
+// Referme la barre par le même chemin que le sélecteur de calques.
+function closeField() {
+  if (!active) return;
+  layersConfig[active].on = false;
+  applyLayer(active);
+}
+
 function onFieldToggle(name, on) {
   if (on) {
     active = name;
+    openOverlay("meteo", closeField, "dessus"); // le volet des calques, posé dessus, se ferme d'abord
     el("meteo-field").textContent = LABELS[name];
     el("meteo-bar").classList.remove("hidden");
     document.body.classList.add("meteo-on"); // la réglette prend la place de l'accueil
@@ -409,6 +418,7 @@ function onFieldToggle(name, on) {
     active = null;
     el("meteo-bar").classList.add("hidden");
     document.body.classList.remove("meteo-on");
+    closeOverlay("meteo");
   }
 }
 
@@ -416,11 +426,7 @@ export function initMeteoMap() {
   setFieldHandler(onFieldToggle);
 
   el("meteo-hour")?.addEventListener("input", (e) => setHour(Number(e.target.value)));
-  el("meteo-close")?.addEventListener("click", () => {
-    if (!active) return;
-    layersConfig[active].on = false;
-    applyLayer(active); // referme la barre par le même chemin que le sélecteur de calques
-  });
+  el("meteo-close")?.addEventListener("click", closeField);
 
   // Nouvelle zone → nouvelle grille, mais seulement quand la carte s'est arrêtée.
   map.on("moveend", () => {

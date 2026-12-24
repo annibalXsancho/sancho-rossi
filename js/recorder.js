@@ -1,11 +1,11 @@
 // Sancho Rossi — enregistrement de la trace pendant la navigation, et son dessin sur la carte
-// (bleu, distinct du tracé prévu). Le filtrage est dans rectrace.js, l'écriture dans recstore.js.
+// (noir liseré blanc : ce qui est fait ; le magenta, ce qui reste à faire). Le filtrage est dans rectrace.js, l'écriture dans recstore.js.
 import { createFilter, segmentsOf, traceStats } from "./rectrace.js";
 import { putPoint, loadPoints } from "./recstore.js";
 import { map, whenMapReady, drawTrack } from "./map.js";
 import { toast } from "./toast.js";
 
-export const REC_COLOR = "#1565d8";
+export const REC_COLOR = "#0a0a0a";
 
 let oid = null;
 let points = [];

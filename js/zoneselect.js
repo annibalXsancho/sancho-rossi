@@ -6,6 +6,7 @@
 // 21/07 : rectangle ajustable plutôt que « toute la vue » seule.
 import { map } from "./map.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
+import { isPhone } from "./sheet.js";
 
 let active = false;
 
@@ -71,19 +72,29 @@ export function selectZone() {
 
     // Boîte en coordonnées écran (px, relatives à #view-carte). Init : retrait ~12 % des
     // bords → se lit « la vue courante, ajustable ».
-    const r0 = host.getBoundingClientRect();
-    const insetX = Math.round(r0.width * 0.12), insetY = Math.round(r0.height * 0.16);
-    // La zone s'arrête au-dessus de la barre du bas : ses poignées restent visibles.
+    // Au téléphone, la barre prend toute la largeur : la zone s'arrête au-dessus de son fondu ;
+    // à l'horizontale elle est à gauche, la zone à côté. Sur ordinateur elle est au centre : les
+    // coins peuvent descendre de part et d'autre.
     const bar = overlay.querySelector(".zone-bar");
-    const floor = () => bar.offsetTop - 36;
-    const geo = { left: insetX, top: insetY, right: r0.width - insetX, bottom: Math.min(r0.height - insetY, floor()) };
+    const floor = () => (isPhone() ? bar.offsetTop - 68 : host.clientHeight - 24);
+    const geo = {};
+    let width;
+    function reset() {
+      const { clientWidth: w, clientHeight: h } = host;
+      const insetX = Math.round(w * 0.12), insetY = Math.round(h * 0.16);
+      const beside = !isPhone() && bar.offsetLeft < 40;
+      const low = isPhone() ? floor() : beside ? h : Math.max(bar.offsetTop - 24, h * 0.7);
+      Object.assign(geo, { left: beside ? bar.offsetLeft + bar.offsetWidth + 32 : insetX, top: insetY, right: w - insetX, bottom: Math.min(h - insetY, low) });
+      width = w;
+      apply();
+    }
     function apply() {
       box.style.left = `${geo.left}px`;
       box.style.top = `${geo.top}px`;
       box.style.width = `${geo.right - geo.left}px`;
       box.style.height = `${geo.bottom - geo.top}px`;
     }
-    apply();
+    reset();
 
     // Redimensionnement par coin. Le pointer est capturé par la poignée (au-dessus de tout,
     // pointer-events:auto) → la carte ne panne pas pendant le geste.
@@ -114,14 +125,10 @@ export function selectZone() {
       });
     });
 
-    // Rotation d'écran / redimensionnement : on garde la boîte dans le cadre.
+    // Téléphone tourné : autre carte, le cadre repart du départ. Fenêtre raccourcie : il y reste.
     function clampToView() {
-      const b = host.getBoundingClientRect();
-      geo.right = Math.min(geo.right, b.width);
       geo.bottom = Math.min(geo.bottom, floor());
-      geo.left = Math.max(0, Math.min(geo.left, geo.right - MIN));
-      geo.top = Math.max(0, Math.min(geo.top, geo.bottom - MIN));
-      apply();
+      if (host.clientWidth !== width || geo.bottom - geo.top < MIN) reset(); else apply();
     }
 
     function close(result) {
