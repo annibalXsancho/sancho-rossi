@@ -277,6 +277,8 @@ function setFilter(key) {
 function selectStop(stop, { fly = true } = {}) {
   state.stop = { ...stop };
   openOverlay("gare", backToHome); // le retour revient à la liste
+  clearTimeout(state.timer);
+  state.searchCtrl?.abort();
   state.suggestions = [];
   renderSuggest();
   const input = el("train-search");
@@ -314,6 +316,7 @@ function initSearch() {
   const input = el("train-search");
   const box = el("train-suggest");
   if (!input || !box) return;
+  let asked = ""; // le texte auquel répondent les suggestions
 
   input.addEventListener("input", () => {
     const q = input.value.trim();
@@ -332,6 +335,7 @@ function initSearch() {
       try {
         const center = map.getCenter();
         state.suggestions = await searchStops(q, { signal: c.signal, near: [center.lat, center.lng] });
+        asked = q;
         renderSuggest();
         if (!state.suggestions.length) {
           box.innerHTML = `<div class="geo-empty">Aucun arrêt « ${escapeHtml(q)} ».</div>`;
@@ -352,11 +356,16 @@ function initSearch() {
     if (e.key !== "Enter") return;
     e.preventDefault();
     const q = input.value.trim();
-    if (state.suggestions[0]) { selectStop(state.suggestions[0]); return; }
     if (q.length < MIN_CHARS) return;
+    if (asked === q && state.suggestions[0]) { selectStop(state.suggestions[0]); return; }
+    clearTimeout(state.timer);
+    state.searchCtrl?.abort();
+    const c = (state.searchCtrl = new AbortController());
     try {
       const center = map.getCenter();
-      state.suggestions = await searchStops(q, { near: [center.lat, center.lng] });
+      state.suggestions = await searchStops(q, { signal: c.signal, near: [center.lat, center.lng] });
+      if (c.signal.aborted) return;
+      asked = q;
       renderSuggest();
       if (state.suggestions[0]) selectStop(state.suggestions[0]);
     } catch { /* la liste affiche déjà l'échec */ }

@@ -26,8 +26,10 @@ sommets, import de photos et de plans, textes épurés.
 
 **Corrections du 24/12/2026** (essayées au doigt dans Chromium, téléphone debout et couché) :
 - « Créer » ne dépend plus du serveur : tracé en moins d'une seconde, hors réseau dans une zone déjà vue ;
-  chiffres, annuler et enregistrer toujours visibles ; recherche de lieu lisible clavier ouvert ;
-  double toucher = zoom ; « Boucle », recalage GPX et liens de partage utilisent le même calcul.
+  chiffres, annuler et enregistrer toujours visibles ; double toucher = zoom ; « Boucle », recalage GPX
+  et liens de partage utilisent le même calcul.
+- Recherche de lieu : lisible clavier ouvert, lieux proches d'abord, commune affichée sous le nom, touche
+  Entrée du clavier prise en compte (gares comprises).
 - Le retour du téléphone ferme l'écran ouvert, il ne quitte plus l'appli ; rafraîchir ramène au même
   endroit, volet et brouillon compris (Créer, Boucle, Trains, aperçu, lieu, Calques, Filtres, Urgence).
 - Rien ne se couvre : aperçu, liste des gares, « Urgence · 112 », point touché en bas de carte.
