@@ -153,6 +153,52 @@ async function buildLevel(lat, lon, radiusM, finest) {
   return { level: makeLevel(z, x0, x1, y0, y1, grids), tiles: grids.size, z };
 }
 
+// ---------- Altitudes le long d'un tracé ----------
+const STEP_M = 25;  // une mesure tous les 25 m, la finesse du modèle
+const SPREAD = 3;   // lissée sur ± 75 m : le bruit du relief gonflerait le dénivelé
+
+/** Altitudes d'un tracé [[lat, lon]…], une par point. null si une partie du relief manque. */
+export async function elevationsAlong(track) {
+  const z = ZOOMS[0], grids = new Map(), xs = [], ys = [];
+  await Promise.all([...new Set(track.map(([lat, lon]) => {
+    const x = Math.floor(lonToTileX(lon, z)), y = Math.floor(latToTileY(lat, z));
+    xs.push(x);
+    ys.push(y);
+    return `${x}/${y}`;
+  }))].map(async (id) => {
+    const [x, y] = id.split("/").map(Number), grid = await loadTile(z, x, y);
+    if (grid) grids.set(id, grid);
+    else mem.delete(`${z}/${id}`); // coupure passagère : on redemandera
+  }));
+  const level = makeLevel(z, Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys), grids);
+
+  const at = [0], raw = []; // abscisse de chaque point (m) ; altitude tous les 25 m
+  let next = 0;
+  for (let i = 0; i < track.length; i++) {
+    const [lat, lon] = track[i], [la, lo] = track[i - 1] || track[i];
+    const len = Math.hypot(lat - la, (lon - lo) * Math.cos((lat * Math.PI) / 180)) * 111320;
+    if (i) at.push(at[i - 1] + len);
+    for (; next <= at[i]; next += STEP_M) {
+      const t = len ? 1 - (at[i] - next) / len : 0;
+      raw.push(level.at(la + t * (lat - la), lo + t * (lon - lo)));
+    }
+  }
+  const [lat, lon] = track[track.length - 1];
+  raw.push(level.at(lat, lon));
+  if (raw.some((e) => e == null)) return null;
+
+  const smooth = raw.map((_, i) => {
+    const w = Math.min(SPREAD, i, raw.length - 1 - i);
+    let sum = 0, weight = 0;
+    for (let k = -w; k <= w; k++) { const g = w + 1 - Math.abs(k); sum += raw[i + k] * g; weight += g; }
+    return sum / weight;
+  });
+  return at.map((m) => {
+    const i = Math.min(raw.length - 2, Math.floor(m / STEP_M)), t = Math.min(1, m / STEP_M - i);
+    return Math.round((smooth[i] + (smooth[i + 1] - smooth[i]) * t) * 10) / 10;
+  });
+}
+
 /**
  * Charge de quoi interroger l'altitude autour d'un point : une nappe FINE pour le relief
  * proche (celui qui masque le soleil de peu mais souvent) et une nappe LARGE pour les

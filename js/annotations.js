@@ -23,6 +23,31 @@ export const annotKind = (k) => ANNOT_KINDS[k] || ANNOT_KINDS.note;
 // d'eau à 400 m du sentier reste une information), mais sans km ni marque de profil.
 export const ANNOT_NEAR_M = 250;
 
+/**
+ * Où tombe chaque point de passage [lat, lon] sur le tracé : un rang par point, dans l'ordre de
+ * parcours — une boucle ou un aller-retour repasse au même endroit, le plus proche ne suffit pas.
+ */
+export function pointIndexes(track, points) {
+  const kx = Math.cos((track[0][0] * Math.PI) / 180);
+  const d2 = (p, la, lo) => (p[0] - la) ** 2 + ((p[1] - lo) * kx) ** 2;
+  // best[i] : coût le plus bas pour situer les points vus jusqu'ici sans dépasser i.
+  let best = track.map(() => 0);
+  const from = points.map(([la, lo]) => {
+    const at = [];
+    let low = Infinity, i0 = 0;
+    best = best.map((cost, i) => {
+      const c = cost + d2(track[i], la, lo);
+      if (c < low) { low = c; i0 = i; }
+      at.push(i0);
+      return low;
+    });
+    return at;
+  });
+  const index = [];
+  for (let k = points.length - 1, i = track.length - 1; k >= 0; k--) index[k] = i = from[k][i];
+  return index;
+}
+
 // Fabrique un localisateur « où suis-je le long du tracé ? » : renvoie une fonction
 // (lat, lon) → { km, offM, index }. Le cumul est recalé sur la distance annoncée,
 // même correction que profile.js (le cumul d'un échantillon coupe les virages).

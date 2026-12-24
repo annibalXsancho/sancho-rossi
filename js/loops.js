@@ -1,19 +1,22 @@
 // Sancho Rossi — générateur de boucles à la demande (rando clef en main)
 // Départ = ancre de l'utilisateur (village / route / là où est laissée la moto) et
 // point SUR la boucle, jamais le centre : la boucle S'OUVRE dans une direction puis
-// revient au départ (pas d'encerclement ni d'aller-retour radial). On charge le réseau
-// de sentiers autour du départ (Overpass), on AIMANTE les waypoints sur de vrais nœuds,
-// puis on route en boucle par BRouter (hiking-mountain, altitudes en 3ᵉ coord). On
-// génère plusieurs DIRECTIONS et on garde celle qui retrace le moins en visant la distance.
-import { haversineKm, state } from "./state.js";
+// revient au départ (pas d'encerclement ni d'aller-retour radial). Le tour suit les sentiers
+// (routing.js, calcul sur l'appareil) : on essaie plusieurs DIRECTIONS et on garde celle qui
+// repasse le moins sur ses pas en visant la distance.
+import { haversineKm, trackDistanceKm, state } from "./state.js";
 import { map, addMarker, drawTrack, domMarker, makeIcon, fitBoundsL, circlePolygon } from "./map.js";
 import { renderAll, selectTrail } from "./trails.js";
 import { closeDetail } from "./detail.js";
 import { saveTraces } from "./storage.js";
-import { brouterRoute } from "./brouter.js";
+import { trailRoute, preload } from "./routing.js";
+import { elevationsAlong } from "./dem.js";
 import { computeGain, computeLoss, hikeHours, fmtDuration } from "./metrics.js";
-import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
+
+const DIRECTIONS = 8;  // sorties essayées autour du départ
+const ADJUSTMENTS = 3; // reprises pour tomber sur la distance demandée
 
 const loops = {
   active: false,
@@ -21,10 +24,8 @@ const loops = {
   targetKm: 12,
   baseAngle: 0,       // orientation de l'anneau (tournée par « Autre proposition »)
   busy: false,
+  run: 0,             // numéro du calcul en cours : fermé entre-temps, son résultat est ignoré
   routed: null,       // dernière boucle retenue { track, eles, distance, retrace }
-  nodes: null,        // nœuds de sentier autour du départ (cache Overpass)
-  nodesKey: null,
-  nodesPromise: null, // chargement en cours/terminé (préchauffé dès le ping)
   trackLine: null,    // poignée du tracé de la boucle (map.js)
   startMarker: null,
 };
@@ -54,92 +55,24 @@ function loopWaypoints(start, rKm, n, heading) {
   return pts;
 }
 
-// ---------- Réseau de sentiers (Overpass) : nœuds sur lesquels aimanter ----------
-// On COURSE les deux miroirs Overpass (le plus rapide gagne) avec un plafond de 12 s :
-// overpass-api.de est souvent lent/429, kumi plus fiable — attendre l'un puis l'autre en
-// série faisait « pendre » la génération ~40 s (cause du ressenti « ça bug »).
-function raceOverpass(q) {
-  const hit = async (url) => {
-    const res = await fetchRetry(url, {
-      method: "POST",
-      body: "data=" + encodeURIComponent(q),
-      timeout: 12000,
-      retries: 1,
-    });
-    if (!res.ok) throw new Error(String(res.status));
-    const data = await res.json();
-    const nodes = [];
-    for (const el of data.elements || []) {
-      if (el.geometry) for (const g of el.geometry) nodes.push([g.lat, g.lon]);
-    }
-    if (!nodes.length) throw new Error("empty");
-    return nodes;
-  };
-  return Promise.any([
-    hit("https://overpass.kumi.systems/api/interpreter"),
-    hit("https://overpass-api.de/api/interpreter"),
-  ]);
-}
-
-// Lance (ou réutilise) le chargement des nœuds de sentier autour du départ. Appelé dès
-// le ping (préchauffage) : les sentiers sont ainsi prêts quand l'utilisateur clique Génère.
-// En cas d'échec on résout à [] (repli sur l'anneau géométrique), sans jamais bloquer.
-function startNodes(start, target) {
-  const key = `${start.lat.toFixed(3)},${start.lon.toFixed(3)}/${Math.round(target)}`;
-  if (loops.nodesKey === key && loops.nodesPromise) return loops.nodesPromise;
-  loops.nodesKey = key;
-  // La boucle est décalée dans une direction : son bord lointain atteint ~2·r depuis le
-  // départ. On élargit donc le rayon de lecture pour couvrir la moitié éloignée.
-  const radiusM = Math.round(Math.max(target / 6 * 2.2, 1.5) * 1000);
-  const q =
-    `[out:json][timeout:20];` +
-    `way["highway"~"^(path|track|footway|bridleway|steps|cycleway)$"]` +
-    `(around:${radiusM},${start.lat},${start.lon});out geom;`;
-  loops.nodesPromise = raceOverpass(q)
-    .then((nodes) => { loops.nodes = nodes; return nodes; })
-    .catch(() => { loops.nodes = []; return []; });
-  return loops.nodesPromise;
-}
-
-function nearestNode(pt, nodes) {
-  let best = null, bd = Infinity;
-  for (const n of nodes) {
-    const d = haversineKm(pt, n);
-    if (d < bd) { bd = d; best = n; }
-  }
-  return best;
-}
-
-// Aimante les waypoints sur des nœuds de sentier distincts ; garde le point
-// géométrique si aucun sentier n'est assez proche (zone sans réseau).
-function snapWaypoints(ring, nodes) {
-  if (!nodes.length) return ring;
+// ---------- Le tour, par les sentiers ----------
+// Un point de l'anneau tombe souvent au fond d'une impasse : l'aller-retour pour l'atteindre
+// n'apporte rien, on le coupe.
+function withoutSpurs(track) {
   const out = [];
-  const used = new Set();
-  for (const p of ring) {
-    const n = nearestNode(p, nodes);
-    // trop loin d'un sentier (> 1,2 km) : on garde le point brut plutôt qu'un grand détour
-    if (!n || haversineKm(p, n) > 1.2) { out.push(p); continue; }
-    const k = `${n[0].toFixed(5)},${n[1].toFixed(5)}`;
-    if (used.has(k)) continue; // évite deux waypoints sur le même nœud
-    used.add(k);
-    out.push(n);
+  for (const p of track) {
+    const back = out[out.length - 2];
+    if (back && Math.abs(back[0] - p[0]) + Math.abs(back[1] - p[1]) < 5e-6) out.pop();
+    else out.push(p);
   }
   return out;
 }
 
-// ---------- Routage BRouter (boucle en un seul appel) ----------
-// Le client est mutualisé (js/brouter.js). Deux garde-fous restent SPÉCIFIQUES à la
-// boucle et ne remontent pas dans le module commun : au moins 3 points de passage
-// (une boucle n'est pas un A→B) et le rejet des boucles dégénérées (< 4 points de
-// tracé), qui trahissent un anneau écrasé plutôt qu'un vrai tour.
-async function brouterLoop(waypoints) {
-  if (waypoints.filter((p, i) => i === 0 || haversineKm(p, waypoints[i - 1]) > 0.03).length < 3) {
-    throw new Error("waypoints insuffisants");
-  }
-  const r = await brouterRoute(waypoints, { timeout: 15000 });
-  if (r.track.length < 4) throw new Error("BRouter : boucle dégénérée");
-  return { ...r, retrace: retraceFraction(r.track) };
+async function loopThrough(points) {
+  const { track: raw, distance, offKm } = await trailRoute(points, { local: true });
+  if (offKm > 0.05 * distance) return null; // un bout sans sentier : pas une boucle à proposer
+  const track = withoutSpurs(raw);
+  return track.length < 4 ? null : { track, distance: trackDistanceKm(track), retrace: retraceFraction(track) };
 }
 
 // Fraction du tracé retracée : on ré-échantillonne à ~50 m (sinon la densité des
@@ -167,39 +100,34 @@ function score(routed, target) {
   return Math.abs(routed.distance - target) / target + routed.retrace * 1.6;
 }
 
-// Génère une boucle qui part du départ (l'ancre), fait ~la distance demandée et y
-// revient, en minimisant l'aller-retour :
-//  1) un appel de calibration cale le rayon de l'anneau sur la longueur RÉELLE (en
-//     montagne les sentiers serpentent, et le facteur varie — on ajuste sur BRouter) ;
-//  2) plusieurs orientations sont routées EN PARALLÈLE (rapide) et on garde celle qui
-//     revient le plus proprement au point de départ (le moins retracée).
+// Génère une boucle qui part du départ (l'ancre), fait ~la distance demandée et y revient :
+// dans chaque direction, l'anneau est agrandi ou réduit jusqu'à la bonne longueur (en montagne
+// les sentiers serpentent, le rapport varie d'un versant à l'autre), puis on garde le tour qui
+// repasse le moins sur ses pas.
 async function generateLoop() {
-  const start = loops.start;
-  const target = loops.targetKm;
-  const nodes = await startNodes(start, target); // préchauffé au ping : souvent déjà prêt
+  const { start, targetKm: target } = loops;
   const n = target < 10 ? 4 : 5;
   const anchor = [start.lat, start.lon];
-  const routeAt = async (rKm, angle) => {
-    try { return await brouterLoop([anchor, ...snapWaypoints(loopWaypoints(start, rKm, n, angle), nodes), anchor]); }
-    catch { return null; } // candidat perdu (BRouter lent/429) : ignoré
-  };
+  const found = [];
+  let failure = null;
+  for (let d = 0; d < DIRECTIONS; d++) {
+    const heading = loops.baseAngle + (d * 2 * Math.PI) / DIRECTIONS;
+    let r = target / 8;
+    for (let i = 0; i < ADJUSTMENTS; i++) {
+      const loop = await loopThrough([anchor, ...loopWaypoints(start, r, n, heading), anchor])
+        .catch((err) => { failure = err; return null; });
+      if (!loop) break;
+      found.push(loop);
+      if (Math.abs(loop.distance - target) < 0.08 * target) break;
+      r = Math.max(0.2, Math.min(r * (target / loop.distance), target / 2.5));
+    }
+    if (failure && !found.length) throw Object.assign(failure, { network: true });
+  }
+  if (!found.length) throw new Error("aucune boucle");
 
-  // 1) Calibration du rayon sur la distance réelle mesurée.
-  let r = target / 8;
-  const base = await routeAt(r, loops.baseAngle);
-  if (base) r = Math.max(0.3, Math.min(r * (target / base.distance), target / 2.5));
-
-  // 2) Quatre directions de sortie en parallèle au rayon calibré.
-  const offs = [0, (2 * Math.PI) / 5, (4 * Math.PI) / 5, (6 * Math.PI) / 5];
-  const batch = await Promise.all(offs.map((o) => routeAt(r, loops.baseAngle + o)));
-  const candidates = [base, ...batch].filter(Boolean);
-  if (!candidates.length) throw new Error("Aucune boucle routable depuis ce départ.");
-
-  // Parmi les candidats dans la tolérance de distance, on prend le moins « aller-retour ».
-  const inTol = candidates.filter((c) => Math.abs(c.distance - target) / target <= 0.25);
-  const pool = inTol.length ? inTol : candidates;
-  pool.sort((a, b) => a.retrace - b.retrace || score(a, target) - score(b, target));
-  return pool[0];
+  const inTol = found.filter((c) => Math.abs(c.distance - target) / target <= 0.2);
+  const best = (inTol.length ? inTol : found).sort((a, b) => score(a, target) - score(b, target))[0];
+  return { ...best, eles: await elevationsAlong(best.track).catch(() => null) };
 }
 
 // ---------- Rendu carte ----------
@@ -244,7 +172,7 @@ function drawLoop(routed) {
   const bar = document.getElementById("loops-bar");
   const mobile = window.innerWidth < 700;
   const padding = mobile
-    ? { top: 90, left: 30, bottom: (bar?.offsetHeight || 0) + 30, right: 30 }
+    ? { top: 60, left: 30, bottom: (bar?.offsetHeight || 0) + 30, right: 72 } // à droite, les boutons
     : { top: 40, left: (bar?.offsetWidth || 360) + 40, bottom: 50, right: 50 };
   fitBoundsL(loops.trackLine.getBounds(), { padding, maxZoom: 15 });
 }
@@ -280,7 +208,7 @@ function renderResult() {
 function setBusy(on, msg) {
   loops.busy = on;
   el("loops-generate").disabled = on;
-  el("loops-generate").textContent = on ? "routage…" : "Générer";
+  el("loops-generate").textContent = on ? "Calcul…" : "Générer";
   ["loops-another", "loops-save"].forEach((id) => { const b = el(id); if (b) b.disabled = on; });
   const status = el("loops-status");
   status.textContent = msg || "";
@@ -293,10 +221,12 @@ async function runGeneration() {
   const target = Number(el("loops-target").value);
   if (!(target >= 2)) { toast("Distance minimale : 2 km.", { type: "error" }); return; }
   loops.targetKm = target;
-  setBusy(true, "Calcul…");
+  const run = ++loops.run;
+  setBusy(true);
   drawGhost(true);
   try {
     const routed = await generateLoop();
+    if (run !== loops.run) return; // volet fermé pendant le calcul
     loops.routed = routed;
     drawGhost(false);
     drawLoop(routed);
@@ -307,10 +237,11 @@ async function runGeneration() {
     if (routed.retrace > 0.3) notes.push("allers-retours");
     setBusy(false, notes.length ? "Attention : " + notes.join(" · ") : "");
   } catch (e) {
+    if (run !== loops.run) return;
     drawGhost(false);
     loops.routed = null;
     renderResult();
-    setBusy(false, "Aucune boucle trouvée ici.");
+    setBusy(false, e.network ? "Sans réseau : boucle non calculée." : "Aucune boucle trouvée ici.");
   }
 }
 
@@ -318,18 +249,13 @@ export function setStart(latlng) {
   loops.start = { lat: latlng.lat, lon: latlng.lng };
   loops.baseAngle = Math.random() * Math.PI * 2;
   loops.routed = null;
-  loops.nodes = null;
-  loops.nodesKey = null;
-  loops.nodesPromise = null;
   loops.trackLine?.remove();
   loops.trackLine = null;
   drawStart();
   drawGhost(true);
   renderStartLabel();
   renderResult();
-  // Préchauffage : on charge les sentiers tout de suite (le plus souvent prêts quand
-  // l'utilisateur clique « Génère »), sans bloquer.
-  startNodes(loops.start, Number(el("loops-target")?.value) || loops.targetKm);
+  preload([loops.start.lat, loops.start.lon]);
 }
 
 function saveLoop() {
@@ -364,7 +290,7 @@ function saveLoop() {
     description:
       `Boucle générée le ${new Date().toLocaleDateString("fr-FR")}, ${dist} km` +
       (gain != null ? ` · ${gain} m D+` : "") +
-      `, aimantée sur les sentiers (BRouter, profil rando-montagne).`,
+      `, suivant les sentiers.`,
     eau: "—",
     bivouacSpot: "—",
     periode: "—",
@@ -379,8 +305,37 @@ function saveLoop() {
   selectTrail(trail.id);
 }
 
+function enterLoops() {
+  closeDetail();
+  loops.active = true;
+  document.body.classList.add("loops-active"); // masque les résultats : la carte reste visible
+  el("loops-bar").classList.remove("hidden");
+  el("sheet-loops").classList.add("active");
+  openOverlay("boucle", exitLoops);
+  renderStartLabel();
+  renderResult();
+  setBusy(false, "");
+}
+
+// Rester où l'on était (session.js) : même départ, même distance, même boucle.
+export function loopsState() {
+  const { active, start, targetKm, baseAngle, routed } = loops;
+  return active ? { start, targetKm, baseAngle, routed } : null;
+}
+
+export function resumeLoops(kept) {
+  Object.assign(loops, kept);
+  el("loops-target").value = loops.targetKm;
+  enterLoops();
+  if (!loops.start) return;
+  if (loops.routed) drawLoop(loops.routed);
+  else { drawStart(); drawGhost(true); }
+}
+
 function exitLoops() {
+  if (!loops.active) return;
   loops.active = false;
+  loops.run++;
   loops.start = null;
   loops.routed = null;
   loops.busy = false;
@@ -389,26 +344,14 @@ function exitLoops() {
   loops.startMarker?.remove();
   loops.startMarker = null;
   clearGhost();
-  loops.nodes = null;
-  loops.nodesKey = null;
-  loops.nodesPromise = null;
   document.body.classList.remove("loops-active");
   el("loops-bar").classList.add("hidden");
   el("sheet-loops").classList.remove("active");
+  closeOverlay("boucle");
 }
 
 export function initLoops() {
-  el("sheet-loops").addEventListener("click", () => {
-    if (loops.active) { exitLoops(); return; }
-    closeDetail();
-    loops.active = true;
-    document.body.classList.add("loops-active"); // masque les résultats : la carte reste visible
-    el("loops-bar").classList.remove("hidden");
-    el("sheet-loops").classList.add("active");
-    renderStartLabel();
-    renderResult();
-    setBusy(false, "");
-  });
+  el("sheet-loops").addEventListener("click", () => (loops.active ? exitLoops() : enterLoops()));
 
   el("loops-target").addEventListener("input", (e) => {
     loops.targetKm = e.target.value ? Number(e.target.value) : loops.targetKm;

@@ -17,6 +17,7 @@ import { renderDetail } from "./detail.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { savePos } from "./security.js";
 import { openCompassView, initCompassView } from "./compassview.js";
+import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 
 // ---------- Description des calques (source unique) ----------
 // Une entrée décrit tout ce qu'un calque a besoin d'exposer : URL modèle, sous-domaines,
@@ -473,7 +474,9 @@ export function whenMapReady(fn) {
   if (styleReady) fn();
   else pending.push(fn);
 }
-map.on("load", () => {
+// « style.load » et non « load » : ce dernier attend toutes les tuiles. Avec peu de réseau, le
+// tracé et les repères n'apparaissaient qu'après elles.
+map.once("style.load", () => {
   styleReady = true;
   pending.splice(0).forEach((fn) => fn());
 });
@@ -522,6 +525,14 @@ export function flyToL(lat, lon, zoom, opts = {}) {
     ...(zoom != null ? { zoom: zoom - ZOOM_OFFSET } : {}),
     ...opts,
   });
+}
+
+/** Un volet qui s'ouvre recouvre-t-il ce point ? La carte glisse juste assez pour le montrer. */
+export function revealPoint([lat, lon], panel) {
+  const box = map.getContainer().getBoundingClientRect(), p = panel.getBoundingClientRect();
+  const { x, y } = map.project([lon, lat]);
+  const under = y + 40 - (p.top - box.top);
+  if (under > 0 && x > p.left - box.left && x < p.right - box.left) map.panBy([0, under], { duration: 300 });
 }
 
 // Zoom projet le plus serré qui contient la bbox — remplace getBoundsZoom de Leaflet.
@@ -1104,7 +1115,7 @@ async function refreshPoi(kind) {
       // Planificateur ouvert : un point d'intérêt cliqué devient un point de passage
       // (ou un repère nommé d'après le POI, si le mode annotation est armé)
       marker.getElement().addEventListener("click", (ev) => {
-        if (!planner.active) return;
+        if (!planner.active || inNav()) return;
         ev.stopPropagation();
         marker.getPopup()?.remove();
         plannerMapClick({ lat, lng: lon }, def.label(tags));
@@ -1118,6 +1129,8 @@ async function refreshPoi(kind) {
     st.loading = false;
   }
 }
+
+const inNav = () => document.body.classList.contains("nav-active");
 
 // ---- Marqueurs de tracés + survol ----
 export const markers = new Map();
@@ -1200,6 +1213,7 @@ export function addMarker(trail) {
   el.addEventListener("click", (ev) => {
     // Sans cela le clic atteindrait la carte, qui poserait un point de passage en plus.
     ev.stopPropagation();
+    if (inNav()) return; // on suit un tracé : en ouvrir un autre n'a pas de sens ici
     hideHoverCard();
     hoverTrack?.remove();
     hoverTrack = null;
@@ -1207,7 +1221,10 @@ export function addMarker(trail) {
       plannerMapClick({ lat: trail.center[0], lng: trail.center[1] }, trail.name);
       return;
     }
+    if (loops.active) { setLoopStart({ lat: trail.center[0], lng: trail.center[1] }); return; }
     showPreview(trail);
+    const card = document.getElementById("trail-preview");
+    if (!card.classList.contains("anchored")) revealPoint(trail.center, card);
   });
 
   markers.set(trail.id, marker);
@@ -1218,16 +1235,23 @@ const accessCache = new Map();
 
 let previewTrail = null;
 
-export function hidePreview() {
+/** Plus rien n'est choisi sur la carte : ni aperçu, ni tracé. */
+export function clearSelection() {
   previewTrail = null;
   document.getElementById("trail-preview").classList.add("hidden");
+  closeOverlay("apercu");
+  state.selectedId = null;
+  clearActiveTrack();
+  renderList();
 }
+const closePreview = () => { if (previewTrail) clearSelection(); };
+export const getPreviewId = () => previewTrail?.id;
 
 // Ancre la carte de prévisualisation juste à côté du marqueur cliqué (desktop).
 // Sur mobile (≤700 px) on garde la bottom-sheet définie en CSS.
 function positionPreview(trail) {
   const el = document.getElementById("trail-preview");
-  if (window.innerWidth < 700) {
+  if (window.innerWidth <= 700) {
     el.classList.remove("anchored", "preview-below");
     el.style.left = el.style.top = el.style.bottom = "";
     return;
@@ -1239,7 +1263,9 @@ function positionPreview(trail) {
   const w = el.offsetWidth || 320;
   const h = el.offsetHeight || 200;
   const gap = 16;
-  const left = Math.max(8, Math.min(pt.x - w / 2, size.x - w - 8));
+  const side = document.getElementById("results-panel"); // à droite du volet, pas dessus
+  const min = side.classList.contains("collapsed") ? 8 : side.offsetLeft + side.offsetWidth + 36;
+  const left = Math.max(min, Math.min(pt.x - w / 2, size.x - w - 8));
   let top = pt.y - h - gap;              // au-dessus du point par défaut
   const below = top < 8;
   if (below) top = pt.y + gap;           // pas la place au-dessus → en dessous
@@ -1303,6 +1329,7 @@ export function showPreview(trail) {
   }
   const previewEl = document.getElementById("trail-preview");
   previewEl.classList.remove("hidden");
+  openOverlay("apercu", closePreview);
   previewTrail = trail;
   positionPreview(trail);
 }
@@ -1554,6 +1581,12 @@ export function set3D(on) {
   btn?.setAttribute("aria-pressed", on ? "true" : "false");
 }
 
+/** Sélecteur de calques, ouvert depuis la carte comme depuis la navigation. Sans argument : bascule. */
+export function toggleLayers(on = !overlayOpen("calques")) {
+  document.getElementById("layers-panel").classList.toggle("hidden", !on);
+  if (on) openOverlay("calques", () => toggleLayers(false)); else closeOverlay("calques");
+}
+
 export function initMap() {
   // Pas de NavigationControl : les boutons +/− sont retirés (pincement / molette suffisent) ;
   // la boussole a son propre bouton (#btn-compass). Seule l'attribution OSM reste (obligatoire).
@@ -1568,7 +1601,6 @@ export function initMap() {
   document.getElementById("btn-3d")?.addEventListener("click", () => set3D(!terrain3d));
 
   const layersControl = document.getElementById("layers-control");
-  const layersPanel = document.getElementById("layers-panel");
   // Le panneau est généré AVANT le câblage ci-dessous, qui interroge le DOM qu'il produit.
   buildLayersPanel(document.getElementById("lp-groups"));
   // Équivalent de L.DomEvent.disableClickPropagation : la pile de contrôles est du DOM
@@ -1577,10 +1609,8 @@ export function initMap() {
     layersControl.addEventListener(ev, (e) => e.stopPropagation())
   );
 
-  document.getElementById("layers-toggle").addEventListener("click", () =>
-    layersPanel.classList.toggle("hidden")
-  );
-  layersPanel.querySelector(".layers-close").addEventListener("click", () => layersPanel.classList.add("hidden"));
+  document.getElementById("layers-toggle").addEventListener("click", () => toggleLayers());
+  document.querySelector("#layers-panel .layers-close").addEventListener("click", () => toggleLayers(false));
 
   // Cartes-aperçu (fonds) : le clic sur la vignette bascule le calque ; le curseur règle
   // l'opacité (isolé du clic pour ne pas re-basculer la carte). Sur-agrandissement inchangé.
@@ -1680,7 +1710,7 @@ export function initMap() {
         savePos(pos);
         if (loops.active) setLoopStart({ lat, lng: lon }); // « ma position » = départ de la boucle
       },
-      (err) => toast(`Position introuvable : ${err.message}`, { type: "error" }),
+      (err) => toast(err.code === 1 ? "Localisation non autorisée." : "Position introuvable.", { type: "error" }),
       { enableHighAccuracy: true, timeout: 15000 }
     );
   }
@@ -1688,28 +1718,24 @@ export function initMap() {
   document.getElementById("btn-locate").addEventListener("click", runLocate);
 
   // Clic sur la carte : point de passage si le planificateur est ouvert, départ de
-  // boucle si le générateur l'est, sinon referme les calques
+  // boucle si le générateur l'est
   map.on("click", (e) => {
+    // Les calques se referment au premier toucher, sans poser de point dessous.
+    if (overlayOpen("calques")) { toggleLayers(false); return; }
     // En navigation, un tap carte ne modifie ni brouillon ni boucle (masqués).
-    if (document.body.classList.contains("nav-active")) { layersPanel.classList.add("hidden"); return; }
+    if (inNav()) return;
     // Clic sur le canevas : le planificateur décide seul entre poser un point en bout de
     // course et INSÉRER sur le tracé (hit-test de la couche de tracé), d'où le passage de
     // l'événement entier — `e.point` sert au queryRenderedFeatures.
     if (planner.active) { plannerCanvasClick(e); return; }
-    if (loops.active) { setLoopStart(e.lngLat); return; }
-    layersPanel.classList.add("hidden");
+    if (loops.active) setLoopStart(e.lngLat);
   });
 
   // Clic droit (desktop) / appui long (mobile) : épingle le point pointé
   map.on("contextmenu", (e) => onLongPressPoint(e.lngLat));
   enableLongPress(onLongPressPoint);
 
-  document.getElementById("preview-close").addEventListener("click", () => {
-    hidePreview();
-    state.selectedId = null;
-    clearActiveTrack();
-    renderList();
-  });
+  document.getElementById("preview-close").addEventListener("click", clearSelection);
 
   document.getElementById("preview-open").addEventListener("click", () => {
     if (state.selectedId) renderDetail(state.selectedId);

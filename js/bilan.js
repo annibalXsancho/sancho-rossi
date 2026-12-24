@@ -11,7 +11,7 @@ import { toLatLngs, REC_COLOR } from "./recorder.js";
 import { buildRecordedGPX } from "./gpx.js";
 import { createFicheMap, drawTrackOn, TRACK_COLOR } from "./map.js";
 import { fmtDuration } from "./metrics.js";
-import { selfBack } from "./detail.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 import { toast } from "./toast.js";
 
 const PHOTO_MAX = 1600;
@@ -35,13 +35,13 @@ const dayLabel = (o) => {
 export const isBilanOpen = () => !!panel && !panel.classList.contains("hidden");
 export const getBilanId = () => (isBilanOpen() ? oid : null);
 
-export function closeBilan(fromPopstate = false) {
+export function closeBilan() {
   if (!isBilanOpen()) return;
   commitNote();
   panel.classList.add("hidden");
   freeResources();
   oid = null;
-  if (!fromPopstate && history.state?.srBilan) selfBack();
+  closeOverlay("bilan");
   renderPastOutings();
 }
 
@@ -129,10 +129,10 @@ export async function openBilan(id, { restore = false } = {}) {
     </div>`;
   panel.classList.remove("hidden");
   if (!restore) panel.scrollTop = 0;
-  if (!(restore && history.state?.srBilan)) history.pushState({ srBilan: true }, "");
+  openOverlay("bilan", closeBilan);
 
-  $("#bl-back").addEventListener("click", () => closeBilan());
-  $("#bl-done").addEventListener("click", () => closeBilan());
+  $("#bl-back").addEventListener("click", closeBilan);
+  $("#bl-done").addEventListener("click", closeBilan);
   $(".bl-feel").addEventListener("click", (e) => {
     const b = e.target.closest("[data-feel]");
     if (!b) return;
@@ -171,7 +171,7 @@ function drawMap(o, points) {
   const planned = o.track || [];
   if (!planned.length && !walked.length) { $("#bl-map").remove(); return; }
   const m = (miniMap = createFicheMap("bl-map", { attribution: true, layer: "topo" }));
-  m.on("load", () => {
+  m.once("style.load", () => {
     if (miniMap !== m) return;
     const lines = [];
     if (planned.length) lines.push(drawTrackOn(m, planned));

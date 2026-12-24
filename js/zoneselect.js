@@ -5,6 +5,7 @@
 // écran sont projetés en géo (`map.unproject`) → bbox {s,w,n,e}. Choix utilisateur du
 // 21/07 : rectangle ajustable plutôt que « toute la vue » seule.
 import { map } from "./map.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 let active = false;
 
@@ -72,16 +73,22 @@ export function selectZone() {
 
     // Boîte en coordonnées écran (px, relatives à #view-carte). Init : retrait ~12 % des
     // bords → se lit « la vue courante, ajustable ».
-    const r0 = host.getBoundingClientRect();
-    const insetX = Math.round(r0.width * 0.12), insetY = Math.round(r0.height * 0.16);
-    const geo = { left: insetX, top: insetY, right: r0.width - insetX, bottom: r0.height - insetY };
+    const geo = {};
+    let width = 0;
+    function reset() {
+      const r = host.getBoundingClientRect();
+      const insetX = Math.round(r.width * 0.12), insetY = Math.round(r.height * 0.16);
+      Object.assign(geo, { left: insetX, top: insetY, right: r.width - insetX, bottom: r.height - insetY });
+      width = r.width;
+      apply();
+    }
     function apply() {
       box.style.left = `${geo.left}px`;
       box.style.top = `${geo.top}px`;
       box.style.width = `${geo.right - geo.left}px`;
       box.style.height = `${geo.bottom - geo.top}px`;
     }
-    apply();
+    reset();
 
     // Redimensionnement par coin. Le pointer est capturé par la poignée (au-dessus de tout,
     // pointer-events:auto) → la carte ne panne pas pendant le geste.
@@ -112,9 +119,10 @@ export function selectZone() {
       });
     });
 
-    // Rotation d'écran / redimensionnement : on garde la boîte dans le cadre.
+    // Téléphone tourné : cadre neuf, à la forme de l'écran. Sinon on le garde dans la vue.
     function clampToView() {
       const b = host.getBoundingClientRect();
+      if (b.width !== width) { reset(); return; }
       geo.right = Math.min(geo.right, b.width);
       geo.bottom = Math.min(geo.bottom, b.height);
       geo.left = Math.max(0, Math.min(geo.left, geo.right - MIN));
@@ -123,14 +131,15 @@ export function selectZone() {
     }
 
     function close(result) {
-      document.removeEventListener("keydown", onKey);
+      if (!active) return;
+      active = false;
       window.removeEventListener("resize", clampToView);
       host.classList.remove("zone-selecting");
       overlay.remove();
-      active = false;
+      closeOverlay("zone");
       resolve(result);
     }
-    const onKey = (e) => { if (e.key === "Escape") close(null); };
+    openOverlay("zone", () => close(null)); // Échap et retour du téléphone annulent le cadrage
 
     overlay.querySelector("#zone-cancel").addEventListener("click", () => close(null));
     overlay.querySelector("#zone-next").addEventListener("click", () => {
@@ -146,7 +155,6 @@ export function selectZone() {
         w: Math.min(tl.lng, br.lng), e: Math.max(tl.lng, br.lng),
       });
     });
-    document.addEventListener("keydown", onKey);
     window.addEventListener("resize", clampToView);
   });
 }

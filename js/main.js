@@ -24,7 +24,8 @@ import { initOutings, loadFieldOutings, renderOutingsBlock } from "./outings.js"
 import { checkOutingsVigilance } from "./vigie.js";
 import { initToast, toast } from "./toast.js";
 import { checkIncomingShare } from "./share.js";
-import { restoreSession, watchSession, compassWasOpen } from "./session.js";
+import { restoreSession, restoreAround, watchSession } from "./session.js";
+import { releaseHistory } from "./overlay.js";
 import { runSync, setSyncReady } from "./sync.js";
 
 // Écran de chargement : retiré une fois l'app prête, avec une durée minimale d'affichage
@@ -168,20 +169,17 @@ async function boot() {
     if (savedNav?.id && Date.now() - savedNav.startedAt < NAV_MAX_AGE && getTrail(savedNav.id)) {
       // nav.js (~59 ko avec navview.js) n'est chargé qu'à la demande (S11) — ici la
       // demande existe dès le boot (session interrompue à reprendre).
-      const compass = compassWasOpen(); // lu avant que watchSession ne réécrive l'état
-      import("./nav.js").then(({ initNav, startNavigation }) => {
+      const { initNav, startNavigation } = await import("./nav.js");
+      restoreAround(() => {
         initNav();
         startNavigation(savedNav.id, { resume: savedNav });
-        // Par le bouton : la boussole retrouve aussi son action d'orientation.
-        if (compass) document.getElementById("nav-heading").click();
       });
-      toast("Navigation reprise.", { type: "success" });
     } else {
       if (savedNav) localStorage.removeItem("sr-nav");
       // Un lien de partage prime : sa modale se propose sur la carte. switchTab redimensionne
       // la carte et propose la géoloc au bon moment (map.js promptGeolocation, une seule fois).
       if (/^#s=./.test(location.hash)) switchTab("carte");
-      else restoreSession();
+      else await restoreSession();
     }
     watchSession();
 
@@ -197,8 +195,10 @@ async function boot() {
     // Lien de partage (S-V2-PARTAGE) : après la restauration d'une session en cours (une
     // rando déjà commencée prime), la modale d'import se propose si l'URL en porte un.
     checkIncomingShare();
+    addEventListener("hashchange", checkIncomingShare); // lien reçu, app déjà ouverte
     started = true;
   } finally {
+    releaseHistory();
     // Échec : l'écran de chargement propose « Réessayer » (cf. index.html).
     if (!started) window.srBootFailed?.();
   }

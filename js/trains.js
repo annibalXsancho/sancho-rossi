@@ -18,6 +18,7 @@ import {
 } from "./transit.js";
 import { map, domMarker, makeIcon, flyToL, markerGroup } from "./map.js";
 import { switchTab } from "./ui.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 const el = (id) => document.getElementById(id);
 const escapeHtml = (s) =>
@@ -53,6 +54,7 @@ const state = {
   timer: null,
   suggestions: [],
   nearby: [],
+  zone: null,          // emprise de la carte quand cette liste a été chargée
   nearbyMsg: "",       // pourquoi la liste de zone est vide (trop large / hors couverture)
   stopMarkers: markerGroup(),
   pinMarker: null,
@@ -202,27 +204,27 @@ function findStop(id) {
 
 async function loadNearby(force = false) {
   if (state.stop) return;
-  if (!force && state.nearby.length) return;
+  // La liste reste bonne tant qu'on regarde la même zone.
+  if (!force && state.nearby.length && state.zone?.contains(map.getCenter())) { showStopMarkers(state.nearby); return; }
+  const zone = state.zone = map.getBounds();
+  state.nearby = [];
   state.loading = true;
   renderHome();
+  let nearby = [], msg = "";
   try {
-    const b = map.getBounds();
-    state.nearby = await stopsInBounds([[b.getSouth(), b.getWest()], [b.getNorth(), b.getEast()]]);
-    showStopMarkers(state.nearby);
-    state.nearbyMsg = state.nearby.length
-      ? ""
-      : "Aucun arrêt desservi dans cette zone.";
+    nearby = await stopsInBounds([[zone.getSouth(), zone.getWest()], [zone.getNorth(), zone.getEast()]]);
+    if (!nearby.length) msg = "Aucun arrêt desservi dans cette zone.";
   } catch (err) {
-    state.nearby = [];
     // 422 « too many stops » : la fenêtre est trop large pour être énumérée. On le dit
     // pour ce qu'il est — une invitation à zoomer, pas une panne.
-    state.nearbyMsg = err.status === 422
-      ? "Zone trop large : zoomer."
-      : "Arrêts de la zone indisponibles.";
-  } finally {
-    state.loading = false;
-    if (!state.stop) renderHome();
+    msg = err.status === 422 ? "Zone trop large : zoomer." : "Arrêts de la zone indisponibles.";
   }
+  if (zone !== state.zone) return; // une zone plus récente a été demandée
+  Object.assign(state, { nearby, nearbyMsg: msg });
+  if (state.stop || !state.open) return; // gare choisie ou volet fermé entre-temps
+  state.loading = false;
+  showStopMarkers(nearby);
+  renderHome();
 }
 
 async function loadDepartures({ append = false } = {}) {
@@ -272,8 +274,11 @@ function setFilter(key) {
   loadDepartures();
 }
 
-function selectStop(stop) {
+function selectStop(stop, { fly = true } = {}) {
   state.stop = { ...stop };
+  openOverlay("gare", backToHome); // le retour revient à la liste
+  clearTimeout(state.timer);
+  state.searchCtrl?.abort();
   state.suggestions = [];
   renderSuggest();
   const input = el("train-search");
@@ -283,7 +288,7 @@ function selectStop(stop) {
   pinStop(stop);
   // On s'approche sans écraser le cadrage : la gare doit entrer dans le champ, pas
   // remplacer la vue du massif qu'on était en train de regarder.
-  flyToL(stop.lat, stop.lon, Math.max(map.getZoom(), 12), { duration: 800 });
+  if (fly) flyToL(stop.lat, stop.lon, Math.max(map.getZoom(), 12), { duration: 800 });
   loadDepartures();
   // Un tableau des départs vieillit vite : on le rafraîchit tant que le panneau est ouvert
   // sur un arrêt (et jamais en tâche de fond une fois refermé).
@@ -292,14 +297,16 @@ function selectStop(stop) {
 }
 
 function backToHome() {
+  if (!state.stop) return;
   state.stop = null;
+  state.loading = false;
+  closeOverlay("gare");
   state.rows = [];
   state.cursor = null;
   state.controller?.abort();
   clearInterval(state.refresher);
   state.pinMarker?.remove();
   state.pinMarker = null;
-  showStopMarkers(state.nearby);
   render();
   loadNearby();
 }
@@ -309,6 +316,7 @@ function initSearch() {
   const input = el("train-search");
   const box = el("train-suggest");
   if (!input || !box) return;
+  let asked = ""; // le texte auquel répondent les suggestions
 
   input.addEventListener("input", () => {
     const q = input.value.trim();
@@ -327,6 +335,7 @@ function initSearch() {
       try {
         const center = map.getCenter();
         state.suggestions = await searchStops(q, { signal: c.signal, near: [center.lat, center.lng] });
+        asked = q;
         renderSuggest();
         if (!state.suggestions.length) {
           box.innerHTML = `<div class="geo-empty">Aucun arrêt « ${escapeHtml(q)} ».</div>`;
@@ -347,11 +356,16 @@ function initSearch() {
     if (e.key !== "Enter") return;
     e.preventDefault();
     const q = input.value.trim();
-    if (state.suggestions[0]) { selectStop(state.suggestions[0]); return; }
     if (q.length < MIN_CHARS) return;
+    if (asked === q && state.suggestions[0]) { selectStop(state.suggestions[0]); return; }
+    clearTimeout(state.timer);
+    state.searchCtrl?.abort();
+    const c = (state.searchCtrl = new AbortController());
     try {
       const center = map.getCenter();
-      state.suggestions = await searchStops(q, { near: [center.lat, center.lng] });
+      state.suggestions = await searchStops(q, { signal: c.signal, near: [center.lat, center.lng] });
+      if (c.signal.aborted) return;
+      asked = q;
       renderSuggest();
       if (state.suggestions[0]) selectStop(state.suggestions[0]);
     } catch { /* la liste affiche déjà l'échec */ }
@@ -445,10 +459,12 @@ function initSheet() {
 }
 
 // ---------- Ouverture / fermeture ----------
-export function openTrains() {
+/** `stop` : la gare affichée avant un rafraîchissement (session.js). */
+export function openTrains(stop) {
   if (state.open) { closeTrains(); return; }
   switchTab("carte");                       // le panneau vit sur la carte
   state.open = true;
+  openOverlay("trains", closeTrains);
   // `loops-active` est la classe qui écarte la chrome de carte concurrente (feuille
   // Explorer, dock de recherche) — même contrat que le planificateur et le générateur
   // de boucle : un seul grand panneau à la fois.
@@ -456,17 +472,24 @@ export function openTrains() {
   el("train-panel").classList.remove("hidden");
   el("sheet-trains")?.classList.add("active");
   state.sheetReset?.();
+  if (stop) { selectStop(stop, { fly: false }); return; }
   render();
   loadNearby();
 }
 
+/** Rester où l'on était (session.js) : `null` si le panneau est fermé. */
+export const trainsState = () => (state.open ? { stop: state.stop } : null);
+
 export function closeTrains() {
+  if (!state.open) return;
   state.open = false;
+  state.loading = false;
   state.controller?.abort();
   state.searchCtrl?.abort();
   clearTimeout(state.timer);
   clearInterval(state.refresher);
   state.stop = null;
+  closeOverlay("gare");
   state.rows = [];
   state.cursor = null;
   state.suggestions = [];
@@ -479,6 +502,7 @@ export function closeTrains() {
   el("sheet-trains")?.classList.remove("active");
   document.body.classList.remove("loops-active");
   state.sheetReset?.();
+  closeOverlay("trains");
 }
 
 // Le module est chargé à la demande (explorer.js, patron S11) : `initTrains` est appelé à
@@ -491,7 +515,4 @@ export function initTrains() {
   initSearch();
   initSheet();
   el("train-close")?.addEventListener("click", closeTrains);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && state.open && !state.suggestions.length) closeTrains();
-  });
 }

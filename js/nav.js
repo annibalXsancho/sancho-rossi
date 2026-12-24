@@ -11,7 +11,9 @@
 import { icon } from "./icons.js";
 import { getTrail, trackOf, sampleTrack, haversineKm } from "./state.js";
 import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from "./navgeo.js";
-import { map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress } from "./map.js";
+import {
+  map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress, toggleLayers, clearSelection,
+} from "./map.js";
 import { selectTrail } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { savePos, suspendPosWatch, resumePosWatch, offerReturned } from "./security.js";
@@ -29,6 +31,7 @@ import { beginOuting, finishOuting } from "./outings.js";
 import { openBilan } from "./bilan.js";
 import { startRecording, recordFix, stopRecording, setRecPaused, recPaused, recStats } from "./recorder.js";
 import { openCompassView } from "./compassview.js";
+import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
@@ -118,7 +121,7 @@ function persistNav() {
   if (!nav.active) return;
   localStorage.setItem("sr-nav", JSON.stringify({
     id: nav.trail.id, startedAt: nav.startedAt, primal: nav.primal, match: nav.match,
-    outingId: nav.outingId, paused: recPaused(),
+    outingId: nav.outingId, paused: recPaused(), open: overlayOpen("chiffres"),
   }));
 }
 
@@ -698,6 +701,7 @@ function openMarkSheet({ lat, lon, mark = null, label = null } = {}) {
   markEl("mark-saved").classList.toggle("hidden", !mark);
   if (mark) fillSavedMark(mark);
   sheet.classList.remove("hidden");
+  openOverlay("repere", closeMarkSheet);
 }
 
 function closeMarkSheet() {
@@ -705,6 +709,7 @@ function closeMarkSheet() {
   nav.sheetMark = null;
   nav.sheetPoint = null;
   markEl("mark-sheet")?.classList.add("hidden");
+  closeOverlay("repere");
 }
 
 // Le geste qui compte : un tap sur un type ET C'EST POSÉ.
@@ -822,6 +827,9 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
   nav.total = nav.cum[nav.cum.length - 1];
 
   switchTab("carte");
+  // Seul un brouillon d'itinéraire est gardé dessous.
+  for (const key of ["lieu", "gare", "trains", "boucle", "accueil"]) closeOverlay(key);
+  openOverlay("navigation", () => !nav.active || confirmStop()); // retour : la question, jamais une sortie
   setTimeout(() => selectTrail(id, { openDetail: false }), 80);
   document.body.classList.add("nav-active");
   setPlannerHidden(true); // le brouillon est gardé, il revient à la fin de la sortie
@@ -835,7 +843,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
   nav.waterKm = [];
   setGps("Recherche du signal GPS…", "search");
   map.on("rotate", paintOffArrow);
-  document.getElementById("nav-sheet")?.classList.add("nav-sheet-collapsed");
+  resume?.open ? navSheet?.expand() : navSheet?.collapse();
 
   // Repères de l'itinéraire (préparés + posés sur le terrain) + appui long détourné vers
   // la pose de repère le temps de la navigation.
@@ -952,6 +960,7 @@ export function setPrimal(on) {
   nav.primal = on;
   document.getElementById("primal-hud").classList.toggle("hidden", !on);
   document.body.classList.toggle("primal-active", on);
+  on ? openOverlay("primal", () => setPrimal(false)) : closeOverlay("primal");
   nav.marker?.getElement().classList.toggle("is-ping", on);
 
   if (on) {
@@ -1016,6 +1025,8 @@ export function stopNavigation() {
   document.querySelector("#nav-heading .compass-device-bar")?.classList.add("hidden");
   closeMarkSheet();   // avant `active = false` : la note en cours part en base
   nav.active = false;
+  navSheet?.collapse();
+  closeOverlay("navigation");
   clearNavMarks();
   setLongPress(null); // la bulle de coordonnées retrouve l'appui long
   stopOffTimer();
@@ -1059,10 +1070,11 @@ function togglePause() {
   paintRec();
 }
 
-// Geste utilisateur « Terminer » : une session ne se perd pas sur un tap involontaire.
+// « Terminer » ou retour du téléphone : une session ne se perd pas sur un geste involontaire.
 function confirmStop() {
-  if (!confirm("Terminer la navigation ?")) return;
+  if (!confirm("Terminer la navigation ?")) return false;
   endOuting();
+  return true;
 }
 
 // Fin voulue par l'utilisateur (et elle seule) : la sortie passe à « terminée ».
@@ -1070,6 +1082,7 @@ export function endOuting() {
   const id = nav.outingId;
   const stats = recStats();
   stopNavigation();
+  clearSelection(); // le tracé suivi quitte la carte
   finishOuting(id, stats);
   // Le bilan s'ouvre après la réponse à « Je suis rentré » quand une veille est armée.
   offerReturned(() => openBilan(id), id);
@@ -1085,6 +1098,7 @@ export function navSession() {
 }
 
 // ---------- Feuille de métriques glissable (mécanique reprise d'explorer.js) ----------
+let navSheet = null; // { expand, collapse }
 function initNavSheet() {
   const sheet = document.getElementById("nav-sheet");
   if (!sheet) return;
@@ -1092,8 +1106,19 @@ function initNavSheet() {
   const peekPx = () => parseFloat(getComputedStyle(sheet).getPropertyValue("--nav-peek")) || 96;
   const collapsed = () => sheet.classList.contains("nav-sheet-collapsed");
   const setY = (y) => sheet.style.setProperty("--nav-y", `${y}px`);
-  const expand = () => { sheet.classList.remove("nav-sheet-collapsed"); sheet.style.removeProperty("--nav-y"); };
-  const collapse = () => { sheet.classList.add("nav-sheet-collapsed"); sheet.style.removeProperty("--nav-y"); };
+  const expand = () => {
+    sheet.classList.remove("nav-sheet-collapsed");
+    sheet.style.removeProperty("--nav-y");
+    openOverlay("chiffres", collapse); // le retour du téléphone la replie
+    persistNav();
+  };
+  const collapse = () => {
+    sheet.classList.add("nav-sheet-collapsed");
+    sheet.style.removeProperty("--nav-y");
+    closeOverlay("chiffres");
+    persistNav();
+  };
+  navSheet = { expand, collapse };
 
   let dragging = false, moved = false, startY = 0, baseY = 0, curY = 0, maxY = 0, lastY = 0, lastT = 0, vel = 0;
   const onDown = (e) => {
@@ -1164,8 +1189,7 @@ export function initNav() {
     label: () => (nav.headingUp ? "Carte : nord en haut" : "Carte : sens de la marche"),
     toggle: toggleHeading,
   } }));
-  document.getElementById("nav-layers")?.addEventListener("click", () =>
-    document.getElementById("layers-panel")?.classList.toggle("hidden"));
+  document.getElementById("nav-layers")?.addEventListener("click", () => toggleLayers());
   document.addEventListener("visibilitychange", onVisibility);
 
   // Repères de terrain : deux entrées (FAB de la nav, bouton de la barre primal), une
@@ -1178,9 +1202,6 @@ export function initNav() {
   document.getElementById("mark-ok")?.addEventListener("click", closeMarkSheet);
   document.getElementById("mark-del")?.addEventListener("click", deleteSheetMark);
   document.getElementById("mark-note")?.addEventListener("input", onNoteInput);
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !document.getElementById("mark-sheet")?.classList.contains("hidden")) closeMarkSheet();
-  });
 
   map.on("click", onPrimalMapClick);
   map.on("dragstart", onUserGesture);

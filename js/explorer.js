@@ -7,6 +7,7 @@
 import { openFilters } from "./filters.js";
 import { buildZonePack, packWarning } from "./offline.js";
 import { toast } from "./toast.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 const el = (id) => document.getElementById(id);
 
@@ -35,6 +36,18 @@ async function startZoneDownload() {
   else toast(`Zone « ${name} » prête hors-ligne.`, { type: "success" });
 }
 
+// transit.js + trains.js chargés à la demande (S11) : rien à faire dans le démarrage.
+let trains = null;
+export async function showTrains(stop) {
+  trains = await import("./trains.js");
+  trains.initTrains();
+  trains.openTrains(stop);
+}
+export const trainsState = () => trains?.trainsState();
+
+/** Après un rafraîchissement : la feuille reprend son cran. */
+export let openHome = () => {};
+
 export function initExplorer() {
   const panel = el("results-panel");
   if (!panel) return;
@@ -42,22 +55,21 @@ export function initExplorer() {
   const grip = el("sheet-grip");
   const edgeToggle = el("panel-edge-toggle");
   const head = panel.querySelector(".sheet-top");
-  const collapse = () => panel.classList.add("sheet-collapsed");
-  const expand = () => panel.classList.remove("sheet-collapsed");
-  const isMobile = () => window.matchMedia("(max-width: 700px)").matches;
+  const phone = window.matchMedia("(max-width: 700px)");
+  const isMobile = () => phone.matches;
+  const collapse = () => { panel.classList.add("sheet-collapsed"); closeOverlay("accueil"); };
+  const expand = () => {
+    panel.classList.remove("sheet-collapsed");
+    if (isMobile()) openOverlay("accueil", collapse); // le retour du téléphone la replie
+  };
+  openHome = expand;
 
   // ---------- Actions rapides ----------
   // Planifier (#sheet-planner), Boucle (#sheet-loops) et « Charger la zone »
   // (#btn-load-trails) sont câblés directement par leurs modules (planner.js / loops.js /
   // catalog.js). Filtres ici.
   el("sheet-filters")?.addEventListener("click", openFilters);
-  // Trains (S-V3-TRAIN-A) : transit.js + trains.js chargés à la demande (S11) — le module
-  // n'est atteint qu'après un tap explicite, il n'a rien à faire dans le boot.
-  el("sheet-trains")?.addEventListener("click", async () => {
-    const m = await import("./trains.js");
-    m.initTrains();
-    m.openTrains();
-  });
+  el("sheet-trains")?.addEventListener("click", () => showTrains());
   // Charger la zone montre son résultat : au téléphone, la feuille s'ouvre sur la liste.
   el("btn-load-trails")?.addEventListener("click", expand);
   el("btn-pack-zone")?.addEventListener("click", startZoneDownload);
@@ -67,7 +79,7 @@ export function initExplorer() {
   // glissement pilote --sheet-y (px) sans transition ; au relâchement, snap selon la
   // position et l'élan. maxY = course de glissement = hauteur du panneau − hauteur du peek
   // (--sheet-peek), recalculée au début de chaque geste — le contenu est alors stabilisé.
-  let dragging = false, moved = false, startY = 0, baseY = 0, curY = 0, maxY = 0;
+  let dragging = false, moved = false, pulled = -Infinity, startY = 0, baseY = 0, curY = 0, maxY = 0;
   let lastY = 0, lastT = 0, vel = 0;
 
   const peekPx = () => parseFloat(getComputedStyle(panel).getPropertyValue("--sheet-peek")) || 84;
@@ -75,24 +87,23 @@ export function initExplorer() {
 
   const onDown = (e) => {
     if (!isMobile() || dragging) return;
-    // Un tap sur une action rapide (planifier, filtres…) n'arme pas le glissement.
-    if (e.target.closest("button") && !e.target.closest("#sheet-grip")) return;
     dragging = true; moved = false;
-    startY = lastY = e.clientY; lastT = performance.now();
+    startY = lastY = e.clientY; lastT = performance.now(); vel = 0;
     maxY = Math.max(0, panel.offsetHeight - peekPx());
     baseY = panel.classList.contains("sheet-collapsed") ? maxY : 0;
-    setY(baseY);
-    panel.classList.add("sheet-dragging");
-    grip?.setPointerCapture?.(e.pointerId);
   };
   const onMove = (e) => {
     if (!dragging) return;
     const dy = e.clientY - startY;
-    if (Math.abs(dy) > 4) moved = true;
+    if (!moved) {
+      if (Math.abs(dy) <= 6) return; // un doigt posé tremble : ce n'est pas encore un glissement
+      moved = true;
+      panel.classList.add("sheet-dragging");
+    }
     setY(Math.min(maxY, Math.max(0, baseY + dy)));
     const now = performance.now();
     if (now > lastT) { vel = (e.clientY - lastY) / (now - lastT); lastY = e.clientY; lastT = now; }
-    if (moved) e.preventDefault(); // pas de scroll de page pendant qu'on tire la feuille
+    e.preventDefault(); // pas de scroll de page pendant qu'on tire la feuille
   };
   const onUp = (e) => {
     if (!dragging) return;
@@ -102,12 +113,19 @@ export function initExplorer() {
       if (e.target.closest("#sheet-grip")) panel.classList.contains("sheet-collapsed") ? expand() : collapse();
       return;
     }
+    pulled = performance.now();
     // L'élan tranche ; sinon la moitié parcourue décide.
     (vel > 0.35 || (vel >= -0.35 && curY > maxY * 0.4)) ? collapse() : expand();
   };
 
   grip?.addEventListener("pointerdown", onDown);
   head?.addEventListener("pointerdown", onDown);
+  // Tirée depuis un bouton, la feuille suit le doigt et le bouton ne s'active pas.
+  panel.addEventListener("click", (e) => {
+    if (performance.now() - pulled > 400) return;
+    e.preventDefault();
+    e.stopPropagation();
+  }, true);
   document.addEventListener("pointermove", onMove, { passive: false });
   document.addEventListener("pointerup", onUp);
   document.addEventListener("pointercancel", () => {
@@ -128,6 +146,7 @@ export function initExplorer() {
   // Mobile : réduit (la carte domine, on tire pour lire) ; desktop : ouvert. Placement
   // initial sans transition (.sheet-noanim) pour éviter un glissement au boot.
   const applyInitial = () => {
+    closeOverlay("accueil");
     if (isMobile()) {
       panel.classList.add("sheet-noanim");
       panel.classList.remove("collapsed", "sheet-dragging");
@@ -142,5 +161,5 @@ export function initExplorer() {
     }
   };
   applyInitial();
-  window.addEventListener("resize", applyInitial);
+  phone.addEventListener("change", applyInitial);
 }

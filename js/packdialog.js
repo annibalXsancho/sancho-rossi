@@ -5,6 +5,7 @@
 // même feuille, un champ nom en plus et l'estimation branchée sur la bbox.
 import { DEEP_LAYERS, DEEP_MAX_LAYERS, DEEP_ZOOMS, estimatePack, estimateZonePack, freeSpaceMB } from "./offline.js";
 import { toast } from "./toast.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 const LAYER_LABEL = {
   plan: "Plan", topo: "Topo", satellite: "Satellite", sombre: "Sombre", trails: "Sentiers balisés",
@@ -146,14 +147,16 @@ function openPackSheet(cfg) {
       goBtn.disabled = !!problem;
     }
 
+    let open = true;
     function close(result) {
-      document.removeEventListener("keydown", onKey);
+      if (!open) return;
+      open = false;
+      closeOverlay("dialogue");
       el.classList.add("pack-closing");
       el.addEventListener("transitionend", () => el.remove(), { once: true });
       setTimeout(() => el.remove(), 300);   // filet si la transition ne se déclenche pas
       resolve(result);
     }
-    const onKey = (e) => { if (e.key === "Escape") close(null); };
 
     el.querySelector(".pack-close").addEventListener("click", () => close(null));
     el.querySelector(".pack-cancel").addEventListener("click", () => close(null));
@@ -165,7 +168,7 @@ function openPackSheet(cfg) {
         ? { name: (nameEl?.value.trim() || cfg.defaultName || "Zone"), ...depth }
         : depth);
     });
-    document.addEventListener("keydown", onKey);
+    openOverlay("dialogue", () => close(null)); // Échap et retour du téléphone annulent
 
     document.body.appendChild(el);
     render();

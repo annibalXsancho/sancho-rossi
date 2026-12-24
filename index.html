@@ -5,7 +5,7 @@
   <!-- Deuxième barrière après esc() : aucun gestionnaire écrit dans le HTML (onerror, onclick…)
        ne s'exécute, ni cadre ni objet embarqué. -->
   <meta http-equiv="Content-Security-Policy" content="script-src-attr 'none'; object-src 'none'; frame-src 'none'; base-uri 'none'" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, interactive-widget=resizes-content" />
   <title>Sancho Rossi — Bivouacs et randos en Europe</title>
   <meta name="theme-color" content="#050505" />
   <!-- Plein écran sur iOS (Safari n'honore pas display:fullscreen du manifeste) -->
@@ -19,8 +19,8 @@
   <style>@import url("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css") layer(vendor); @layer vendor, legacy, ui;</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=904" />
-  <link rel="stylesheet" href="css/ui.css?v=904" />
+  <link rel="stylesheet" href="css/style.css?v=905" />
+  <link rel="stylesheet" href="css/ui.css?v=905" />
   <script type="importmap">
     {
       "imports": {
@@ -35,60 +35,62 @@
         "./js/mapillary.js": "./js/mapillary.js?v=502",
         "./js/weather.js": "./js/weather.js?v=902",
         "./js/hikeweather.js": "./js/hikeweather.js?v=902",
-        "./js/map.js": "./js/map.js?v=904",
+        "./js/map.js": "./js/map.js?v=905",
         "./js/compass.js": "./js/compass.js?v=902",
-        "./js/filters.js": "./js/filters.js?v=904",
-        "./js/trails.js": "./js/trails.js?v=904",
+        "./js/filters.js": "./js/filters.js?v=905",
+        "./js/trails.js": "./js/trails.js?v=905",
         "./js/gpx.js": "./js/gpx.js?v=900",
-        "./js/sharecodec.js": "./js/sharecodec.js?v=700",
-        "./js/detail.js": "./js/detail.js?v=903",
-        "./js/share.js": "./js/share.js?v=902",
+        "./js/sharecodec.js": "./js/sharecodec.js?v=905",
+        "./js/detail.js": "./js/detail.js?v=905",
+        "./js/share.js": "./js/share.js?v=905",
         "./js/catalog.js": "./js/catalog.js?v=904",
-        "./js/depart.js": "./js/depart.js?v=902",
-        "./js/brouter.js": "./js/brouter.js?v=521",
+        "./js/depart.js": "./js/depart.js?v=905",
+        "./js/brouter.js": "./js/brouter.js?v=905",
+        "./js/trailnet.js": "./js/trailnet.js?v=905",
+        "./js/routing.js": "./js/routing.js?v=905",
         "./js/metrics.js": "./js/metrics.js?v=700",
         "./js/surface.js": "./js/surface.js?v=522",
         "./js/profile.js": "./js/profile.js?v=700",
-        "./js/planner.js": "./js/planner.js?v=904",
-        "./js/annotations.js": "./js/annotations.js?v=700",
+        "./js/planner.js": "./js/planner.js?v=905",
+        "./js/annotations.js": "./js/annotations.js?v=905",
         "./js/fieldmarks.js": "./js/fieldmarks.js?v=700",
-        "./js/places.js": "./js/places.js?v=902",
-        "./js/meteomap.js": "./js/meteomap.js?v=902",
-        "./js/loops.js": "./js/loops.js?v=903",
-        "./js/geosearch.js": "./js/geosearch.js?v=902",
-        "./js/nav.js": "./js/nav.js?v=902",
+        "./js/places.js": "./js/places.js?v=905",
+        "./js/meteomap.js": "./js/meteomap.js?v=905",
+        "./js/loops.js": "./js/loops.js?v=905",
+        "./js/geosearch.js": "./js/geosearch.js?v=905",
+        "./js/nav.js": "./js/nav.js?v=905",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
         "./js/navview.js": "./js/navview.js?v=903",
-        "./js/security.js": "./js/security.js?v=902",
+        "./js/security.js": "./js/security.js?v=905",
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=902",
         "./js/vigie.js": "./js/vigie.js?v=902",
-        "./js/ui.js": "./js/ui.js?v=902",
+        "./js/ui.js": "./js/ui.js?v=905",
         "./js/offline.js": "./js/offline.js?v=902",
-        "./js/packdialog.js": "./js/packdialog.js?v=902",
-        "./js/zoneselect.js": "./js/zoneselect.js?v=902",
-        "./js/explorer.js": "./js/explorer.js?v=904",
-        "./js/fiche3d.js": "./js/fiche3d.js?v=710",
+        "./js/packdialog.js": "./js/packdialog.js?v=905",
+        "./js/zoneselect.js": "./js/zoneselect.js?v=905",
+        "./js/explorer.js": "./js/explorer.js?v=905",
+        "./js/fiche3d.js": "./js/fiche3d.js?v=905",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=902",
-        "./js/outings.js": "./js/outings.js?v=902",
-        "./js/importgpx.js": "./js/importgpx.js?v=902",
-        "./js/dem.js": "./js/dem.js?v=575",
+        "./js/outings.js": "./js/outings.js?v=905",
+        "./js/importgpx.js": "./js/importgpx.js?v=905",
+        "./js/dem.js": "./js/dem.js?v=905",
         "./js/sun.js": "./js/sun.js?v=575",
         "./js/sunview.js": "./js/sunview.js?v=700",
         "./js/transit.js": "./js/transit.js?v=582",
-        "./js/trains.js": "./js/trains.js?v=902",
+        "./js/trains.js": "./js/trains.js?v=905",
         "./js/ready.js": "./js/ready.js?v=902",
         "./js/icons.js": "./js/icons.js?v=900",
         "./js/sortie.js": "./js/sortie.js?v=900",
         "./js/recorder.js": "./js/recorder.js?v=900",
         "./js/recstore.js": "./js/recstore.js?v=900",
         "./js/rectrace.js": "./js/rectrace.js?v=900",
-        "./js/bilan.js": "./js/bilan.js?v=902",
+        "./js/bilan.js": "./js/bilan.js?v=905",
         "./js/planmarch.js": "./js/planmarch.js?v=902",
-        "./js/session.js": "./js/session.js?v=901",
+        "./js/session.js": "./js/session.js?v=905",
         "./js/compassview.js": "./js/compassview.js?v=900",
-        "./js/overlay.js": "./js/overlay.js?v=900",
+        "./js/overlay.js": "./js/overlay.js?v=905",
         "./js/emergency.js": "./js/emergency.js?v=900",
         "./js/stopboard.js": "./js/stopboard.js?v=900",
         "./js/exif.js": "./js/exif.js?v=902",
@@ -317,10 +319,16 @@
 
       <div id="plan-bar" class="plan-panel hidden">
         <div class="plan-sheet-grip" id="plan-sheet-grip" role="button" tabindex="0" aria-label="Réduire ou agrandir le planificateur"></div>
-        <!-- Bandeau des 4 métriques : c'est LUI qui reste visible quand la feuille est
-             réduite (mobile), pour lire distance / durée / D± sans rien dérouler. Sur Mac
-             les mêmes chiffres vivent dans le dock bas — le bandeau y est masqué. -->
+        <!-- Téléphone : les chiffres (ou l'état du calcul) et les gestes de base, toujours
+             visibles, feuille ouverte ou réduite. Sur Mac les chiffres vivent dans le dock bas. -->
+        <div class="plan-top">
         <div id="plan-peek" class="plan-peek hidden"></div>
+        <div id="plan-quick" class="plan-quick hidden">
+          <button class="icon-btn" id="plan-quit" title="Fermer" aria-label="Fermer">✕</button>
+          <button class="icon-btn" id="plan-undo" title="Annuler" aria-label="Annuler le dernier geste"><svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 5 4 9.500l4.500 4.500"/><path d="M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/></svg></button>
+          <button class="btn btn-primary" id="plan-keep">Enregistrer</button>
+        </div>
+        </div>
         <div class="plan-panel-head">
           <div class="plan-head-row">
             <h2 class="plan-title">Nouvel itinéraire</h2>
@@ -332,7 +340,7 @@
           <span class="search-icon">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="21" y2="21"/></svg>
           </span>
-          <input id="plan-search" type="text" placeholder="Ajouter un point…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
+          <input id="plan-search" type="text" placeholder="Touchez la carte ou cherchez…" autocomplete="off" role="combobox" aria-expanded="false" aria-autocomplete="list" />
           <div id="plan-suggest" class="search-suggest plan-suggest hidden" role="listbox"></div>
         </div>
         <div class="plan-panel-scroll">
@@ -1012,6 +1020,6 @@
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=904"></script>
+  <script type="module" src="js/main.js?v=905"></script>
 </body>
 </html>

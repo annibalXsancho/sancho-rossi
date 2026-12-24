@@ -6,8 +6,8 @@
 // 414. La vraie contrainte est la tolérance des messageries (~2000 caractères visés) :
 // deux modes, choisis automatiquement selon la forme du tracé —
 //   - "w" (waypoints) : un itinéraire PLANIFIÉ partage ses points de passage + repères
-//     (quelques centaines d'octets). Le destinataire RE-ROUTE via BRouter
-//     (brouterRoute, comme savePlan) → reconstruction exacte, pas une approximation.
+//     (quelques centaines d'octets). Le destinataire refait le calcul d'origine (sur
+//     l'appareil, ou BRouter pour un itinéraire plus ancien) → tracé exact, pas approché.
 //   - "t" (track) : un tracé quelconque (rando OSM, GPX importé, circuit sans
 //     waypoints) partage une polyline encodée (algorithme Google, précision 5) d'une
 //     version simplifiée (Douglas-Peucker) du tracé — seule solution sans base externe
@@ -18,6 +18,7 @@ import { state, trackDistanceKm } from "./state.js";
 import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { brouterRoute } from "./brouter.js";
+import { fullRoute } from "./routing.js";
 import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
 import { trailToGPX, renderAll, selectTrail } from "./trails.js";
 import { addMarker } from "./map.js";
@@ -25,6 +26,7 @@ import { switchTab } from "./ui.js";
 import { saveTraces } from "./storage.js";
 import { toast } from "./toast.js";
 import { encodeShare, parseShareHash, decodePolyline } from "./sharecodec.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 // `trailLike` accepte un vrai trail (fiche) OU un objet léger construit à la volée
 // depuis l'état live du planificateur (pas besoin d'enregistrer avant de partager).
@@ -84,11 +86,10 @@ function newSharedId() {
   return `shared-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 }
 
-// Mode "w" : re-route via BRouter, exactement comme `savePlan()` (planner.js) —
-// reconstruction géométrique exacte, pas une approximation de la polyline.
+// Mode "w" : le même calcul que `savePlan()` (planner.js), donc le même tracé.
 async function buildFromWaypoints(payload) {
   const waypoints = payload.w.map(([lat, lon, name]) => ({ lat, lon, name: name || null }));
-  const r = await brouterRoute(waypoints.map((w) => [w.lat, w.lon]));
+  const r = await (payload.own ? fullRoute : brouterRoute)(waypoints.map((w) => [w.lat, w.lon]));
   const track = r.track;
   const gain = r.eles ? computeGain(r.eles) : null;
   const loss = r.eles ? computeLoss(r.eles) : null;
@@ -101,7 +102,7 @@ async function buildFromWaypoints(payload) {
     id: newSharedId(), imported: true, custom: true,
     eles: r.eles && r.eles.length === track.length ? r.eles.map((e) => Math.round(e)) : undefined,
     name: payload.n || "Itinéraire partagé",
-    waypoints,
+    waypoints, own: r.own,
     location: "Itinéraire reçu par lien", region: "Mes itinéraires",
     difficulty: "personnalisé", type: "itinéraire", days: null, bivouac: false,
     distance: dist, elevationGain: gain, elevationLoss: loss, altMax,
@@ -160,7 +161,7 @@ async function doImport(payload) {
 export function decodeShareFromLocation() {
   if (!/^#s=./.test(location.hash)) return null;
   const hash = location.hash;
-  history.replaceState(null, "", location.pathname + location.search);
+  history.replaceState(history.state, "", location.pathname + location.search);
   try {
     return parseShareHash(hash);
   } catch {
@@ -180,18 +181,17 @@ function showImportModal(payload) {
   modal.querySelector("#share-import-meta").textContent =
     distLabel + (poiCount ? ` ${poiCount} repère${poiCount > 1 ? "s" : ""}.` : "");
   modal.classList.remove("hidden");
+  openOverlay("partage", () => modal.classList.add("hidden"));
 
-  const close = () => modal.classList.add("hidden");
-  modal.querySelector("#share-import-cancel").addEventListener("click", close, { once: true });
-  modal.querySelector("#share-import-cancel-2").addEventListener("click", close, { once: true });
-  modal.addEventListener("click", (e) => { if (e.target === modal) close(); }, { once: true });
-  modal.querySelector("#share-import-confirm").addEventListener("click", async () => {
-    close();
-    await doImport(payload);
-  }, { once: true });
+  // `onclick` et non des écouteurs « une fois » : un second lien reçu remplace le premier.
+  const close = () => closeOverlay("partage");
+  modal.querySelector("#share-import-cancel").onclick = close;
+  modal.querySelector("#share-import-cancel-2").onclick = close;
+  modal.onclick = (e) => { if (e.target === modal) close(); };
+  modal.querySelector("#share-import-confirm").onclick = () => { close(); doImport(payload); };
 }
 
-// Point d'entrée boot (main.js) : lien de partage détecté → modale de confirmation.
+// Au démarrage et quand un lien arrive dans l'app déjà ouverte (main.js) : modale de confirmation.
 export function checkIncomingShare() {
   const payload = decodeShareFromLocation();
   if (payload) showImportModal(payload);

@@ -4,7 +4,7 @@ import { state, allTrails, getTrail, trackOf, trackDistanceKm, sampleTrack } fro
 import { ensureElevation } from "./api.js";
 import { filteredTrails, updateFiltersBadge } from "./filters.js";
 import { map, markers, addMarker, drawActiveTrack, fitBoundsL, setMarkerVisible } from "./map.js";
-import { renderDetail, closeDetail } from "./detail.js";
+import { renderDetail, closeDetail, getDetailId } from "./detail.js";
 import { switchTab } from "./ui.js";
 import { saveTraces } from "./storage.js";
 import { toast } from "./toast.js";
@@ -77,9 +77,10 @@ export function renderLists() {
 
 export function renderAll() {
   renderLists();
-  // Re-render de la fiche réservé aux actions volontaires (ex. cœur favori) : jamais
+  // Re-render de la fiche OUVERTE, réservé aux actions volontaires (ex. cœur favori) : jamais
   // déclenché par un chargement de zone en arrière-plan (voir renderLists / catalog.js).
-  if (state.selectedId && getTrail(state.selectedId)) renderDetail(state.selectedId);
+  const id = getDetailId();
+  if (id && id === state.selectedId && getTrail(id)) renderDetail(id);
 }
 
 // ---------- Favoris / « Mes randos » ----------

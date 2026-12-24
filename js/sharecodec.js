@@ -124,6 +124,7 @@ export function encodeShare(trailLike, marks = []) {
       v: 1, mo: "w", n: name,
       w: trailLike.waypoints.map((w) => [roundCoord(w.lat), roundCoord(w.lon), w.name || ""]),
       pois,
+      ...(trailLike.own && { own: 1 }), // calculé sur l'appareil, et non par le serveur
     };
     return finalize(payload);
   }

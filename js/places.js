@@ -13,13 +13,16 @@
 //
 // Le jeu est minuscule (quelques dizaines de points) : il est chargé en entier au boot, ce
 // qui permet aux rendus de le lire de façon SYNCHRONE.
-import { map, domMarker, flyToL, mapZoom, setPinHandler } from "./map.js";
+import { map, domMarker, flyToL, revealPoint, mapZoom, setPinHandler } from "./map.js";
 import { state } from "./state.js";
 import { loadPlaces, putPlace, delPlace } from "./storage.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
 import { touchPlaces, tombstone } from "./sync.js";
+import { planner } from "./planner.js";
+import { loops } from "./loops.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 const byId = new Map();       // id → lieu
 const markers = new Map();    // id → marqueur MapLibre des lieux ENREGISTRÉS
@@ -184,7 +187,7 @@ export function pingSearchResult({ lat, lon, name, sub }) {
 // supprimer). Le bouton primaire porte la différence — « Enregistrer » puis « OK ».
 function openSheet({ lat, lon, place = null, seed = null }) {
   commitName(); // un nom en cours de saisie sur un AUTRE lieu n'est jamais perdu
-  sheet = { place, lat, lon, saved: !!place, context: seed?.context || "" };
+  sheet = { place, lat, lon, saved: !!place, context: seed?.context || "", found: !!seed };
   const token = ++lookupToken;
 
   el("place-eyebrow").textContent = place ? "Mon lieu" : seed ? "Lieu trouvé" : "Point épinglé";
@@ -199,6 +202,8 @@ function openSheet({ lat, lon, place = null, seed = null }) {
   setMeta(place ? metaOf(place) : seed ? metaOf({ context: seed.context }) : "");
 
   el("place-sheet").classList.remove("hidden");
+  openOverlay("lieu", closeSheet); // le retour du téléphone la referme
+  if (!map.isMoving()) revealPoint([lat, lon], document.querySelector("#place-sheet .mark-card")); // jamais dessous
 
   if (place) return;
   // L'altitude manque toujours ; le nom, lui, est déjà là quand le point vient d'une
@@ -235,16 +240,34 @@ function setMeta(text) {
   node.classList.toggle("hidden", !text);
 }
 
+// Rester où l'on était (session.js).
+export function placeState() {
+  if (!sheet) return null;
+  const { place, lat, lon, context, found } = sheet;
+  return { id: place?.id, lat, lon, name: el("place-name").value, context, found };
+}
+
+/** Le lieu enregistré, ou la punaise pas encore gardée. */
+export function resumePlace({ id, lat, lon, name, context, found }) {
+  if (id) { if (byId.has(id)) openPlace(byId.get(id)); return; }
+  if (found) pingSearchResult({ lat, lon, name, sub: context });
+  else showPin(lat, lon);
+  openSheet({ lat, lon, seed: found || name ? { name, context } : null });
+  if (!found) el("place-eyebrow").textContent = "Point épinglé";
+}
+
 function closeSheet() {
+  if (!sheet) return;
   commitName();
   // La punaise « fraîche » ne survit pas à la fermeture : un point non enregistré qui
   // resterait planté sur la carte se confondrait avec un lieu gardé. Exception : celle
   // d'une RECHERCHE, qui n'est pas un brouillon mais le résultat mis en valeur — la fermer
   // par curiosité ne doit pas effacer ce qu'on vient de chercher. Elle part au prochain
   // épinglage ou à la prochaine recherche.
-  if (!sheet?.saved && !pinSeed) clearPin();
+  if (!sheet.saved && !pinSeed) clearPin();
   sheet = null;
   el("place-sheet")?.classList.add("hidden");
+  closeOverlay("lieu");
 }
 
 // Le geste qui compte : un tap sur « Enregistrer » ET C'EST GARDÉ.
@@ -379,6 +402,8 @@ export function initPlaces() {
   // Rôle par défaut de l'appui long / clic droit hors navigation. Enregistré ici plutôt
   // qu'importé par map.js : c'est places.js qui dépend de la carte, pas l'inverse.
   setPinHandler((lngLat) => {
+    // Pendant un dessin, un doigt posé trop longtemps ne doit rien ouvrir.
+    if (planner.active || loops.active) return;
     showPin(lngLat.lat, lngLat.lng);
     openSheet({ lat: lngLat.lat, lon: lngLat.lng });
   });
@@ -402,9 +427,5 @@ export function initPlaces() {
       btn.textContent = "Copie impossible";
     }
     setTimeout(() => (btn.textContent = "Copier"), 1500);
-  });
-
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "Escape" && !el("place-sheet")?.classList.contains("hidden")) closeSheet();
   });
 }

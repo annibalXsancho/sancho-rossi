@@ -1,10 +1,10 @@
 // Sancho Rossi — coquille UI : thème, navigation par onglets, réglages
 import { esc } from "./escape.js";
 import { state } from "./state.js";
-import { map, layersConfig, applyLayer, addMarker, markers, promptGeolocation } from "./map.js";
+import { map, layersConfig, applyLayer, addMarker, markers, promptGeolocation, toggleLayers } from "./map.js";
 import { renderAll, renderFavCount } from "./trails.js";
-import { isDetailOpen, closeDetail, isFullMapOpen, closeFullMap, consumeSelfBack } from "./detail.js";
-import { isDepartOpen, closeDepart } from "./depart.js";
+import { closeDetail } from "./detail.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 import { renderSafety, saveContacts } from "./security.js";
 import { loadWikiPhotos } from "./photos.js";
 import { saveTraces, putMeta, clearAll } from "./storage.js";
@@ -13,7 +13,7 @@ import { toast } from "./toast.js";
 import { initSync, renderSyncStatus, scheduleSync } from "./sync.js";
 import { renderOutingsBlock } from "./outings.js";
 import { clearRecords } from "./recstore.js";
-import { isBilanOpen, closeBilan, renderPastOutings } from "./bilan.js";
+import { closeBilan, renderPastOutings } from "./bilan.js";
 import { forgetSession } from "./session.js";
 
 // Surface approximative d'une bbox, en km² (équirectangulaire — largement suffisant pour
@@ -39,17 +39,25 @@ export const getBeforeSettings = () => beforeSettings;
 
 export function switchTab(name) {
   if (name === "reglages" && state.view !== "reglages") beforeSettings = state.view || "carte";
-  // Un clic d'onglet doit toujours répondre : on referme la fiche qui recouvre tout
-  if (isDetailOpen()) closeDetail();
+  // Un clic d'onglet doit toujours répondre : on referme ce qui recouvre tout
+  closeDetail();
   closeBilan();
+  toggleLayers(false);
   state.view = name;
+  // Le retour ramène à la carte, et des réglages à l'onglet d'avant, au lieu de quitter l'appli.
+  if (name === "reglages") openOverlay("reglages", () => { if (state.view === "reglages") switchTab(beforeSettings); });
+  else {
+    closeOverlay("reglages");
+    if (name === "carte") closeOverlay("onglet");
+    else openOverlay("onglet", () => { if (state.view !== "carte") switchTab("carte"); });
+  }
   document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
   document.getElementById(`view-${name}`).classList.remove("hidden");
   document.querySelectorAll(".tab-nav-btn").forEach((b) =>
     b.classList.toggle("active", b.dataset.view === name)
   );
   if (name === "carte") {
-    setTimeout(() => map.resize(), 60);
+    map.resize(); // tout de suite : ce qu'on cadre ensuite tombe juste
     // Explorer : on propose la géoloc à la première ouverture (invite native au bon
     // moment, refus mémorisé — jamais de relance). Voir map.js promptGeolocation.
     promptGeolocation();
@@ -188,29 +196,23 @@ export async function refreshTilesCount() {
   }
 }
 
+// Sur iPhone le clavier recouvre la page sans la réduire : `--kb` dit de combien.
+function watchKeyboard() {
+  const vv = window.visualViewport;
+  const measure = () => {
+    const hidden = innerHeight - vv.height - vv.offsetTop;
+    const kb = hidden > 120 && vv.scale < 1.01 ? Math.round(hidden) : 0; // moins : barre du navigateur
+    document.documentElement.style.setProperty("--kb", `${kb}px`);
+  };
+  vv?.addEventListener("resize", measure);
+  vv?.addEventListener("scroll", measure);
+}
+
 export function initUi() {
+  watchKeyboard();
   const themeSelect = document.getElementById("setting-theme");
   applyTheme(document.documentElement.dataset.theme || "light");
   themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
-
-  // Échap : referme la carte plein écran, puis la fiche, puis le panneau de calques
-  document.addEventListener("keydown", (e) => {
-    if (e.key !== "Escape") return;
-    if (isDepartOpen()) closeDepart();
-    else if (isFullMapOpen()) closeFullMap();
-    else if (isDetailOpen()) closeDetail();
-    else document.getElementById("layers-panel").classList.add("hidden");
-  });
-
-  // Bouton retour du navigateur : dépile carte plein écran puis fiche, jamais l'app.
-  // Un popstate que l'app s'est provoqué à elle-même (Échap, ✕) est déjà traité.
-  window.addEventListener("popstate", () => {
-    if (consumeSelfBack()) return;
-    if (isBilanOpen()) closeBilan(true);
-    else if (isDepartOpen()) closeDepart(true);
-    else if (isFullMapOpen()) closeFullMap(true);
-    else if (isDetailOpen()) closeDetail(true);
-  });
 
   document.querySelectorAll(".tab-nav-btn").forEach((b) =>
     b.addEventListener("click", () => switchTab(b.dataset.view))

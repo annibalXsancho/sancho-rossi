@@ -11,7 +11,7 @@
 //     portant `highway=… surface=… sac_scale=…`. C'est la seule source de tags de
 //     terrain que nous ayons (couverture mesurée : highway 100 %, surface 27–100 %,
 //     sac_scale 0–84 % selon les massifs → toujours prévoir l'absence).
-import { haversineKm } from "./state.js";
+import { haversineKm } from "./geo.js";
 import { fetchRetry } from "./net.js";
 
 const BROUTER_URL = "https://brouter.de/brouter";

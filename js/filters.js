@@ -2,6 +2,7 @@
 import { state, allTrails, gainOf, estDurationH } from "./state.js";
 import { renderAll, renderList } from "./trails.js";
 import { fetchRetry } from "./net.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 // ---------- Prédicats de critères terrain ----------
 // L'info eau/refuge n'est fiable que pour la graine curée : les tracés OSM chargés à la
@@ -172,6 +173,7 @@ export function updateFiltersBadge(resultCount) {
 export function openFilters() {
   if (moreFiltersCount()) document.getElementById("filters-more").open = true;
   document.getElementById("filters-modal").classList.remove("hidden");
+  openOverlay("filtres", () => document.getElementById("filters-modal").classList.add("hidden"));
   refreshRegionOptions();
   updateFiltersBadge(filteredTrails().length);
 }
@@ -188,13 +190,32 @@ function markChip(chip, on) {
   chip.setAttribute("aria-pressed", String(on));
 }
 
+// ---------- Rester où l'on était (session.js) ----------
+const FIELDS = {
+  "filter-dist-min": "distMin", "filter-dist-max": "distMax", "filter-gain-min": "gainMin",
+  "filter-gain-max": "gainMax", "filter-dur-max": "durMax", "filter-drive-max": "driveMax",
+  "filter-type": "type", "sort-by": "sortBy",
+};
+const CHIPS = { "filter-days": "days", "filter-difficulty": "difficulty", "filter-source": "source" };
+const KEPT = [...Object.values(FIELDS), ...Object.values(CHIPS), "region", "needsWater", "needsShelter", "userPos"];
+
+export const filtersState = () => Object.fromEntries(KEPT.map((k) => [k, state[k]]));
+
+export function restoreFilters(saved) {
+  Object.assign(state, saved);
+  for (const [id, key] of Object.entries(FIELDS)) document.getElementById(id).value = state[key] ?? "";
+  for (const [id, key] of Object.entries(CHIPS))
+    document.querySelectorAll(`#${id} .chip`).forEach((c) => markChip(c, c.dataset.value === state[key]));
+  document.querySelectorAll("#filter-terrain .chip").forEach((c) =>
+    markChip(c, c.dataset.terrain === "water" ? state.needsWater : state.needsShelter));
+  refreshRegionOptions();
+  refresh();
+}
+
 export function initFilters() {
   const filtersModal = document.getElementById("filters-modal");
 
-  function closeFilters() {
-    filtersModal.classList.add("hidden");
-  }
-
+  const closeFilters = () => closeOverlay("filtres");
   document.getElementById("filters-close").addEventListener("click", closeFilters);
   document.getElementById("filters-apply").addEventListener("click", closeFilters);
   filtersModal.addEventListener("click", (e) => { if (e.target === filtersModal) closeFilters(); });

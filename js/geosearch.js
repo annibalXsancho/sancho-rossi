@@ -18,11 +18,12 @@
 // planificateur (S-PLAN) en monte une deuxième instance pour son champ « point de
 // passage » — d'où l'état déplacé en closure, une instance = un champ.
 import { state } from "./state.js";
-import { boundsOf, boundsZoomL, flyToL } from "./map.js";
+import { boundsOf, boundsZoomL, flyToL, map } from "./map.js";
 import { pingSearchResult } from "./places.js";
 import { switchTab } from "./ui.js";
 import { renderList } from "./trails.js";
 import { fetchRetry } from "./net.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 const GEO_URL = "https://nominatim.openstreetmap.org/search";
 const DEBOUNCE_MS = 500;
@@ -40,12 +41,23 @@ const PIN_SVG =
   'stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.5-7-11a7 7 0 0 1 14 0c0 4.5-7 11-7 11Z"/>' +
   '<circle cx="12" cy="10" r="2.4"/></svg>';
 
-// Résultat Nominatim → { name court, sub région/pays, lat, lon, bounds }.
+// Zone affichée, élargie à une vingtaine de kilomètres : ses lieux passent devant leurs
+// homonymes (« La Colma », « Alpe », « refuge ») sans écarter les autres. Vue trop large : rien.
+function nearby() {
+  const c = map.getCenter(), b = map.getBounds();
+  const dLat = Math.max(0.1, (b.getNorth() - b.getSouth()) / 2);
+  const dLng = Math.max(0.15, (b.getEast() - b.getWest()) / 2);
+  if (dLng > 5) return "";
+  return `&viewbox=${[c.lng - dLng, c.lat + dLat, c.lng + dLng, c.lat - dLat].map((v) => v.toFixed(3)).join()}`;
+}
+
+// Résultat Nominatim → { name court, sub commune/région, lat, lon, bounds }.
 function shape(r) {
   const a = r.address || {};
   const name = r.name || String(r.display_name).split(",")[0].trim();
   const region = a.state || a.region || a.county || a.state_district;
-  const sub = [region, a.country].filter(Boolean).join(", ");
+  const town = a.city || a.town || a.village; // départage les homonymes
+  const sub = (town && town !== name ? [town, region] : [region, a.country]).filter(Boolean).join(", ");
   // boundingbox Nominatim : [sud, nord, ouest, est] (chaînes).
   const bb = r.boundingbox?.map(Number);
   const bounds =
@@ -63,45 +75,46 @@ export function createGeoSuggest({ input, box, onPick, container = input?.parent
   if (!input || !box) return { clear() {} };
   let controller, timer;
   let results = [];
+  let asked = ""; // le texte auquel `results` répond
   let activeIdx = -1;
 
-  function loadingRow() {
-    box.innerHTML = `<div class="geo-empty geo-loading">Recherche…</div>`;
+  function show(html) {
+    box.innerHTML = html;
     box.classList.remove("hidden");
     input.setAttribute("aria-expanded", "true");
+    openOverlay("recherche", hide); // le retour du téléphone referme la liste
   }
 
   async function fetchSuggest(q) {
     controller?.abort();
     controller = new AbortController();
     const ctrl = controller;   // capturé localement : distingue un abort-frappe d'un timeout
-    loadingRow();
+    show(`<div class="geo-empty geo-loading">Recherche…</div>`);
     try {
       const url =
         `${GEO_URL}?q=${encodeURIComponent(q)}&format=jsonv2` +
-        `&limit=6&addressdetails=1&accept-language=fr`;
+        `&limit=6&addressdetails=1&accept-language=fr${nearby()}`;
       // Pas de retry : politique Nominatim ≤ 1 req/s + recherche live (chaque frappe annule).
       const res = await fetchRetry(url, { signal: ctrl.signal, retries: 0, timeout: 12000 });
       if (!res.ok) throw new Error();
       results = (await res.json()).map(shape);
+      asked = q;
       activeIdx = -1;
       render(q);
     } catch {
       if (ctrl.signal.aborted) return; // remplacée par une frappe plus récente (pas un timeout)
       results = [];
-      box.innerHTML = `<div class="geo-empty">Recherche indisponible.</div>`;
-      box.classList.remove("hidden");
+      asked = "";
+      show(`<div class="geo-empty">Recherche indisponible.</div>`);
     }
   }
 
   function render(q) {
     if (!results.length) {
-      box.innerHTML = `<div class="geo-empty">Aucun lieu « ${escapeHtml(q)} ».</div>`;
-      box.classList.remove("hidden");
-      input.setAttribute("aria-expanded", "true");
+      show(`<div class="geo-empty">Aucun lieu « ${escapeHtml(q)} ».</div>`);
       return;
     }
-    box.innerHTML = results
+    show(results
       .map(
         (r, i) => `<button type="button" class="geo-item${i === activeIdx ? " active" : ""}" data-i="${i}" role="option">
           <span class="geo-pin">${PIN_SVG}</span>
@@ -111,16 +124,17 @@ export function createGeoSuggest({ input, box, onPick, container = input?.parent
           </span>
         </button>`
       )
-      .join("");
-    box.classList.remove("hidden");
-    input.setAttribute("aria-expanded", "true");
+      .join(""));
   }
 
   function hide() {
+    clearTimeout(timer);
+    controller?.abort(); // une réponse tardive ne rouvre pas la liste
     box.classList.add("hidden");
     box.innerHTML = "";
     activeIdx = -1;
     input.setAttribute("aria-expanded", "false");
+    closeOverlay("recherche");
   }
 
   function pick(i) {
@@ -133,8 +147,9 @@ export function createGeoSuggest({ input, box, onPick, container = input?.parent
   async function submit() {
     const q = input.value.trim();
     if (q.length < MIN_CHARS) return;
-    if (!results.length) await fetchSuggest(q);
-    pick(activeIdx >= 0 ? activeIdx : 0);
+    clearTimeout(timer);
+    if (asked !== q) await fetchSuggest(q);
+    if (asked === q && input.value.trim() === q) pick(Math.max(activeIdx, 0));
   }
 
   function move(delta) {
@@ -148,8 +163,8 @@ export function createGeoSuggest({ input, box, onPick, container = input?.parent
     const q = input.value.trim();
     clearTimeout(timer);
     if (q.length < MIN_CHARS) {
-      controller?.abort();
       results = [];
+      asked = "";
       hide();
       return;
     }
@@ -180,6 +195,7 @@ export function createGeoSuggest({ input, box, onPick, container = input?.parent
     clear() {
       input.value = "";
       results = [];
+      asked = "";
       hide();
     },
   };
@@ -236,9 +252,7 @@ export function initGeoSearch() {
 
   toggle.addEventListener("click", () => input.focus());
   input.addEventListener("focus", () => {
-    // Sur mobile, la feuille se replie pour laisser la place aux suggestions.
-    if (window.matchMedia("(max-width: 700px)").matches)
-      document.getElementById("results-panel")?.classList.add("sheet-collapsed");
+    closeOverlay("accueil"); // au téléphone, la feuille se replie : place aux suggestions
   });
   input.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.stopPropagation(); closeDock(); }

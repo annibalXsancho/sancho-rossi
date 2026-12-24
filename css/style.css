@@ -1403,12 +1403,15 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
    chiffres sont déjà dans le dock bas, à côté du profil. */
 .plan-peek { display: none; }
 
+.plan-quick { display: none; } /* mobile uniquement aussi : fermer, annuler, enregistrer */
+
 /* Rangée d'outils : icônes seules, l'intitulé vit dans le title/aria-label */
 .plan-tools { display: flex; gap: 8px; margin-bottom: 12px; }
 .plan-tools .btn { flex: 1; gap: 8px; justify-content: center; font-size: var(--fs-base); padding: 8px 0; }
 .plan-tools.hidden { display: none; }
 
 /* Marqueur de point de passage : lettre A, B, C… posée sur la carte */
+.plan-tapping .plan-wp { pointer-events: none; }
 .plan-wp {
   display: grid; place-items: center;
   width: 26px; height: 26px;
@@ -2024,7 +2027,7 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .fm-detail-row span { color: var(--text-soft); }
 .fm-detail-row b { font-weight: 700; font-variant-numeric: tabular-nums; }
 
-@media (max-width: 700px) {
+@media (max-width: 700px), (max-height: 500px) {
   .fullmap-topbar { top: 12px; left: 12px; right: 58px; }
   .fullmap-title { font-size: var(--fs-sm); padding: 8px 12px; }
   .fullmap-overlay .fullmap-stack { top: 58px; right: 12px; }
@@ -2688,9 +2691,12 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
   padding: 0 var(--sp-4) calc(var(--sp-4) + env(safe-area-inset-bottom, 0px));
   max-height: 82vh;
   overflow: hidden;
+  display: flex;
+  flex-direction: column;
   transform: translateY(0);
   transition: transform 220ms ease-out;
 }
+.nav-sheet > * { flex: none; }
 .nav-sheet-collapsed { transform: translateY(calc(100% - var(--nav-peek))); }
 .nav-sheet-dragging { transition: none; transform: translateY(var(--nav-y, 0px)); }
 
@@ -2772,7 +2778,7 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .returned-text { margin: var(--sp-2) 0 var(--sp-3); color: var(--text-soft); font-size: var(--fs-base); }
 #returned-later { margin-top: var(--sp-2); }
 
-.nav-sheet-body { padding-top: var(--sp-1); }
+.nav-sheet > .nav-sheet-body { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding-top: var(--sp-1); }
 .nav-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); margin-bottom: var(--sp-3); }
 .nav-stat { text-align: center; background: var(--surface-2); border-radius: var(--radius); padding: 8px 4px; }
 .nav-stat span { display: block; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2789,7 +2795,8 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 }
 
 /* ---- Marqueur de position (flèche orientée au cap) ---- */
-.nav-pos { position: relative; width: 30px; height: 30px; }
+/* C'est MapLibre qui place ses marqueurs : ni `position` ni animation de `transform` ici. */
+.nav-pos { width: 30px; height: 30px; }
 .nav-pos::after {
   content: "";
   position: absolute;
@@ -3205,14 +3212,14 @@ body.primal-active .nav-fabs { display: none; }
 /* Punaise sur la carte. Pleine = lieu enregistré ; contour = point tout juste épinglé, pas
    encore gardé — l'état se lit sans légende. Le liseré sombre porte le contraste sur tous
    les fonds, même logique que le tracé (TRACK_CASING). */
-.place-pin { position: relative; width: 30px; height: 30px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
+.place-pin { width: 30px; height: 30px; filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45)); }
 .place-pin svg { position: relative; width: 100%; height: 100%; display: block; }
 .place-pin.saved, .place-pin.clickable { cursor: pointer; }
 .place-pin.saved svg path { fill: var(--accent); stroke: rgba(9, 9, 11, 0.62); stroke-width: 1.1; }
 .place-pin.saved svg circle { fill: #fff; }
 .place-pin.fresh svg path { fill: rgba(9, 9, 11, 0.55); stroke: #fff; stroke-width: 1.5; }
 .place-pin.fresh svg circle { fill: #fff; }
-.place-pin.fresh { animation: place-drop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); transform-origin: 50% 100%; }
+.place-pin.fresh svg { animation: place-drop 260ms cubic-bezier(0.2, 0.9, 0.3, 1.2); transform-origin: 50% 100%; }
 @keyframes place-drop {
   from { transform: translateY(-14px) scale(0.7); opacity: 0; }
   to { transform: none; opacity: 1; }
@@ -3281,7 +3288,7 @@ body.primal-active .nav-fabs { display: none; }
 .place-row-del { padding: 8px 12px; font-size: var(--fs-sm); }
 
 @media (prefers-reduced-motion: reduce) {
-  .place-pin.fresh { animation: none; }
+  .place-pin.fresh svg { animation: none; }
   /* Le ping garde sa forme mais ne bat pas : l'anneau reste posé sur la pointe. */
   .place-ping { animation: none; opacity: 0.5; }
 }
@@ -4033,7 +4040,8 @@ body.primal-active .nav-fabs { display: none; }
      et non « Planifier votre itinéraire », qu'on veut lire quand la feuille est réduite. */
   .plan-panel.has-route .plan-title { display: none; }
   .plan-panel-scroll { flex: 1; min-height: 0; }
-
+}
+@media (max-width: 700px), (max-height: 500px) { /* téléphone, debout ou couché */
   /* Bandeau des métriques : la portion de feuille laissée visible en position réduite.
      Posé juste sous la poignée, donc au ras du bas de l'écran, au-dessus des onglets. */
   .plan-peek {
@@ -4064,6 +4072,8 @@ body.primal-active .nav-fabs { display: none; }
   }
   .plan-dock-bar { justify-content: flex-end; }
   .plan-dock-stats { gap: var(--sp-3); }
+}
+@media (max-width: 700px) {
   /* La pastille flottante se recentre : plus de panneau latéral à contourner. */
   .plan-loop-fab { left: 50%; }
   .dock-stat.big span { font-size: var(--fs-lg); }
