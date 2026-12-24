@@ -280,7 +280,7 @@ function renderResult() {
 function setBusy(on, msg) {
   loops.busy = on;
   el("loops-generate").disabled = on;
-  el("loops-generate").textContent = on ? "routage…" : "Génère";
+  el("loops-generate").textContent = on ? "routage…" : "Générer";
   ["loops-another", "loops-save"].forEach((id) => { const b = el(id); if (b) b.disabled = on; });
   const status = el("loops-status");
   status.textContent = msg || "";

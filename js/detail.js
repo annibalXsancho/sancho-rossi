@@ -1376,10 +1376,12 @@ export function initDetail() {
   });
   // Un clic sur la carte referme le sélecteur : pas de panneau qui traîne au-dessus du
   // tracé qu'on cherche justement à regarder.
-  document.getElementById("fullmap")?.addEventListener("pointerdown", () => {
+  const closeLayers = () => {
     layersPanel?.classList.add("hidden");
     layersBtn?.setAttribute("aria-expanded", "false");
-  });
+  };
+  document.getElementById("fullmap")?.addEventListener("pointerdown", closeLayers);
+  layersPanel?.querySelector(".layers-close").addEventListener("click", closeLayers);
 
   const pickBase = (name) => {
     readLayerPrefs();

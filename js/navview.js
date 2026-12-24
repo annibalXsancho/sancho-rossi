@@ -70,7 +70,7 @@ function renderSession() {
       </div>
       <div class="nav-session-actions">
         <button class="btn btn-primary" id="navview-map">Voir la carte</button>
-        <button class="btn" id="navview-primal">${ICON_PRIMAL} Primal mode</button>
+        <button class="btn" id="navview-primal">${ICON_PRIMAL} Mode primal</button>
         <button class="btn btn-ghost btn-danger" id="navview-stop">Terminer</button>
       </div>
     </div>`;

@@ -12,7 +12,8 @@ Outil de randonnée personnel (mono-utilisateur, pas de social) : découvrir et 
 
 ## Architecture
 - `index.html` — structure, onglets Accueil / Carte / Itinéraires / Réglages + Sécurité.
-- `css/style.css` — tout le style.
+- `css/ui.css` — **échelle et composants communs** (couche `ui`) : jetons, boutons, champs, lignes, matière des menus, place de chaque volet. L'emporte toujours sur `style.css`, quelle que soit la spécificité. Ne pas y poser `display` sur un composant : cela rouvrirait ce qu'un écran masque.
+- `css/style.css` — habillage historique, écran par écran (couche `legacy`) ; MapLibre est en couche `vendor`. Une règle reprise dans `ui.css` se retire de `style.css`.
 - `js/` — logique (découpage en modules ES prévu au sprint S1, voir ROADMAP.md).
 - `js/map.js` — carte **MapLibre GL JS** (CDN, sans clé) : table de sources `TILE_TEMPLATES`, calques, tracés, POI. Leaflet a été retiré de la carte principale en juillet 2026 ; ne pas proposer d'API Leaflet ici.
 - `js/places.js` — **lieux épinglés** : appui long / clic droit → punaise + feuille (nom par géocodage inverse, altitude, coordonnées) → store IndexedDB `places`. Distinct des repères de terrain (`fieldmarks.js`, indexés PAR TRACÉ) et des POI Overpass (donnée publique).
@@ -37,7 +38,10 @@ Outil de randonnée personnel (mono-utilisateur, pas de social) : découvrir et 
 
 ## Identité graphique & UX — v3 (choix utilisateur, 23/12/2026, ne pas dévier)
 Sobre et professionnel, inspiration OpenAI : **noir, blanc, nuances de gris, avec de la texture**. Le thème noir et rouge de la v2 est abandonné.
-- **Fond noir travaillé** (#050505) : grain (`assets/grain.svg`) et courbes de niveau (`assets/contours.svg`) sur les surfaces pleines, jamais par-dessus la carte.
+- **Fond noir travaillé** (#050505) : halos gris larges (`--page-halo`), grain (`assets/grain.svg`) et courbes de niveau (`assets/contours.svg`) sur les pages. Les cartes de contenu sont unies.
+- **Menus en fondu noir translucide** *(demande du propriétaire, 23/12/2026)* : `--menu-fade` + `--menu-halo` + grain + flou, la carte se devine dessous. Une seule matière pour tout volet, feuille, bulle et message.
+- **Un volet à la fois** : au téléphone, les calques sont une feuille du bas qui remplace l'exploration ; au bureau, le volet tient la gauche, recherche et météo partagent la colonne restante.
+- **La carte d'abord** *(demande du propriétaire, 23/12/2026 : « l'écran est saturé »)* : feuille d'exploration réduite = une rangée (Créer, Randos ici) ; au bureau, un volet a la hauteur de son contenu ; un itinéraire, un critère = une ligne ; un bloc vide ne s'affiche pas ; l'échelle n'apparaît au téléphone que pendant un zoom. Ne rien rajouter à demeure sur la carte.
 - **Un outil, pas un conseiller** : données et actions, aucun conseil ni texte d'explication *(demande du propriétaire, 23/12/2026)*.
 - **Aucune couleur d'accent** : action primaire = aplat blanc en pilule, texte noir (`--accent` / `--on-accent`) ; alerte = inversion. Seule exception : le rouge `--danger`, réservé au secours et au danger. Pas de vert.
 - **Cartes en couleur** *(choix du propriétaire, 23/12/2026)* : fonds d'origine partout (carte, fiche, plein écran, 3D, navigation), quel que soit le thème — ni désaturation, ni inversion, ni bouton gris. Tracé magenta liseré blanc (`TRACK_COLOR`, même teinte que `--trail` pour la position) : seule couleur propre à l'appli, réservée à la carte.
@@ -54,7 +58,7 @@ Sobre et professionnel, inspiration OpenAI : **noir, blanc, nuances de gris, ave
 - **L'aplat blanc est rare** : un seul par écran (l'action primaire), plus l'état actif et l'alerte.
 - **Textes externes** (OSM, lien de partage, GPX, synchro, saisie) : toujours `esc()` de `js/escape.js` avant tout `innerHTML`.
 - **Aucun encadré 1px autour d'un contrôle.** Un séparateur INTERNE de liste est permis : filet `--hairline` posé en `box-shadow: inset`, jamais en `border`.
-- **Jetons** : `--elev-1/2/3` (posé / flottant / modal), `--fs-micro|sm|base|md|lg`, `--ease` + `--dur-1|2`, `--safe-t`/`--safe-b` (encoches). Aucune ombre ni taille de texte écrite à la main.
+- **Jetons** (tous dans `ui.css`) : `--sp-1…6` (grille de 4), `--ctl|ctl-sm|ctl-lg` (hauteur des contrôles, 48 px au doigt), `--elev-1/2/3` (posé / flottant / modal), `--fs-sm|base|md|lg|xl|2xl|3xl`, `--ease` + `--dur-1|2`, `--safe-t`/`--safe-b` (encoches). Aucune ombre ni taille de texte écrite à la main.
 - **Champs et curseurs** : les primitives `:where(select, input…)` et `input[type=range]` habillent tout par défaut, à specificité **zéro** — un composant qui a son propre habillage (recherche de carte, planificateur) le garde sans avoir à surenchérir. *(Piège : en sélecteurs d'éléments, elles gagnaient par ordre et un champ replié à `width: 0` conservait son rembourrage.)*
 - **Pictogrammes : `js/icons.js`**, grille 24, `currentColor`, classe `.ic` — jamais d'emoji dans l'interface (le système d'exploitation les dessine, la charte n'a pas la main). Les emojis des messages SORTANTS (SMS, WhatsApp, ntfy) restent. Écran vide = `emptyState(nom, texte)`.
 

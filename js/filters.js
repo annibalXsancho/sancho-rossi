@@ -130,14 +130,14 @@ export async function ensureDriveTimes() {
 }
 
 // ---------- Panneau de filtres partagé ----------
+const isSet = (v) => v != null && v !== "" && v !== false;
+// Critères rangés sous « Plus de critères » : s'il y en a un d'actif, le volet s'ouvre dessus.
+function moreFiltersCount() {
+  return [state.source, state.region, state.type, state.distMin, state.gainMin, state.durMax,
+    state.needsWater, state.needsShelter, state.driveMax].filter(isSet).length;
+}
 function activeFiltersCount() {
-  return [
-    state.days, state.difficulty, state.source, state.region, state.type,
-    state.distMin != null ? "x" : "", state.distMax != null ? "x" : "",
-    state.gainMin != null ? "x" : "", state.gainMax != null ? "x" : "",
-    state.durMax != null ? "x" : "", state.needsWater ? "x" : "",
-    state.needsShelter ? "x" : "", state.driveMax != null ? "x" : "",
-  ].filter(Boolean).length;
+  return moreFiltersCount() + [state.days, state.difficulty, state.distMax, state.gainMax].filter(isSet).length;
 }
 
 // Le catalogue étant chargé à la demande, la liste des régions est reconstruite
@@ -163,12 +163,14 @@ export function updateFiltersBadge(resultCount) {
     el.textContent = n;
     el.classList.toggle("hidden", n === 0);
   });
+  document.getElementById("filters-reset").classList.toggle("hidden", n === 0);
   document.getElementById("filters-count").textContent =
     `${resultCount ?? filteredTrails().length} itinéraire${(resultCount ?? 0) > 1 ? "s" : ""}`;
 }
 
 // Ouvre la modale de filtres (aussi appelée depuis le pont « Affiner par critères » de l'accueil).
 export function openFilters() {
+  if (moreFiltersCount()) document.getElementById("filters-more").open = true;
   document.getElementById("filters-modal").classList.remove("hidden");
   refreshRegionOptions();
   updateFiltersBadge(filteredTrails().length);
@@ -179,6 +181,11 @@ export function openFilters() {
 function refresh() {
   renderAll();
   ensureDriveTimes();
+}
+
+function markChip(chip, on) {
+  chip.classList.toggle("active", on);
+  chip.setAttribute("aria-pressed", String(on));
 }
 
 export function initFilters() {
@@ -209,28 +216,33 @@ export function initFilters() {
     chip.addEventListener("click", () => {
       const key = chip.dataset.terrain === "water" ? "needsWater" : "needsShelter";
       state[key] = !state[key];
-      chip.classList.toggle("active", state[key]);
+      markChip(chip, state[key]);
       refresh();
     });
   });
 
   // Temps de route depuis ma position (borné, OSRM Table à la demande).
-  document.getElementById("filter-drive-pos").addEventListener("click", (e) => {
+  // La position n'est demandée qu'au moment où le critère sert.
+  let locating = false;
+  function locate() {
+    if (locating || !navigator.geolocation) return;
+    locating = true;
     driveStatus("Localisation…");
-    navigator.geolocation?.getCurrentPosition(
+    navigator.geolocation.getCurrentPosition(
       (pos) => {
+        locating = false;
         state.userPos = { lat: pos.coords.latitude, lon: pos.coords.longitude };
         driveCache.clear();
-        e.currentTarget.classList.add("faved");
-        driveStatus("Position acquise.");
+        driveStatus("");
         refresh();
       },
-      (err) => driveStatus(`Position indisponible : ${err.message}`)
+      (err) => { locating = false; driveStatus(`Position indisponible : ${err.message}`); }
     );
-  });
+  }
   document.getElementById("filter-drive-max").addEventListener("input", (e) => {
     state.driveMax = e.target.value === "" ? null : Number(e.target.value);
-    refresh();
+    if (state.driveMax != null && !state.userPos) locate();
+    else refresh();
   });
 
   document.getElementById("filters-reset").addEventListener("click", () => {
@@ -240,15 +252,12 @@ export function initFilters() {
       needsWater: false, needsShelter: false, driveMax: null, userPos: null, search: "",
     });
     driveCache.clear();
-    document.querySelectorAll("#filters-modal .filter-group").forEach((g) => {
-      g.querySelectorAll(".chip").forEach((c) => c.classList.toggle("active", c.dataset.value === ""));
-    });
+    document.querySelectorAll("#filters-modal .chip").forEach((c) => markChip(c, false));
     ["filter-region", "filter-type"].forEach((id) => (document.getElementById(id).value = ""));
     ["filter-dist-min", "filter-dist-max", "filter-gain-min", "filter-gain-max",
       "filter-dur-max", "filter-drive-max"].forEach(
       (id) => (document.getElementById(id).value = "")
     );
-    document.getElementById("filter-drive-pos").classList.remove("faved");
     driveStatus("");
     document.getElementById("search-input").value = "";
     renderAll();
@@ -263,9 +272,9 @@ export function initFilters() {
   function bindChips(groupId, key) {
     document.querySelectorAll(`#${groupId} .chip`).forEach((chip) => {
       chip.addEventListener("click", () => {
-        document.querySelectorAll(`#${groupId} .chip`).forEach((c) => c.classList.remove("active"));
-        chip.classList.add("active");
-        state[key] = chip.dataset.value;
+        // Retoucher la puce active lève le critère : pas de puce « Tous ».
+        state[key] = state[key] === chip.dataset.value ? "" : chip.dataset.value;
+        document.querySelectorAll(`#${groupId} .chip`).forEach((c) => markChip(c, c.dataset.value === state[key]));
         refresh();
       });
     });
