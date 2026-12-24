@@ -1,10 +1,12 @@
-# Reprise — état au 23/12/2026
+# Reprise — état au 24/12/2026
 
 À lire en début de session, avec `CLAUDE.md` et `docs/CDC.md`.
 
 ## En ligne
 https://annibalxsancho.github.io/sancho-rossi/ (GitHub Pages depuis `main`).
-Branche de travail : `claude/refonte-pro`, alignée sur `main` à la rédaction.
+Mise en page harmonisée et écran carte épuré : PR 2, fusionnée le 24/12/2026.
+Corrections de défauts par-dessus : branche `claude/corrections-defauts` (PR vers `main`).
+`claude/refonte-pro` est abandonnée : ne pas la fusionner.
 Version précédente de l'appli (avant refonte) : commit `7d97fc2`.
 
 ## Attentes du propriétaire (ses mots comptent)
@@ -22,8 +24,19 @@ onglets Carte / Mes randos / Sécurité, fiche, « Avant de partir », navigatio
 enregistrée + bilan avec photos, boussole plein écran, numéros d'urgence, gares/arrêts/panoramas/
 sommets, import de photos et de plans, textes épurés.
 
+**Corrections du 24/12/2026** (essayées au doigt dans Chromium, téléphone debout et couché) :
+- « Créer » ne dépend plus du serveur : tracé en moins d'une seconde, hors réseau dans une zone déjà vue ;
+  chiffres, annuler et enregistrer toujours visibles ; recherche de lieu lisible clavier ouvert ;
+  double toucher = zoom ; « Boucle », recalage GPX et liens de partage utilisent le même calcul.
+- Le retour du téléphone ferme l'écran ouvert, il ne quitte plus l'appli ; rafraîchir ramène au même
+  endroit, volet et brouillon compris (Créer, Boucle, Trains, aperçu, lieu, Calques, Filtres, Urgence).
+- Rien ne se couvre : aperçu, liste des gares, « Urgence · 112 », point touché en bas de carte.
+- Téléphone couché : volets à gauche, carte libre à droite (Créer, navigation, plein écran).
+- Punaises et position au bon endroit, relief 3D cadré, tracé effacé après « Terminer ».
+
 ## À faire, dans l'ordre
-1. **Retours du propriétaire après essai iPhone** : SMS, partage, boussole, wake-lock, mode avion.
+1. **Retours du propriétaire après essai sur son téléphone** : « Créer », SMS, partage, boussole,
+   wake-lock, mode avion.
 2. **Harmonisation de la mise en page** : première étape faite (23/12/2026, `css/ui.css`) — échelle,
    composants, fonds de menus, un volet à la fois. Écran carte épuré à sa demande (« saturé ») : feuille
    réduite à une rangée, liste en lignes, filtres à quatre critères + « Plus de critères », idées du
@@ -35,8 +48,12 @@ sommets, import de photos et de plans, textes épurés.
 
 ## Défauts connus
 - Heure d'arrivée calculée de deux façons (fiche / météo à l'heure de passage) : unifier.
-- Urgence non rouverte après rafraîchissement ; boussole masquée quand la feuille de navigation est dépliée.
-- Filtres : « Excellent » (bilan) seul sur sa ligne .
+- Navigation, téléphone debout : boutons ronds (calques, repère, boussole) sous la feuille quand elle est dépliée.
+- Téléphone couché, clavier ouvert : un ou deux résultats de recherche visibles, la liste défile.
+- Bilan : « Excellent » seul sur sa ligne.
+- Un itinéraire calculé dans le téléphone peut différer de celui de l'ancien serveur (15 identiques sur 25
+  comparés ; les autres suivent aussi de vrais sentiers). La difficulté est estimée d'après la pente
+  tant que le serveur n'a pas répondu.
 - « Sancho Rossinante v2.0.0 » dans les réglages.
 - Photos, plans et traces : ni synchronisés ni dans l'export — risque de perte si le téléphone est perdu.
 

@@ -93,7 +93,7 @@ export async function open(container, trail, track, eles = null, { onFrame = nul
   // rentrait la caméra dans le versant et le tracé finissait derrière une crête), puis on
   // penche et on recule un peu pour dégager le relief.
   map.fitBounds(line.getBounds(), { padding: 40, bearing: 0, pitch: 0, duration: 0 });
-  map.jumpTo({ pitch: PITCH, zoom: map.getZoom() - 0.45 });
+  map.jumpTo({ pitch: PITCH, zoom: map.getZoom() - 0.8 });
 
   const endMarker = (lat, lon, cls) =>
     domMarker(lat, lon, { element: makeIcon(`f3d-end ${cls}`) }).addTo(map);

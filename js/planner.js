@@ -1,48 +1,48 @@
 // Sancho Rossi — planificateur d'itinéraires (S-PLAN-A), remplace builder.js
 //
-// Rupture de modèle avec l'ancien traceur : `waypoints` est la SOURCE DE VÉRITÉ
-// UNIQUE et toute mutation (ajout, déplacement, réordonnancement, suppression,
-// inversion) recalcule l'itinéraire ENTIER en un seul appel BRouter.
-//
-// builder.js routait par paires : chaque clic reliait le nouveau point au précédent
-// et empilait une « étape », sans jamais recalculer. C'est ce qui rendait tout le
-// reste impossible — supprimer un point du milieu retirait l'étape mais laissait les
-// waypoints désynchronisés, et l'annulation devait deviner quoi dépiler. Ici,
-// réordonner / déplacer / supprimer sont le même geste : muter le tableau, re-router.
+// `waypoints` est la SOURCE DE VÉRITÉ UNIQUE : ajouter, déplacer, réordonner, supprimer,
+// inverser sont le même geste — changer le tableau, puis `reroute()`. Le calcul (routing.js) se
+// fait sur l'appareil, tronçon par tronçon, et garde ceux qui n'ont pas changé.
 //
 // Périmètre A : waypoints éditables, routage, métriques (dist / durée / D+ / D− /
 // SAC), sauvegarde first-class. Le profil interactif (survol lié à la carte, zoom au
 // glisser, coloration par revêtement) et annuler/refaire sont le périmètre B.
 import { icon } from "./icons.js";
 import { state, trackOf } from "./state.js";
-import { map, addMarker, drawTrack, domMarker, makeIcon, fitBoundsL } from "./map.js";
+import { map, addMarker, drawTrack, domMarker, makeIcon, fitBoundsL, boundsOfLngLat } from "./map.js";
 import { toast } from "./toast.js";
 import { renderAll, selectTrail, downloadGPX } from "./trails.js";
 import { shareTrail } from "./share.js";
 import { closeDetail } from "./detail.js";
 import { switchTab } from "./ui.js";
 import { saveTraces } from "./storage.js";
-import { brouterRoute } from "./brouter.js";
+import { trailRoute, legsAlong, waysAlong, rateLegs, keptLegs, restoreLegs, seedLegs, preload } from "./routing.js";
+import { elevationsAlong } from "./dem.js";
+import { cumulative, matchTrack } from "./navgeo.js";
 import { createGeoSuggest } from "./geosearch.js";
 import { createProfile } from "./profile.js";
 import { createRouteWeather } from "./hikeweather.js";
 import { createRouteConditions } from "./conditions.js";
 import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M, trackLocator } from "./annotations.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 import {
   computeGain, computeLoss, hikeHours, fmtDuration, sacRating, SAC_LABEL,
 } from "./metrics.js";
 
-const REROUTE_DEBOUNCE_MS = 250; // coalesce les éditions rapprochées (glisser, réordonner)
+const OFF_MIN_KM = 0.05; // en deçà, un bout hors sentier ne se signale pas
+const RETRY_MS = 10000;  // réseau faible : le tracé en suspens se retente tout seul
 const HISTORY_MAX = 60;
 
 export const planner = {
   active: false,
   editId: null,    // id de l'itinéraire réédité (« Modifier le tracé ») — null = nouveau plan
+  title: "",       // son nom
   waypoints: [],   // [{ id, lat, lon, name }] — ordre de passage, source de vérité
-  routed: null,    // { track, eles, distance, ascend, ways, fallback? }
+  routed: null,    // { track, eles, distance, ways, offKm, fallback? } — le dernier tracé complet
   routing: false,
   seq: 0,
-  trackLine: null, // poignée du tracé routé (map.js) — sert au hit-test d'insertion
+  lines: null,     // [trait plein, pointillé] (map.js) : sur sentier, hors sentier ou en calcul
+  saved: null,     // dernier itinéraire enregistré : sa difficulté peut arriver après coup
   markers: new Map(),
   controller: null,
   timer: null,
@@ -56,6 +56,7 @@ export const planner = {
   // Repères personnels (S-PLAN-C). Hors historique : défaire un point de passage ne
   // doit pas emporter le point d'eau qu'on vient de noter — vies séparées.
   annots: [],      // [{ id, kind, lat, lon, note }]
+  savedAnnots: "[]", // ceux de l'itinéraire ouvert : pour savoir s'ils ont changé
   annotMarkers: new Map(),
   annotating: false, // le prochain clic carte pose un repère, pas un waypoint
   aSeq: 0,
@@ -112,6 +113,7 @@ function redo() {
 // prochain clic pose un repère, puis le mode retombe : pas d'état modal qui colle.
 export function plannerMapClick(latlng, name = null) {
   if (planner.annotating) { openAnnotCreate(latlng, name); return; }
+  if (closeAnnotPopup()) return;
   plannerAddPoint(latlng, name);
 }
 
@@ -121,27 +123,59 @@ export function plannerMapClick(latlng, name = null) {
 // écouteurs (fragile), on hit-teste ici la couche de tracé avec `e.point`.
 export function plannerCanvasClick(e) {
   const latlng = e.lngLat;
+  noteTap();
   if (planner.annotating) { openAnnotCreate(latlng); return; }
-  const line = planner.trackLine;
-  if (line && planner.routed && !planner.routed.fallback) {
-    const layers = line.hitLayers.filter((id) => map.getLayer(id));
-    if (layers.length && map.queryRenderedFeatures(e.point, { layers }).length) {
-      insertPointAt(latlng);
-      return;
-    }
-  }
-  plannerAddPoint(latlng);
+  if (closeAnnotPopup()) return;
+  const layers = (planner.lines || []).flatMap((l) => l.hitLayers).filter((id) => map.getLayer(id));
+  const onRoute = planner.waypoints.length > 1 && layers.length
+    && map.queryRenderedFeatures(e.point, { layers }).length;
+  (onRoute ? insertPointAt : plannerAddPoint)(latlng);
+}
+
+// Double toucher : il zoome. Le point posé par ses appuis (un au doigt, deux à la souris) s'en
+// va, et le repère qui vient de naître sous le doigt laisse passer le second appui.
+let taps = [];
+let tapTimer = 0;
+const recentTaps = () => taps.filter((t) => Date.now() - t.at < 800);
+function noteTap() {
+  taps = [...recentTaps(), { at: Date.now(), before: planner.history[planner.hIndex] }];
+  const { classList } = map.getContainer();
+  classList.add("plan-tapping");
+  clearTimeout(tapTimer);
+  tapTimer = setTimeout(() => classList.remove("plan-tapping"), 350);
+}
+function onZoomTap({ originalEvent: ev }) {
+  const n = ev?.type === "dblclick" ? 2 : ev?.type === "touchend" || ev?.touches?.length === 1 ? 1 : 0;
+  const first = n && recentTaps().slice(-n)[0];
+  const index = first ? planner.history.indexOf(first.before) : -1;
+  taps = [];
+  if (!planner.active || index < 0 || index >= planner.hIndex) return;
+  planner.hIndex = index;
+  planner.history.length = index + 1;
+  restore(planner.history[index]);
 }
 
 // Bulle d'annotation courante (MapLibre n'a pas de map.closePopup global : on garde la main).
+// Toucher la carte ou le retour la referme, sans rien poser ; vrai si elle était ouverte.
 let annotPopup = null;
 function closeAnnotPopup() {
-  annotPopup?.remove();
+  if (!annotPopup) return false;
+  annotPopup.remove();
   annotPopup = null;
+  closeOverlay("bulle");
+  return true;
+}
+
+function openAnnotPopup({ lng, lat }, content, offset) {
+  closeAnnotPopup();
+  annotPopup = new maplibregl.Popup({ className: "annot-popup", offset, closeButton: false, closeOnClick: false })
+    .setLngLat([lng, lat]).setDOMContent(content).addTo(map);
+  openOverlay("bulle", closeAnnotPopup);
 }
 
 function setAnnotating(on) {
   planner.annotating = on;
+  on ? openOverlay("pose", () => setAnnotating(false)) : closeOverlay("pose");
   document.body.classList.toggle("plan-annotating", on);
   el("plan-annot").classList.toggle("active", on);
   el("plan-annot-hint").classList.toggle("hidden", !on);
@@ -166,11 +200,7 @@ function openAnnotCreate(latlng, presetNote = null) {
     closeAnnotPopup();
     addAnnot(latlng, b.dataset.kind, presetNote);
   });
-  closeAnnotPopup();
-  annotPopup = new maplibregl.Popup({ className: "annot-popup", offset: 10, closeButton: false })
-    .setLngLat([latlng.lng, latlng.lat])
-    .setDOMContent(div)
-    .addTo(map);
+  openAnnotPopup(latlng, div, 10);
 }
 
 function addAnnot(latlng, kind, note) {
@@ -216,12 +246,8 @@ function openAnnotEdit(a) {
     if (e.target.closest(".annot-del")) { closeAnnotPopup(); removeAnnot(a.id); return; }
     if (e.target.closest(".annot-ok")) closeAnnotPopup();
   });
-  const ll = marker.getLngLat();
-  closeAnnotPopup();
-  annotPopup = new maplibregl.Popup({ className: "annot-popup", offset: 16, closeButton: false })
-    .setLngLat([ll.lng, ll.lat]).setDOMContent(div).addTo(map);
+  openAnnotPopup(marker.getLngLat(), div, 16);
   setTimeout(() => input.focus(), 60);
-  return annotPopup;
 }
 
 function removeAnnot(id) {
@@ -330,34 +356,16 @@ export function plannerAddPoint(latlng, name = null) {
   if (planner.waypoints.length === 1) planner.sheetCollapse?.();
 }
 
-// Insertion d'un point SUR le tracé : on le glisse entre les deux waypoints dont le
-// segment routé passe au plus près du clic. Sans ça, ajouter un détour au milieu d'un
-// long itinéraire obligeait à tout réordonner à la main.
+// Insertion d'un point SUR le tracé : on le glisse entre les deux points de passage dont le
+// tronçon passe au plus près du doigt. Sans ça, ajouter un détour au milieu d'un long
+// itinéraire obligeait à tout réordonner à la main.
 function insertPointAt(latlng) {
   const wp = { id: `w${++planner.seq}`, lat: latlng.lat, lon: latlng.lng, name: null };
-  const at = nearestLegIndex(latlng);
-  if (at == null) planner.waypoints.push(wp);
-  else planner.waypoints.splice(at, 0, wp);
+  const off = legsAlong(latLons()).map(({ track }) => matchTrack(track, cumulative(track), [wp.lat, wp.lon]).offM);
+  planner.waypoints.splice(off.indexOf(Math.min(...off)) + 1, 0, wp);
   commit();
   redraw();
   reroute();
-}
-
-// Index d'insertion (1…n-1) : le point du tracé routé le plus proche du clic, ramené
-// au segment de waypoints qui le contient. null si moins de deux waypoints.
-function nearestLegIndex(latlng) {
-  const wps = planner.waypoints;
-  const track = planner.routed?.track;
-  if (wps.length < 2 || !track?.length) return null;
-  let bi = 0, bd = Infinity;
-  for (let i = 0; i < track.length; i++) {
-    const d = (track[i][0] - latlng.lat) ** 2 + (track[i][1] - latlng.lng) ** 2;
-    if (d < bd) { bd = d; bi = i; }
-  }
-  const frac = bi / (track.length - 1);
-  // Réparti uniformément entre les waypoints : approximation suffisante pour choisir
-  // un segment (le reroute corrige la géométrie exacte de toute façon).
-  return Math.min(wps.length - 1, Math.max(1, Math.round(frac * (wps.length - 1))));
 }
 
 function removeWaypoint(id) {
@@ -376,8 +384,7 @@ function reverseRoute() {
 
 // ---------- Boucler l'itinéraire ----------
 // Referme le parcours en revenant au point A par les sentiers : on AJOUTE une copie
-// du premier waypoint en fin de liste et on re-route — le retour emprunte donc son
-// propre routage BRouter (souvent un autre chemin que l'aller), pas un simple trait.
+// du premier waypoint en fin de liste et on recalcule.
 const LOOP_EPS = 1e-4; // ~11 m : en deçà, départ et arrivée sont le même endroit
 
 function isLooped() {
@@ -396,65 +403,90 @@ function closeLoop() {
   reroute();
 }
 
-// ---------- Routage ----------
-// Un seul appel BRouter sur la liste entière, débouncé, l'appel en vol étant annulé :
-// pendant un glisser de marqueur les mutations s'enchaînent, on ne veut ni saturer le
-// serveur partagé ni laisser une réponse périmée écraser la dernière.
+// ---------- Calcul du tracé ----------
+const latLons = () => planner.waypoints.map((w) => [w.lat, w.lon]);
+
+// Un tour d'horloge suffit à réunir les changements faits d'un même geste.
 function reroute() {
   clearTimeout(planner.timer);
-  planner.timer = setTimeout(runRoute, REROUTE_DEBOUNCE_MS);
+  planner.timer = setTimeout(runRoute, 0);
 }
 
+// Le geste répond toujours : le tronçon nouveau est là tout de suite, en pointillé ; il se pose
+// sur les sentiers dès qu'il est calculé ; les chiffres suivent, avec les altitudes.
 async function runRoute() {
+  planner.timer = null;
   planner.controller?.abort();
-  if (planner.waypoints.length < 2) {
-    planner.routed = null;
-    planner.locate = null;
+  const points = latLons();
+  if (points.length < 2) {
+    planner.routed = planner.locate = null;
     planner.routing = false;
-    redraw();
     render();
+    if (points.length) preload(points[0]);
     return;
   }
-  const controller = new AbortController();
-  planner.controller = controller;
+  const { signal } = planner.controller = new AbortController();
   planner.routing = true;
-  render();
-  const pts = planner.waypoints.map((w) => [w.lat, w.lon]);
+  renderList();
+  renderState();
   try {
-    const r = await brouterRoute(pts, { signal: controller.signal });
-    if (controller.signal.aborted) return; // une édition plus récente a pris la main
+    const r = await trailRoute(points, { signal });
+    if (signal.aborted) return; // une édition plus récente a pris la main
+    redraw();
+    r.eles = await elevationsAlong(r.track).catch(() => null);
+    if (signal.aborted) return;
     planner.routed = r;
     planner.locate = trackLocator(r.track, r.distance);
-    planner.routing = false;
-    redraw();
-    render();
   } catch (err) {
-    if (controller.signal.aborted || err.name === "AbortError" || err.name === "TimeoutError") return;
-    // Routage indisponible : on montre quand même la ligne droite, explicitement
-    // signalée — un itinéraire faux qui se croit vrai serait pire que pas d'itinéraire.
-    planner.routed = { track: pts, eles: null, distance: null, ascend: null, ways: [], fallback: true };
-    planner.locate = null; // des km mesurés sur une ligne droite seraient des mensonges
-    planner.routing = false;
+    if (signal.aborted) return;
+    // Les tronçons manquants restent en pointillé et rien ne s'enregistre : un itinéraire faux
+    // qui se croit vrai serait pire que pas d'itinéraire.
+    planner.routed = { fallback: err.far ? "Trop loin : ajoutez un point entre les deux" : "Sans réseau : tracé non calculé" };
+    planner.locate = null;
+    if (!err.far) planner.timer = setTimeout(runRoute, RETRY_MS);
     redraw();
-    render(err.message);
   }
+  planner.routing = false;
+  render();
+  if (planner.frame) fitRoute();
+  planner.frame = false;
+  rateLegs(points, stillWanted, terrainArrived);
 }
 
+// Difficulté et revêtement arrivent du serveur, plus tard : sur le brouillon, ou sur
+// l'itinéraire s'il est déjà enregistré.
+const hasLeg = (points, a, b) => points.some((p, i) => i && `${points[i - 1]} ${p}` === `${a} ${b}`);
+const stillWanted = (a, b) => hasLeg(latLons(), a, b) || hasLeg(planner.saved?.points || [], a, b);
+
+function terrainArrived() {
+  if (planner.active && planner.routed && !planner.routed.fallback && !planner.routing && !planner.timer) {
+    planner.routed.ways = waysAlong(latLons());
+    renderMetrics();
+  }
+  const { trail, points } = planner.saved || {};
+  if (!trail || !state.imported.includes(trail)) return;
+  trail.ways = waysAlong(points);
+  trail.sac = rating({ ...trail, offKm: planner.saved.offKm });
+  trail.updatedAt = Date.now();
+  saveTraces(state.imported);
+}
+
+// Une pente douce ne dit rien d'un passage sans sentier : pas de cote inventée.
+const rating = (r) => {
+  const sac = sacRating(r);
+  return sac.source === "pente" && r.offKm > OFF_MIN_KM ? { ...sac, level: null } : sac;
+};
+
 // ---------- Rendu carte ----------
-function redraw() {
-  planner.trackLine?.remove();
-  planner.trackLine = null;
-  planner.markers.forEach((m) => m.remove());
-  planner.markers.clear();
-  const r = planner.routed;
-  if (r?.track?.length > 1) {
-    const line = drawTrack(r.track, { dashArray: r.fallback ? "7 9" : null });
-    planner.trackLine = line;
-    // Cliquer SUR le tracé insère un point de passage (détour) : le hit-test se fait dans
-    // le clic canevas de map.js (plannerCanvasClick), qui lit `planner.trackLine.hitLayers`.
-    if (!r.fallback) {
-      // Sens carte → profil : longer le tracé du doigt/curseur déplace le curseur du
-      // profil. Complète le contrat « carte ↔ profil » (l'autre sens est showCursorOnMap).
+let dropped = 0; // heure du dernier glisser : le navigateur peut encore envoyer un clic après
+
+function drawLines(legs) {
+  if (!planner.lines) {
+    planner.lines = [drawTrack([]), drawTrack([], { dashArray: "7 9" })];
+    // Cliquer SUR le tracé insère un point de passage (détour) : c'est `plannerCanvasClick`.
+    // Sens carte → profil : longer le tracé du doigt/curseur déplace le curseur du
+    // profil. Complète le contrat « carte ↔ profil » (l'autre sens est showCursorOnMap).
+    for (const line of planner.lines) {
       line.on("mousemove", (e) => {
         const km = planner.profile?.kmNear(e.lngLat.lat, e.lngLat.lng);
         if (km != null) planner.profile.setCursorKm(km);
@@ -462,30 +494,38 @@ function redraw() {
       line.on("mouseout", () => planner.profile?.setCursorKm(null));
     }
   }
+  planner.lines.forEach((line, i) => line.setData(legs.filter((l) => l.straight === !!i).map((l) => l.track)));
+}
+
+function redraw() {
+  const legs = legsAlong(latLons());
+  drawLines(legs);
+  planner.markers.forEach((m) => m.remove());
+  planner.markers.clear();
   planner.waypoints.forEach((w, i) => {
     const element = makeIcon("plan-wp", `<span title="Point">${letterOf(i)}</span>`);
-    const marker = domMarker(w.lat, w.lon, { element, draggable: true }).addTo(map);
+    // Le point se montre là où passe le tracé : accroché au sentier le plus proche du doigt.
+    const [lat, lon] = legs[i]?.track[0] || legs[i - 1]?.track[legs[i - 1].track.length - 1] || [w.lat, w.lon];
+    const marker = domMarker(lat, lon, { element, draggable: true }).addTo(map);
     // Déplacer un point = le geste le plus direct pour corriger un itinéraire.
-    let dragged = false;
-    marker.on("dragstart", () => { dragged = true; });
     marker.on("dragend", () => {
+      dropped = performance.now();
       const ll = marker.getLngLat();
       w.lat = ll.lat;
       w.lon = ll.lng;
       w.name = null; // le point n'est plus le lieu nommé qu'on avait choisi
       commit();
-      renderList();
+      drawLines(legsAlong(latLons()));
       reroute();
-      setTimeout(() => { dragged = false; }, 0);
     });
     // Cliquer un point de passage le RETIRE (choix utilisateur : le geste le plus court
-    // pour corriger un mauvais ping — annuler ⌘Z le ramène). Le drapeau `dragged` évite
-    // qu'un glisser se termine par un clic (MapLibre, contrairement à Leaflet, en émet un).
+    // pour corriger un mauvais ping — « annuler » le ramène).
     // En mode annotation, le clic pose un repère à cet endroit à la place.
     element.addEventListener("click", (e) => {
       e.stopPropagation();
-      if (dragged) return;
+      if (performance.now() - dropped < 400) return;
       if (planner.annotating) { openAnnotCreate(marker.getLngLat()); return; }
+      if (closeAnnotPopup()) return;
       removeWaypoint(w.id);
     });
     planner.markers.set(w.id, marker);
@@ -504,7 +544,7 @@ function applyHidden() {
   const display = planner.hidden ? "none" : "";
   [...planner.markers.values(), ...planner.annotMarkers.values(), planner.cursor]
     .forEach((m) => m && (m.getElement().style.display = display));
-  planner.trackLine?.hitLayers.forEach((id) =>
+  planner.lines?.flatMap((l) => l.hitLayers).forEach((id) =>
     map.getLayer(id) && map.setLayoutProperty(id, "visibility", planner.hidden ? "none" : "visible"));
 }
 
@@ -519,23 +559,29 @@ function showCursorOnMap(p) {
 }
 
 function fitRoute() {
-  const r = planner.routed;
-  if (!r?.track?.length || !planner.trackLine) return;
+  const points = legsAlong(latLons()).flatMap((l) => l.track);
+  if (!points.length) return;
+  planner.sheetCollapse?.(); // téléphone : la carte devant, sinon il ne reste rien à cadrer
+  fitBoundsL(boundsOfLngLat(points.map(([lat, lon]) => [lon, lat])), { padding: freePadding(), maxZoom: 15 });
+}
+
+// Marges de cadrage : la partie de la carte que le panneau laisse voir.
+function freePadding() {
   const bar = el("plan-bar");
   const mobile = window.innerWidth < 700;
   // Vue plein écran : le panneau borde à gauche, le dock (profil + stats) recouvre le
   // bas — le cadrage doit éviter les deux, sinon départ ou arrivée finissent dessous.
   // Padding de Leaflet (paddingTopLeft/BottomRight) traduit en {top,left,bottom,right}.
-  const dockH = mobile ? 0 : el("plan-result")?.offsetHeight || 0;
+  const dock = el("plan-result").getBoundingClientRect();
+  const dockH = dock.left > bar.getBoundingClientRect().left + bar.offsetWidth ? dock.height : 0;
   // Mobile : ce qui masque la carte n'est pas la feuille entière mais sa portion NON
   // repliée. Réduite, elle ne mange que la poignée + le bandeau — réserver sa hauteur
   // totale tasserait le tracé dans le tiers haut de l'écran pour rien.
   const sheetY = mobile ? parseFloat(getComputedStyle(bar).getPropertyValue("--sheet-y")) || 0 : 0;
   const sheetH = Math.max(0, (bar?.offsetHeight || 0) - sheetY);
-  const padding = mobile
-    ? { top: 90, left: 30, bottom: sheetH + 30, right: 30 }
-    : { top: 40, left: (bar?.offsetWidth || 380) + 40, bottom: dockH + 40, right: 50 };
-  fitBoundsL(planner.trackLine.getBounds(), { padding, maxZoom: 15 });
+  return mobile
+    ? { top: 90, left: 30, bottom: sheetH + 30, right: 72 } // à droite, la colonne de boutons
+    : { top: 72, left: (bar?.offsetWidth || 380) + 40, bottom: dockH + 40, right: 84 };
 }
 
 // ---------- Rendu panneau ----------
@@ -573,11 +619,9 @@ function metricsHtml(dist, hours, gain, loss) {
 function renderMetrics() {
   const box = el("plan-result");
   const r = planner.routed;
-  if (!r || r.fallback || r.distance == null) {
+  if (!r || r.fallback) {
     box.classList.add("hidden");
     el("plan-sac").classList.add("hidden");
-    el("plan-peek").innerHTML = "";
-    el("plan-peek").classList.add("hidden");
     el("plan-bar").classList.remove("has-route");
     planner.sheetRefit?.();
     planner.profile?.destroy();
@@ -598,16 +642,14 @@ function renderMetrics() {
   const stats = metricsHtml(dist, hours, gain, loss);
   el("plan-metrics").innerHTML = stats;
   el("plan-peek").innerHTML = stats;
-  el("plan-peek").classList.remove("hidden");
   el("plan-bar").classList.add("has-route");
 
   // Profil du dock bas : large, non compact — c'est la pièce maîtresse de la vue
   // plein écran (survol lié à la carte, glisser pour zoomer, bande de revêtement,
-  // repères personnels). Les points BRouter étant déjà à la géométrie réelle,
-  // `track`/`eles` coïncident et l'axe kilométrique est exact.
+  // repères personnels). `track` et `eles` coïncident, l'axe kilométrique est exact.
   planner.profile?.destroy();
   planner.profile = null;
-  const mobile = window.innerWidth < 700;
+  const mobile = window.innerWidth <= 700 || window.innerHeight <= 500;
   if (r.eles) {
     planner.profile = createProfile(el("plan-profile"), {
       eles: r.eles, track: r.track, ways: r.ways, totalKm: r.distance,
@@ -647,7 +689,7 @@ function renderMetrics() {
     el("plan-cond").innerHTML = "";
   }
 
-  const sac = sacRating({ ways: r.ways, eles: r.eles, track: r.track });
+  const sac = rating(r);
   const pill = el("plan-sac");
   if (sac.level) {
     // La provenance est affichée avec la cote, jamais tue : `sac_scale` est très
@@ -655,11 +697,11 @@ function renderMetrics() {
     pill.innerHTML =
       `<span class="plan-sac-level">${sac.level}</span>` +
       `<span class="plan-sac-src">${sac.estimated
-        ? (sac.source === "pente" ? "estimé — sentiers non cotés" : `estimé — ${Math.round(sac.coverage * 100)} % coté`)
+        ? (sac.source === "pente" ? "estimé d'après la pente" : `estimé — ${Math.round(sac.coverage * 100)} % coté`)
         : `d'après OSM · ${Math.round(sac.coverage * 100)} %`}</span>`;
     pill.title = `${SAC_LABEL[sac.level]} — ${sac.source === "osm"
       ? `cotation OSM sur ${Math.round(sac.coverage * 100)} % du parcours`
-      : "aucun tronçon coté ici : estimation d'après la pente, plafonnée à T4"}`;
+      : "estimation d'après la pente, plafonnée à T4"}`;
     pill.classList.toggle("estimated", sac.estimated);
     pill.classList.remove("hidden");
   } else {
@@ -671,26 +713,41 @@ function renderMetrics() {
   planner.sheetRefit?.();
 }
 
-function render(errMsg) {
+function render() {
   renderList();
   renderMetrics();
   renderAnnots(); // le tracé a pu changer : km / temps de marche des repères à jour
+  renderState();
+}
+
+// Où en est le tracé, et ce qu'on peut faire. Au téléphone la ligne d'état tient la place des
+// chiffres tant qu'il n'y en a pas : elle reste lisible feuille réduite.
+function renderState() {
+  const n = planner.waypoints.length, r = planner.routed, ready = !!r && !r.fallback;
+  const msg = !n ? ""
+    : planner.routing ? "Calcul du tracé…"
+    : n < 2 ? "Placez le point suivant"
+    : r?.fallback ? r.fallback
+    : r?.offKm > OFF_MIN_KM ? `Hors sentier : ${r.offKm.toFixed(1).replace(".", ",")} km, en pointillé` : "";
   const status = el("plan-status");
-  let msg = "";
-  if (planner.routing) msg = "routage…";
-  else if (planner.routed?.fallback) msg = `Routage indisponible — tracé en ligne droite. ${errMsg || ""}`.trim();
   status.textContent = msg;
   status.classList.toggle("hidden", !msg);
-  el("plan-save").disabled = !planner.routed || planner.routed.fallback || planner.routing;
-  el("plan-gpx").disabled = !planner.routed || planner.routed.fallback || planner.routing;
-  el("plan-share").disabled = !planner.routed || planner.routed.fallback || planner.routing;
-  el("plan-reverse").disabled = planner.waypoints.length < 2;
+  if (!ready) el("plan-peek").textContent = msg;
+  el("plan-peek").classList.toggle("hidden", !n);
+  el("plan-quick").classList.toggle("hidden", !n);
+  el("plan-bar").classList.toggle("drafting", n > 0);
+  el("plan-bar").classList.toggle("busy", planner.routing);
+  el("plan-undo").disabled = !planner.hIndex;
+  for (const id of ["plan-save", "plan-keep", "plan-gpx", "plan-share"]) el(id).disabled = !ready || planner.routing;
+  el("plan-search").placeholder = n ? "Ajouter un point…" : "Touchez la carte ou cherchez…";
+  el("plan-reverse").disabled = n < 2;
   // Rien à outiller tant qu'aucun point n'est posé : la rangée s'efface plutôt que de
   // présenter deux boutons morts.
-  el("plan-tools").classList.toggle("hidden", !planner.waypoints.length);
+  el("plan-tools").classList.toggle("hidden", !n);
   // « Boucler » n'a de sens qu'à partir du 2e point (avec un seul, il n'y a rien à
   // refermer) et disparaît dès que le parcours revient à son départ.
-  el("plan-loop-fab").classList.toggle("hidden", planner.waypoints.length < 2 || isLooped());
+  el("plan-loop-fab").classList.toggle("hidden", n < 2 || isLooped());
+  planner.sheetRefit?.();
 }
 
 // ---------- Réordonnancement par glisser ----------
@@ -772,7 +829,7 @@ function plannerPois() {
 // que l'utilisateur n'a pas cliqué « Enregistrer ».
 function plannerDraft() {
   const r = planner.routed;
-  if (!r || r.fallback || r.distance == null) return null;
+  if (!r || r.fallback) return null;
   return {
     name: defaultName(Math.round(r.distance * 10) / 10),
     waypoints: planner.waypoints.map((w) => ({ lat: w.lat, lon: w.lon, name: w.name ?? null })),
@@ -784,7 +841,7 @@ function plannerDraft() {
 
 function savePlan() {
   const r = planner.routed;
-  if (!r || r.fallback || r.distance == null) return;
+  if (!r || r.fallback || planner.routing) return;
   // Réédition (« Modifier le tracé ») : on écrase l'itinéraire d'origine plutôt que d'en
   // créer un nouveau. On capture l'existant AVANT exitPlanner, qui remet editId à null.
   const existing = planner.editId ? state.imported.find((t) => t.id === planner.editId) : null;
@@ -793,7 +850,7 @@ function savePlan() {
   const altMax = r.eles ? Math.round(Math.max(...r.eles)) : null;
   const dist = Math.round(r.distance * 10) / 10;
   const hours = hikeHours(dist, gain, loss);
-  const sac = sacRating({ ways: r.ways, eles: r.eles, track: r.track });
+  const sac = rating(r);
   const track = r.track;
   const pois = plannerPois();
   const trail = {
@@ -812,6 +869,7 @@ function savePlan() {
     // Points de passage conservés tels quels : c'est ce qui rend l'itinéraire réédition-fidèle
     // (« Modifier » le rouvrira exactement sur ces points, sans reconstruction).
     waypoints: planner.waypoints.map((w) => ({ lat: w.lat, lon: w.lon, name: w.name ?? null })),
+    own: r.own,
     location: "Itinéraire planifié",
     region: "Mes itinéraires",
     difficulty: "personnalisé",
@@ -835,10 +893,10 @@ function savePlan() {
     gradient: "linear-gradient(135deg, #3a3a40, #6a6a72)",
     description:
       `Itinéraire planifié le ${new Date().toLocaleDateString("fr-FR")} par ` +
-      `${planner.waypoints.length} points de passage, ${dist} km` +
+      `${planner.waypoints.length} points de passage, ${dist.toLocaleString("fr-FR")} km` +
       (gain != null ? ` · ${gain} m D+ · ${loss} m D−` : "") +
-      (sac.level ? ` · cotation ${sac.level}${sac.estimated ? " (estimée)" : ""}` : "") +
-      `, suivant les sentiers (BRouter, profil rando-montagne)` +
+      (r.offKm < r.distance - OFF_MIN_KM ? `, suivant les sentiers` : "") +
+      (r.offKm > OFF_MIN_KM ? ` · ${r.offKm.toFixed(1).replace(".", ",")} km hors sentier` : "") +
       (pois.length ? ` · ${pois.length} repère${pois.length > 1 ? "s" : ""} personnel${pois.length > 1 ? "s" : ""}` : "") +
       `.`,
     eau: "—",
@@ -856,6 +914,7 @@ function savePlan() {
   }
   saveTraces(state.imported);
   addMarker(trail); // idempotent : remplace le marqueur de même id (cas réédition)
+  planner.saved = { trail, points: latLons(), offKm: r.offKm };
   exitPlanner();
   renderAll();
   selectTrail(trail.id);
@@ -866,8 +925,7 @@ function savePlan() {
 // Depuis « Mes itinéraires » : on réamorce le planificateur avec les points de passage de
 // l'itinéraire, et l'enregistrement écrase l'itinéraire d'origine (même id → favori et
 // pack hors-ligne conservés). Les circuits planifiés portent leurs waypoints exacts ;
-// pour un GPX ou un ancien circuit sans waypoints, on reconstruit des ancres depuis le
-// tracé — BRouter recalcule alors la géométrie entre elles.
+// pour un GPX ou un ancien circuit sans waypoints, on reconstruit des ancres depuis le tracé.
 function seedWaypoints(trail) {
   if (Array.isArray(trail.waypoints) && trail.waypoints.length >= 2) {
     return trail.waypoints.map((w, i) => ({
@@ -904,52 +962,75 @@ function setEditingChrome(editing, name = "") {
   }
 }
 
+// Ouvre le panneau sur un brouillon : vide, un itinéraire à modifier, ou celui d'avant un
+// rafraîchissement. `low` : au téléphone, feuille réduite, la carte devant.
+function enterPlanner(draft, low) {
+  closeDetail();
+  Object.assign(planner, draft, { active: true });
+  // Même leçon qu'en S-BOUCLES : on masque la liste de résultats et la barre de
+  // recherche, sinon le panneau surgit par-dessus la carte (« la page saute »).
+  document.body.classList.add("loops-active");
+  el("plan-bar").classList.remove("hidden");
+  openOverlay("plan", leavePlanner);
+  planner.sheetReset?.(); // jamais en position réduite héritée
+  el("sheet-planner").classList.add("active");
+  setEditingChrome(!!planner.editId, planner.title);
+  drawAnnots();
+  redraw();
+  render();
+  if (low) planner.sheetCollapse?.();
+  if (planner.waypoints.length) reroute();
+}
+
+// Rester où l'on était (session.js) : `null` si le panneau est fermé.
+const DRAFT = ["editId", "title", "waypoints", "seq", "annots", "aSeq", "savedAnnots", "history", "hIndex"];
+export const plannerState = () => planner.active ? {
+  low: el("plan-bar").classList.contains("sheet-collapsed"),
+  draft: Object.fromEntries(DRAFT.map((k) => [k, planner[k]])),
+  legs: keptLegs(latLons()), // ce qui est déjà calculé revient sans réseau
+} : null;
+
+export function resumePlanner({ draft, legs, low }) {
+  restoreLegs(draft.waypoints.map((w) => [w.lat, w.lon]), legs);
+  enterPlanner(draft, low);
+}
+
 export function openPlannerForEdit(trail) {
   if (!trail) return;
   const wps = seedWaypoints(trail);
   if (wps.length < 2) { toast("Tracé non modifiable : trop peu de points.", { type: "error" }); return; }
-  const derived = !(Array.isArray(trail.waypoints) && trail.waypoints.length >= 2);
-
+  if (leavePlanner() === false) return; // un autre brouillon est gardé
   switchTab("carte");     // le planificateur vit dans l'onglet Carte
-  if (planner.active) exitPlanner();
-  closeDetail();
-
-  planner.active = true;
-  planner.editId = trail.id;
-  planner.seq = wps.length;
-  planner.aSeq = 0;
-  planner.waypoints = wps;
+  // Son tracé reste tel quel : seuls les tronçons qu'on touche seront recalculés.
+  const track = trail.track || trackOf(trail);
+  if (track?.length > 1) seedLegs(wps.map((w) => [w.lat, w.lon]), track, trail.ways);
   // Repères personnels rejoués (ils survivent à l'édition, comme dans savePlan → pois).
-  planner.annots = (trail.pois || []).map((p) => ({
-    id: `a${++planner.aSeq}`, kind: p.kind, lat: p.lat, lon: p.lon, note: p.note || "",
+  const annots = (trail.pois || []).map((p, i) => ({
+    id: `a${i + 1}`, kind: p.kind, lat: p.lat, lon: p.lon, note: p.note || "",
   }));
-  planner.history = [snapshot()]; // le fond de pile « annuler » est l'itinéraire chargé
-  planner.hIndex = 0;
+  enterPlanner({
+    editId: trail.id, title: trail.name, waypoints: wps, seq: wps.length,
+    annots, aSeq: annots.length, savedAnnots: JSON.stringify(annots),
+    history: [wps.map((w) => ({ ...w }))], // le fond de pile « annuler » est l'itinéraire chargé
+  }, true);
 
-  document.body.classList.add("loops-active");
-  el("plan-bar").classList.remove("hidden");
-  planner.sheetReset?.();
-  el("sheet-planner").classList.add("active");
-  setEditingChrome(true, trail.name);
+  fitRoute();
+}
 
-  drawAnnots();
-  redraw();
-  render();
-  reroute();
-
-  // Cadrer sur les points de passage tout de suite (le tracé routé arrive après le reroute).
-  const lats = wps.map((w) => w.lat), lons = wps.map((w) => w.lon);
-  fitBoundsL(
-    [[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]],
-    { padding: 80, maxZoom: 14 }
-  );
-
-  if (derived) toast("Tracé recalculé depuis ses points clés.");
+// Croix, retour, autre itinéraire à modifier : un brouillon ne part jamais sans question.
+function leavePlanner() {
+  if (!planner.active) return true;
+  const draft = (planner.editId ? planner.hIndex > 0 : planner.waypoints.length > 1)
+    || JSON.stringify(planner.annots) !== planner.savedAnnots;
+  if (draft && !confirm(planner.editId ? "Abandonner les modifications ?" : "Abandonner cet itinéraire ?")) return false;
+  exitPlanner();
+  return true;
 }
 
 function exitPlanner() {
   planner.active = false;
   planner.editId = null;
+  planner.title = "";
   setEditingChrome(false);
   planner.waypoints = [];
   planner.routed = null;
@@ -957,13 +1038,15 @@ function exitPlanner() {
   planner.routing = false;
   planner.controller?.abort();
   clearTimeout(planner.timer);
+  planner.timer = null;
   closeAnnotPopup();
-  planner.trackLine?.remove();
-  planner.trackLine = null;
+  planner.lines?.forEach((l) => l.remove());
+  planner.lines = null;
   planner.markers.forEach((m) => m.remove());
   planner.markers.clear();
   setAnnotating(false);
   planner.annots = [];
+  planner.savedAnnots = "[]";
   planner.annotMarkers.forEach((m) => m.remove());
   planner.annotMarkers.clear();
   el("plan-annots").innerHTML = "";
@@ -977,14 +1060,13 @@ function exitPlanner() {
   planner.cursor = null;
   planner.history = [[]];
   planner.hIndex = 0;
-  el("plan-peek").innerHTML = "";
-  el("plan-peek").classList.add("hidden");
   el("plan-loop-fab").classList.add("hidden");
   document.body.classList.remove("loops-active");
   planner.sheetReset?.();
-  el("plan-bar").classList.remove("has-route");
+  el("plan-bar").classList.remove("has-route", "drafting", "busy");
   el("plan-bar").classList.add("hidden");
   el("sheet-planner").classList.remove("active");
+  closeOverlay("plan");
 }
 
 // ---------- Bottom-sheet glissable (mobile) ----------
@@ -1001,17 +1083,11 @@ function initSheet() {
   let dragging = false, moved = false, startY = 0, baseY = 0, curY = 0, maxY = 0;
   let lastY = 0, lastT = 0, vel = 0;
 
-  // Portion laissée visible en position réduite. Dès qu'un tracé existe, c'est le
-  // BANDEAU DE MÉTRIQUES qu'on garde à l'écran (distance, durée, D±) — c'est ce qu'on
-  // surveille en piquant ses points. Tant qu'il n'y a rien à mesurer, on retombe sur
-  // l'en-tête, pour que la feuille réduite s'annonce quand même.
-  const bandEl = () => {
-    const b = el("plan-peek");
-    return b && !b.classList.contains("hidden") && b.offsetHeight > 0 ? b : null;
-  };
+  // Portion laissée visible en position réduite : l'en-tête tant qu'aucun point n'est posé, puis
+  // les chiffres (ou l'état du calcul) et les gestes de base — fermer, annuler, enregistrer.
   const peek = () => {
-    const band = bandEl();
-    return band ? grip.offsetHeight + band.offsetHeight + 4 : grip.offsetHeight + (head?.offsetHeight || 0) + 12;
+    const last = planner.waypoints.length ? el("plan-quick") : head;
+    return last.offsetTop + last.offsetHeight + 12;
   };
   const setY = (y) => { curY = y; panel.style.setProperty("--sheet-y", `${y}px`); };
   const collapse = () => { panel.classList.add("sheet-collapsed"); setY(maxY); };
@@ -1031,10 +1107,15 @@ function initSheet() {
   // La feuille repliée est calée sur sa hauteur d'alors ; le routage qui arrive ensuite
   // fait pousser le bandeau, le profil et le dock. Sans recalage, le bandeau se
   // retrouverait à moitié sous le pli — ou flottant au-dessus du bas de l'écran.
+  // Sans animation : le contenu pousse vers le bas, ce qu'on voit ne doit pas bouger.
   planner.sheetRefit = () => {
     if (!isMobile() || dragging || !panel.classList.contains("sheet-collapsed")) return;
     maxY = Math.max(0, panel.offsetHeight - peek());
+    if (maxY === curY) return;
+    panel.classList.add("sheet-dragging");
     setY(maxY);
+    panel.getBoundingClientRect(); // pris en compte avant de rétablir l'animation
+    panel.classList.remove("sheet-dragging");
   };
 
   // Le contenu ne grandit pas d'un coup : le profil se dessine, la ligne d'état apparaît,
@@ -1067,16 +1148,15 @@ function initSheet() {
     if (!dragging) return;
     dragging = false;
     panel.classList.remove("sheet-dragging");
-    if (!moved) { // simple tap sur la poignée = bascule ouvert/réduit
-      if (e.target.closest("#plan-sheet-grip")) panel.classList.contains("sheet-collapsed") ? expand() : collapse();
+    if (!moved) { // simple tap sur la poignée ou les chiffres = bascule ouvert/réduit
+      if (e.target.closest("#plan-sheet-grip, #plan-peek")) panel.classList.contains("sheet-collapsed") ? expand() : collapse();
       return;
     }
     // L'élan tranche ; sinon la moitié parcourue décide.
     (vel > 0.35 || (vel >= -0.35 && curY > maxY * 0.4)) ? collapse() : expand();
   };
 
-  grip.addEventListener("pointerdown", onDown);
-  head?.addEventListener("pointerdown", onDown);
+  for (const zone of [grip, head, el("plan-peek")]) zone.addEventListener("pointerdown", onDown);
   document.addEventListener("pointermove", onMove, { passive: false });
   document.addEventListener("pointerup", onUp);
   document.addEventListener("pointercancel", () => { if (dragging) { dragging = false; panel.classList.remove("sheet-dragging"); } });
@@ -1104,31 +1184,30 @@ export function initPlanner() {
     onPick(r) {
       planner.suggest.clear();
       plannerAddPoint({ lat: r.lat, lng: r.lon }, r.name);
-      map.panTo([r.lon, r.lat]);
+      // Au téléphone, clavier et feuille se rangent : le lieu choisi se voit sur la carte.
+      const touch = window.matchMedia("(pointer: coarse)").matches;
+      if (touch) { el("plan-search").blur(); planner.sheetCollapse?.(); }
+      setTimeout(() => {
+        if (!planner.active) return;
+        if (planner.waypoints.length > 1) fitRoute();
+        else map.easeTo({ center: [r.lon, r.lat], zoom: Math.max(map.getZoom(), 13) });
+      }, 350); // le temps que le clavier rende la place
+      planner.frame = planner.waypoints.length > 1; // recadré une fois le tracé calculé
     },
   });
 
-  el("sheet-planner").addEventListener("click", () => {
-    if (planner.active) { exitPlanner(); return; }
-    closeDetail();
-    planner.active = true;
-    planner.history = [[]];
-    planner.hIndex = 0;
-    // Même leçon qu'en S-BOUCLES : on masque la liste de résultats et la barre de
-    // recherche, sinon le panneau surgit par-dessus la carte (« la page saute »).
-    document.body.classList.add("loops-active");
-    el("plan-bar").classList.remove("hidden");
-    planner.sheetReset?.(); // toujours ouverte à l'ouverture, jamais en position réduite héritée
-    el("sheet-planner").classList.add("active");
-    render();
-  });
+  el("sheet-planner").addEventListener("click", () => (planner.active ? leavePlanner() : enterPlanner({}, false)));
 
   el("plan-annot").addEventListener("click", () => setAnnotating(!planner.annotating));
 
   el("plan-reverse").addEventListener("click", reverseRoute);
   el("plan-loop-fab").addEventListener("click", closeLoop);
-  el("plan-cancel").addEventListener("click", exitPlanner);
-  el("plan-save").addEventListener("click", savePlan);
+  for (const id of ["plan-cancel", "plan-quit"]) el(id).addEventListener("click", leavePlanner);
+  for (const id of ["plan-save", "plan-keep"]) el(id).addEventListener("click", savePlan);
+  el("plan-undo").addEventListener("click", undo);
+  map.on("zoomstart", onZoomTap);
+  // Le réseau revient : le tracé resté en suspens se calcule.
+  window.addEventListener("online", () => { if (planner.active && planner.routed?.fallback) reroute(); });
   el("plan-gpx").addEventListener("click", () => { const d = plannerDraft(); if (d) downloadGPX(d); });
   el("plan-share").addEventListener("click", () => { const d = plannerDraft(); if (d) shareTrail(d); });
   el("plan-fit").addEventListener("click", fitRoute);
@@ -1137,9 +1216,6 @@ export function initPlanner() {
   // texte, pour ne pas voler ⌘Z à la zone de recherche ou aux notes.
   document.addEventListener("keydown", (e) => {
     if (!planner.active) return;
-    // Échap désarme le mode annotation (avant le filtre de saisie : il doit marcher
-    // même depuis le champ de note de la bulle).
-    if (e.key === "Escape" && planner.annotating) { setAnnotating(false); return; }
     const tag = e.target.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || e.target.isContentEditable) return;
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
@@ -1156,6 +1232,7 @@ export function initPlanner() {
     if (!row) return;
     const a = planner.annots.find((x) => x.id === row.dataset.a);
     if (!a) return;
+    planner.sheetCollapse?.(); // au téléphone, la bulle serait sous la feuille
     map.panTo([a.lon, a.lat]);
     openAnnotEdit(a);
   });

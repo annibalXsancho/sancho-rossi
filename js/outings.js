@@ -14,6 +14,7 @@ import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
 import { getVigilance } from "./vigie.js";
 import { pickOuting, startedOuting, finishedOuting, stateOf, localDay } from "./sortie.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 const escapeHtml = (s) =>
   String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -282,14 +283,16 @@ export function openOutingForm(trail, { existing = null } = {}) {
       });
     }
 
+    let open = true;
     function close(result) {
-      document.removeEventListener("keydown", onKey);
+      if (!open) return;
+      open = false;
+      closeOverlay("dialogue");
       el.classList.add("pack-closing");
       el.addEventListener("transitionend", () => el.remove(), { once: true });
       setTimeout(() => el.remove(), 300);
       resolve(result);
     }
-    const onKey = (e) => { if (e.key === "Escape") close(null); };
 
     el.querySelector(".pack-close").addEventListener("click", () => close(null));
     el.querySelector(".pack-cancel").addEventListener("click", () => close(null));
@@ -325,7 +328,7 @@ export function openOutingForm(trail, { existing = null } = {}) {
       close(null);
     });
 
-    document.addEventListener("keydown", onKey);
+    openOverlay("dialogue", () => close(null)); // Échap et retour du téléphone annulent
     document.body.appendChild(el);
     setTimeout(() => el.classList.add("pack-open"), 0);
   });

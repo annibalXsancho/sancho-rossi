@@ -6,7 +6,8 @@ import { state, getTrail } from "./state.js";
 import { statusLine, lightLine, lightInfo, weatherLine, offlineLine } from "./ready.js";
 import { getDepartChosen, setDepartShared } from "./hikeweather.js";
 import { preparePlan, contactHref, armWatch, getWatch, ALERT_DELAY_H } from "./security.js";
-import { downloadPack, closeDetail, selfBack } from "./detail.js";
+import { downloadPack, closeDetail } from "./detail.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 import { initNav, startNavigation } from "./nav.js";
 import { switchTab } from "./ui.js";
 
@@ -85,9 +86,8 @@ export function openDepart(id, restore = null) {
     </div>`;
   panel.classList.remove("hidden");
   panel.scrollTop = 0;
-  // Entrée d'historique propre : le retour matériel referme cet écran, pas la fiche.
-  if (!(restore && history.state?.srDepart)) history.pushState({ srDetail: true, srDepart: true }, "");
-  el("#dp-back").addEventListener("click", () => closeDepart());
+  openOverlay("depart", closeDepart); // le retour referme cet écran, pas la fiche
+  el("#dp-back").addEventListener("click", closeDepart);
   el("#dp-depart").addEventListener("change", (e) => {
     const d = new Date(e.target.value);
     if (isNaN(d)) return;
@@ -108,11 +108,11 @@ export function openDepart(id, restore = null) {
 
 export const isDepartOpen = () => !!panel && !panel.classList.contains("hidden");
 
-export function closeDepart(fromPopstate = false) {
+export function closeDepart() {
   if (!isDepartOpen()) return;
   panel.classList.add("hidden");
   seq++;
-  if (!fromPopstate && history.state?.srDepart) selfBack();
+  closeOverlay("depart");
 }
 
 // Résumé recompté à partir des lignes affichées : jamais de « tout est prêt » sur une inconnue.

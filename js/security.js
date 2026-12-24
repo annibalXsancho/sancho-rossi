@@ -8,6 +8,7 @@ import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { touchPrefs } from "./sync.js";
 import { emergencyHtml } from "./emergency.js";
+import { openOverlay, closeOverlay } from "./overlay.js";
 
 // ---------- Veille : alerte si le retour n'est pas confirmé ----------
 // Elle ne se lève QUE sur un geste explicite (« Je suis rentré » / « Je vais bien ») :
@@ -414,16 +415,17 @@ function renderSosPanel() {
 export function openSosPanel() {
   document.getElementById("sos-panel").classList.remove("hidden");
   document.getElementById("prealert").classList.add("hidden");
+  openOverlay("urgence", () => {
+    clearInterval(sosTimer);
+    document.getElementById("sos-panel").classList.add("hidden");
+  });
   renderSosPanel();
   clearInterval(sosTimer);
   sosTimer = setInterval(renderSosPanel, 1000);
   freshPosition().then(renderSosPanel);
 }
 
-function closeSosPanel() {
-  clearInterval(sosTimer);
-  document.getElementById("sos-panel").classList.add("hidden");
-}
+const closeSosPanel = () => closeOverlay("urgence");
 
 // ---------- Fin de sortie ----------
 let afterReturned = null;
@@ -436,6 +438,14 @@ export function offerReturned(then, key = null) {
   document.getElementById("returned-text").textContent =
     `Veille armée : « ${watch.trailName} »`;
   document.getElementById("returned-sheet").classList.remove("hidden");
+  // Fermer sans répondre vaut « Plus tard » : la veille reste armée.
+  openOverlay("retour", () => {
+    document.getElementById("returned-sheet").classList.add("hidden");
+    const next = afterReturned;
+    afterReturned = null;
+    returnedKey = null;
+    next?.();
+  });
 }
 
 // Plan de marche
@@ -578,19 +588,11 @@ export function initSecurity() {
   document.getElementById("primal-sos").addEventListener("click", openSosPanel);
   document.getElementById("sos-close").addEventListener("click", closeSosPanel);
   document.getElementById("sos-share").addEventListener("click", shareSosPosition);
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeSosPanel(); });
 
-  const hideReturned = () => {
-    document.getElementById("returned-sheet").classList.add("hidden");
-    const then = afterReturned;
-    afterReturned = null;
-    returnedKey = null;
-    then?.();
-  };
-  document.getElementById("returned-later").addEventListener("click", hideReturned);
+  document.getElementById("returned-later").addEventListener("click", () => closeOverlay("retour"));
   document.getElementById("returned-ok").addEventListener("click", () => {
     disarmWatch("Retour confirmé : je suis rentré.");
-    hideReturned();
+    closeOverlay("retour");
     toast("Veille levée.", { type: "success" });
   });
 
