@@ -140,7 +140,7 @@ export function outingsSectionHtml(trail) {
     </div>`;
 }
 
-// ---------- Bloc « Sorties prévues » (panneau Explorer) ----------
+// ---------- Bloc « Sorties prévues » (Mes randos) ----------
 export function renderOutingsBlock() {
   const block = document.getElementById("outings-block");
   const list = document.getElementById("outings-list");
@@ -177,7 +177,11 @@ function bindOutingsList() {
     const item = e.target.closest(".outing-item");
     if (item?.dataset.trail && getTrail(item.dataset.trail)) {
       switchTab("carte");
-      import("./trails.js").then(({ selectTrail }) => selectTrail(item.dataset.trail));
+      // Droit à l'écran de la sortie ; la fiche reste dessous pour le retour.
+      Promise.all([import("./trails.js"), import("./depart.js")]).then(([{ selectTrail }, { openDepart }]) => {
+        selectTrail(item.dataset.trail);
+        openDepart(item.dataset.trail, { outingId: item.dataset.id, depart: 0 });
+      });
     }
   });
 }

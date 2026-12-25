@@ -11,7 +11,7 @@ import { icon } from "./icons.js";
 import { state, trackOf } from "./state.js";
 import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
-import { buildTimeline, buildSamples, hourAtKm, defaultDepart, getDepartShared } from "./hikeweather.js";
+import { buildTimeline, knownHours, buildSamples, hourAtKm, defaultDepart, getDepartShared } from "./hikeweather.js";
 import { sunTimes } from "./astro.js";
 
 const SNAPSHOT_DAYS = 7;
@@ -188,7 +188,7 @@ export function createRouteConditions(container, trail, { eles = null, track = n
   if (!container || !track || track.length < 2) return { destroy() {} };
 
   let destroyed = false;
-  const tl = buildTimeline(track, eles, totalKm);
+  const tl = buildTimeline(track, eles, totalKm, knownHours(trail));
   const samples = buildSamples(tl, cells);
 
   container.innerHTML = `
@@ -274,7 +274,7 @@ export function createRouteConditions(container, trail, { eles = null, track = n
 export async function saveConditionsSnapshot(trail) {
   const track = trail.mainline || trackOf(trail);
   const eles = trail.eles?.length > 1 ? trail.eles : state.elev[trail.id]?.eles || null;
-  const tl = buildTimeline(track, eles, trail.distance);
+  const tl = buildTimeline(track, eles, trail.distance, knownHours(trail));
   const samples = buildSamples(tl, 6);
   const depart = new Date(defaultDepart());
   const end = depart.getTime() + tl.totalH * 3600000;

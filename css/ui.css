@@ -374,10 +374,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .detail-menu { padding: var(--sp-2); }
 .menu-item { min-height: var(--ctl); font-weight: 500; }
 .menu-item:hover { background: var(--fill); }
-.st-todo, .st-card-todo { background: var(--fill); border-radius: var(--radius-lg); }
+.st-todo { background: var(--fill); border-radius: var(--radius-lg); }
 .section-title { margin: var(--sp-5) 0 var(--sp-2); }
-.dp-title + * { margin-top: var(--sp-1); }
-.dp-title ~ .st-depart, .st-depart { margin-top: var(--sp-3); }
 
 /* ============ Volet d'exploration ============ */
 /* Réduit : une rangée, rien d'autre. Le reste se lit en tirant la feuille. */
@@ -483,6 +481,39 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .nav-active #layers-control::before { content: none; }
 #depart-panel .detail-page { min-height: 100%; display: flex; flex-direction: column; }
 #depart-panel .fiche-cta { margin-top: auto; }
+
+/* ============ Écran Sortie ============ */
+/* Des cartes unies, une ligne = un fait. Seul « Démarrer » est en aplat blanc. */
+#depart-panel .detail-page > * { flex: none; }
+#depart-panel .dp-title { margin: var(--sp-2) 0 0; }
+.so-facts { margin: var(--sp-1) 0 var(--sp-4); font-size: var(--fs-md); color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.so-card { background: var(--surface); border-radius: var(--radius-lg); padding: var(--sp-1) var(--sp-4); }
+.so-card:has(> :only-child:empty) { display: none; }
+.so-h { margin: var(--sp-5) 0 var(--sp-2); padding: 0 var(--sp-1); font-size: var(--fs-base); font-weight: 600; color: var(--text-soft); }
+.so-count { margin: var(--sp-3) var(--sp-1) 0; font-size: var(--fs-base); color: var(--text-soft); }
+.so-keep { margin: var(--sp-5) 0 var(--sp-4); }
+.so-card > * + *, .so-card > div:not(:empty) ~ div:not(:empty) { box-shadow: inset 0 1px 0 var(--hairline); }
+#depart-panel .st-depart { display: flex; margin: 0; min-height: var(--ctl-lg); }
+#depart-panel .st-depart input { min-width: 0; background: var(--fill); text-align: right; }
+#depart-panel .st-line { margin: 0; padding: var(--sp-3) 0; background: none; border-radius: 0; box-shadow: none; }
+#depart-panel .st-ic { width: var(--ctl-sm); height: var(--ctl-sm); align-items: center; justify-content: center; background: none; color: var(--text-soft); }
+/* « À régler » : une pastille discrète, jamais un second aplat blanc. */
+#depart-panel .st-todo .st-ic { border-radius: var(--radius-full); background: var(--fill-2); color: var(--text); }
+#depart-panel .st-actions { margin: 0 0 var(--sp-3); padding-left: calc(var(--ctl-sm) + var(--sp-3)); box-shadow: none; }
+#depart-panel .st-actions:empty { display: none; }
+#depart-panel .em-list { margin: 0; }
+/* La journée : une heure, un fil, un fait. */
+.so-day { list-style: none; margin: 0; padding: var(--sp-3) 0; }
+.so-day li { display: grid; grid-template-columns: 62px 1fr; gap: var(--sp-5); position: relative; padding-bottom: var(--sp-4); }
+.so-day li:last-child { padding-bottom: 0; }
+.so-day li::before { content: ""; position: absolute; left: 69px; top: 6px; width: 9px; height: 9px; border-radius: var(--radius-full); background: var(--text); }
+.so-day li:not(:last-child)::after { content: ""; position: absolute; left: 73px; top: 19px; bottom: -2px; width: 1px; background: var(--border-strong); }
+.so-day time { font-size: var(--fs-md); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.so-day b { display: block; font-size: var(--fs-md); font-weight: 600; }
+.so-day small { display: block; font-size: var(--fs-base); color: var(--text-soft); font-weight: 400; }
+.so-day .so-night { color: var(--text-soft); }
+.so-day .so-night::before { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--text-soft); }
+.so-day .so-late small { color: var(--text); font-weight: 600; }
 
 /* ============ Une place par volet ============ */
 /* Carte : recherche en haut ; dessous, contrôles à droite et bandeau météo ; en bas, une

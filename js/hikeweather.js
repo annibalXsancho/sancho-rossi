@@ -17,7 +17,7 @@
 // planificateur le temps de la session. Hors-ligne : repli sur le snapshot daté du
 // pack (`hw:<id>`, écrit par offline.js), même contrat que la météo S5.
 import { icon } from "./icons.js";
-import { state, trackOf, sampleTrack } from "./state.js";
+import { state, trackOf, sampleTrack, gainOf, estDurationH } from "./state.js";
 import { cumulativeKm, cumulativeHours } from "./metrics.js";
 import { wmoInfo } from "./weather.js";
 import { fetchRetry } from "./net.js";
@@ -51,11 +51,14 @@ export function defaultDepart() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T08:00`;
 }
 
+// La durée de la fiche, quand distance et dénivelé sont connus.
+export const knownHours = (t) => (t.distance > 0 && gainOf(t) != null ? estDurationH(t) : null);
+
 // ---------- Timeline de marche ----------
 // Distance cumulée (recalée sur la distance annoncée, comme profile.js : le cumul d'un
 // échantillon coupe les virages) + heures cumulées (cumulativeHours, metrics.js) : le
 // total colle à la durée affichée sur la fiche.
-export function buildTimeline(track, eles, totalKm) {
+export function buildTimeline(track, eles, totalKm, totalH = null) {
   let pts = eles && track.length === eles.length ? track
     : eles ? sampleTrack(track, eles.length) : track;
   if (eles && pts.length !== eles.length) { pts = track; eles = null; }
@@ -65,7 +68,9 @@ export function buildTimeline(track, eles, totalKm) {
   const scale = totalKm > 0 ? totalKm / raw : 1;
   const kms = cum.map((c) => c * scale);
 
-  const hours = cumulativeHours(kms, eles);
+  let hours = cumulativeHours(kms, eles);
+  const end = hours[hours.length - 1];
+  if (totalH > 0 && end > 0) hours = hours.map((h) => (h * totalH) / end);
 
   // Version décimée [[km, h]…] : sert à l'interpolation du survol et part telle
   // quelle dans le snapshot offline (pas besoin des eles pour rejouer les heures).
@@ -178,7 +183,7 @@ export function setDepartShared(value) {
 export async function forecastFor(trail, depart) {
   const track = trail.mainline || trackOf(trail);
   const eles = trail.eles?.length > 1 ? trail.eles : state.elev[trail.id]?.eles || null;
-  const tl = buildTimeline(track, eles, trail.distance);
+  const tl = buildTimeline(track, eles, trail.distance, knownHours(trail));
   let samples = buildSamples(tl, 6), wdata, at, offline = false;
   try {
     wdata = await fetchHourly(samples, neededDays(depart, tl.totalH));
@@ -217,7 +222,7 @@ export function createRouteWeather(container, trail, { eles = null, track = null
   let destroyed = false;
   let st = null; // { samples, wdata, pairs, days, snapshotAt }
 
-  const tl = buildTimeline(track, eles, totalKm);
+  const tl = buildTimeline(track, eles, totalKm, knownHours(trail));
   const samples = buildSamples(tl, cells);
 
   if (!departShared) departShared = defaultDepart();
@@ -343,7 +348,7 @@ export function createRouteWeather(container, trail, { eles = null, track = null
 export async function saveHikeWeatherSnapshot(trail) {
   const track = trail.mainline || trackOf(trail);
   const eles = trail.eles?.length > 1 ? trail.eles : state.elev[trail.id]?.eles || null;
-  const tl = buildTimeline(track, eles, trail.distance);
+  const tl = buildTimeline(track, eles, trail.distance, knownHours(trail));
   const samples = buildSamples(tl, 6);
   const wdata = await fetchHourly(samples, SNAPSHOT_DAYS);
   await putPackMeta(`hw:${trail.id}`, {

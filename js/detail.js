@@ -16,16 +16,15 @@ import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, updateImported } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { hasPack, buildPack, packInfo, packWarning } from "./offline.js";
-import { createRouteWeather, getDepartShared, setDepartShared } from "./hikeweather.js";
+import { createRouteWeather } from "./hikeweather.js";
 import { openDepart, closeDepart } from "./depart.js";
-import { statusLine, lightLine, weatherLine, waterLine, offlineLine } from "./ready.js";
 import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
 import { emergencyHtml } from "./emergency.js";
 import { planSectionHtml, bindPlanSection } from "./media.js";
 import { SAC_LABEL, computeLoss, cumulativeKm, fmtDuration } from "./metrics.js";
-import { openOutingForm, outingsSectionHtml } from "./outings.js";
+import { outingsSectionHtml } from "./outings.js";
 import { touchPrefs } from "./sync.js";
 import { shareTrail } from "./share.js";
 import { trailMarks, removeFieldMark } from "./fieldmarks.js";
@@ -660,8 +659,6 @@ export function renderDetail(id) {
     <div class="detail-menu hidden" id="detail-menu">
       ${menuItem("btn-detail-fav", faved ? "heartFull" : "heart", faved ? "Enregistré" : "Sauvegarder")}
       ${menuItem("btn-itinerary", "map", "Voir sur la carte")}
-      ${menuItem("btn-plan-outing", "calendar", outingsFor(id).length ? "Sortie planifiée" : "Planifier une sortie")}
-      ${menuItem("btn-safety", "lifebuoy", "Plan de marche")}
       ${menuItem("btn-gpx", "download", "Exporter en GPX")}
       ${menuItem("btn-share-link", "share", "Partager le lien")}
       ${t.imported ? menuItem("btn-edit-info", "pencil", "Modifier") + menuItem("btn-delete-gpx", "trash", "Supprimer", "menu-item-danger") : ""}
@@ -685,16 +682,6 @@ export function renderDetail(id) {
     </div>
 
     <div class="side-profile" id="side-profile"><div class="sk" style="height:110px"></div></div>
-
-    <div class="st-list">
-      <label class="st-depart">Départ prévu
-        <input type="datetime-local" id="fiche-depart" value="${getDepartShared()}" />
-      </label>
-      <div id="st-light"></div>
-      <div id="st-weather">${statusLine({ ic: "cloud", level: "unknown", title: "Météo", sub: "Chargement…" })}</div>
-      <div id="st-water"></div>
-      <div id="st-offline"></div>
-    </div>
 
     <div class="tab-bar">
       <button class="tab active" data-tab="apercu">Aperçu</button>
@@ -764,7 +751,7 @@ export function renderDetail(id) {
         <div class="info-block sun-panel hidden" id="sun-panel"></div>
       </div>
     </div>
-    <div class="fiche-cta"><button type="button" class="btn btn-primary" id="btn-prepare">Préparer le départ</button></div>`;
+    <div class="fiche-cta"><button type="button" class="btn btn-primary" id="btn-prepare">Préparer la sortie</button></div>`;
 
   detailPanel.classList.remove("hidden");
   detailPanel.scrollTop = 0;
@@ -824,7 +811,6 @@ export function renderDetail(id) {
       if (e) {
         document.getElementById("stat-gain").textContent = meters(t.elevationGain ?? e.gain);
         document.getElementById("stat-amax").textContent = meters(t.altMax ?? e.max ?? amax);
-        paintReady(t, seq); // le dénivelé connu, la marge de lumière devient calculable
       }
     })
     .catch(() => {
@@ -907,15 +893,6 @@ export function renderDetail(id) {
     const on = state.favorites.has(id);
     e.currentTarget.innerHTML = `${icon(on ? "heartFull" : "heart")}<span>${on ? "Enregistré" : "Sauvegarder"}</span>`;
   });
-  document.getElementById("fiche-depart").addEventListener("change", (e) => {
-    setDepartShared(e.target.value);
-    paintReady(t, seq);
-  });
-  paintReady(t, seq);
-  document.getElementById("btn-plan-outing").addEventListener("click", () => {
-    const existing = outingsFor(id)[0] || null;
-    openOutingForm(t, { existing }).then((rec) => { if (rec || existing) renderDetail(id); });
-  });
   document.getElementById("btn-gpx").addEventListener("click", () => downloadGPX(t));
   document.getElementById("btn-share-link").addEventListener("click", () => shareTrail(t));
   document.getElementById("btn-itinerary").addEventListener("click", () => {
@@ -925,14 +902,6 @@ export function renderDetail(id) {
     setTimeout(() => selectTrail(id, { openDetail: false }), 100);
   });
   document.getElementById("btn-prepare").addEventListener("click", () => openDepart(id));
-  document.getElementById("btn-safety").addEventListener("click", () => {
-    closeDetail();
-    switchTab("securite"); // le plan de marche vit dans l'onglet Sécurité
-    const sel = document.getElementById("plan-trail");
-    sel.value = id;
-    sel.dispatchEvent(new Event("change"));
-    sel.closest(".settings-group").scrollIntoView();
-  });
   document.getElementById("btn-delete-gpx")?.addEventListener("click", () => {
     if (confirm(`Supprimer « ${t.name} » ?`)) deleteImported(id);
   });
@@ -1276,21 +1245,6 @@ function bindSunMode(view, trail, fly) {
   });
 }
 
-// Lignes d'état de la fiche. Re-peintes au changement d'heure de départ, à l'arrivée
-// du dénivelé et après un téléchargement ; le jeton écarte une réponse d'une autre fiche.
-async function paintReady(t, seq = renderSeq) {
-  const put = (id, html) => {
-    const el = document.getElementById(id);
-    if (el && seq === renderSeq) el.innerHTML = html;
-  };
-  const depart = new Date(getDepartShared());
-  put("st-light", lightLine(t, depart));
-  put("st-offline", offlineLine(t, "btn-offline"));
-  document.getElementById("btn-offline")?.addEventListener("click", () => downloadPack(t, t.id));
-  put("st-water", await waterLine(t));
-  put("st-weather", await weatherLine(t, depart));
-}
-
 // Téléchargement d'un pack « pour le terrain » depuis la fiche. La fiche peut se
 // re-rendre pendant l'opération (auto-save d'un OSM → renderAll) : on re-cible donc
 // toujours le bouton par son id pour refléter la progression sur l'élément visible.
@@ -1323,12 +1277,9 @@ export async function downloadPack(t, id, { buttonId = "btn-offline", onDone = n
       else if (p.phase === "weather") setBtn("Météo…");
     });
     const warning = packWarning(entry);
-    // Un tracé OSM est recopié en local à cette occasion : on relit la copie.
-    if (isDetailOpen()) paintReady(getTrail(entry.id) || t);
     onDone?.();
     if (warning) toast(warning, { type: "error" });
   } catch (err) {
-    paintReady(t);
     onDone?.();
     toast(`Téléchargement incomplet : ${err.message}`, { type: "error" });
   }

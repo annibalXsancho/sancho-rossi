@@ -478,7 +478,7 @@ export function preparePlan(trailId, retour, depart = null) {
 
 // Altitudes placées en km : celles du tracé s'il les porte point par point, sinon le profil
 // relevé (échantillons réguliers en distance).
-function profileOf(t) {
+export function profileOf(t) {
   const track = trackOf(t);
   if (t.eles?.length === track.length) return cumulativeKm(track).map((km, i) => ({ km, ele: t.eles[i] }));
   const eles = state.elev[t.id]?.eles;

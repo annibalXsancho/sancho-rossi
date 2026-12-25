@@ -4305,8 +4305,7 @@ body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--saf
 }
 
 /* ---------- Sorties prévues (S-V2-SORTIES) ---------- */
-.outing-block { margin: 0 0 var(--sp-4); }
-.outing-block.hidden, .outing-steps-editor.hidden, .outing-steps-toggle.hidden { display: none; }
+#outings-block.hidden, .outing-steps-editor.hidden, .outing-steps-toggle.hidden { display: none; }
 
 .outing-item {
   display: flex;
@@ -4705,12 +4704,6 @@ font-weight: 700; font-size: var(--fs-sm);
 
 /* ============ Avant de partir ============ */
 #depart-panel { z-index: 1310; }
-.dp-name { flex: 1; min-width: 0; font-size: var(--fs-base); color: var(--text-soft); }
-.dp-title { margin: var(--sp-3) 0 0; font-size: 36px; font-weight: 600; letter-spacing: -0.04em; }
-.st-card .st-line { margin: 0; padding: 0; background: none; box-shadow: none; }
-.st-card { padding: var(--sp-2) 0 var(--sp-3); box-shadow: inset 0 -1px 0 var(--hairline); }
-.st-card-todo { margin: 8px -8px; padding: var(--sp-2); border-radius: 18px; background: var(--surface-2); box-shadow: none; }
-.st-card .st-depart input { background: var(--surface-3); }
 .st-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 .st-actions .btn { display: inline-flex; align-items: center; text-decoration: none; }
 

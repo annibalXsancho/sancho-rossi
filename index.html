@@ -19,8 +19,8 @@
   <style>@import url("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css") layer(vendor); @layer vendor, legacy, ui;</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=914" />
-  <link rel="stylesheet" href="css/ui.css?v=914" />
+  <link rel="stylesheet" href="css/style.css?v=915" />
+  <link rel="stylesheet" href="css/ui.css?v=915" />
   <script type="importmap">
     {
       "imports": {
@@ -34,7 +34,7 @@
         "./js/photos.js": "./js/photos.js?v=516",
         "./js/mapillary.js": "./js/mapillary.js?v=502",
         "./js/weather.js": "./js/weather.js?v=902",
-        "./js/hikeweather.js": "./js/hikeweather.js?v=902",
+        "./js/hikeweather.js": "./js/hikeweather.js?v=915",
         "./js/map.js": "./js/map.js?v=914",
         "./js/basemap.js": "./js/basemap.js?v=913",
         "./js/compass.js": "./js/compass.js?v=902",
@@ -42,10 +42,10 @@
         "./js/trails.js": "./js/trails.js?v=909",
         "./js/gpx.js": "./js/gpx.js?v=900",
         "./js/sharecodec.js": "./js/sharecodec.js?v=909",
-        "./js/detail.js": "./js/detail.js?v=913",
+        "./js/detail.js": "./js/detail.js?v=915",
         "./js/share.js": "./js/share.js?v=909",
         "./js/catalog.js": "./js/catalog.js?v=914",
-        "./js/depart.js": "./js/depart.js?v=909",
+        "./js/depart.js": "./js/depart.js?v=915",
         "./js/brouter.js": "./js/brouter.js?v=914",
         "./js/trailnet.js": "./js/trailnet.js?v=909",
         "./js/routing.js": "./js/routing.js?v=914",
@@ -58,12 +58,12 @@
         "./js/places.js": "./js/places.js?v=914",
         "./js/meteomap.js": "./js/meteomap.js?v=909",
         "./js/geosearch.js": "./js/geosearch.js?v=909",
-        "./js/nav.js": "./js/nav.js?v=914",
+        "./js/nav.js": "./js/nav.js?v=915",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
         "./js/navview.js": "./js/navview.js?v=909",
-        "./js/security.js": "./js/security.js?v=909",
+        "./js/security.js": "./js/security.js?v=915",
         "./js/astro.js": "./js/astro.js?v=575",
-        "./js/conditions.js": "./js/conditions.js?v=902",
+        "./js/conditions.js": "./js/conditions.js?v=915",
         "./js/vigie.js": "./js/vigie.js?v=902",
         "./js/ui.js": "./js/ui.js?v=913",
         "./js/offline.js": "./js/offline.js?v=909",
@@ -73,7 +73,7 @@
         "./js/fiche3d.js": "./js/fiche3d.js?v=913",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=902",
-        "./js/outings.js": "./js/outings.js?v=909",
+        "./js/outings.js": "./js/outings.js?v=915",
         "./js/importgpx.js": "./js/importgpx.js?v=909",
         "./js/dem.js": "./js/dem.js?v=909",
         "./js/sun.js": "./js/sun.js?v=575",
@@ -423,10 +423,6 @@
             <span>Hors-ligne</span>
           </button>
           </div>
-          <div class="info-block outing-block hidden" id="outings-block">
-            <div class="info-block-head"><span class="eyebrow">Sorties prévues</span></div>
-            <div id="outings-list"></div>
-          </div>
           <div id="osm-results"></div>
           <div class="results-head hidden" id="results-head">
             <span id="results-count"></span>
@@ -448,6 +444,10 @@
     <section id="view-itineraires" class="view hidden">
       <h2 class="view-title">Mes randos</h2>
       <div id="nav-session"></div>
+      <div class="settings-group hidden" id="outings-block">
+        <h3>Sorties prévues</h3>
+        <div id="outings-list"></div>
+      </div>
       <div class="settings-group">
         <h3>Sorties passées</h3>
         <div id="past-outings"></div>
