@@ -13,7 +13,7 @@ import {
   FICHE_BASES, FICHE_OVERLAYS, setFicheBase, setFicheOverlay, enableTerrainOn, baseHasOwnLabels,
 } from "./map.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
-import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, renameImported } from "./trails.js";
+import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, updateImported } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { hasPack, buildPack, packInfo, packWarning } from "./offline.js";
 import { createRouteWeather, getDepartShared, setDepartShared } from "./hikeweather.js";
@@ -182,48 +182,54 @@ function openPhotoLightbox(url) {
   openOverlay("photo", () => box.remove());
 }
 
-// Renommage en place : le titre devient éditable, Entrée/clic-ailleurs valide,
-// Échap annule. Un seul geste, sans boîte de dialogue.
-function startRename(id, t) {
-  const h = document.getElementById("detail-title");
-  if (!h || h.isContentEditable) return;
-  const original = t.name;
-  h.setAttribute("contenteditable", "plaintext-only");
-  h.classList.add("editing");
-  h.focus();
-  const range = document.createRange();
-  range.selectNodeContents(h);
-  const sel = window.getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
-
-  let done = false;
-  const finish = (commit) => {
-    if (done) return;
-    done = true;
-    h.removeEventListener("keydown", onKey);
-    h.removeEventListener("blur", onBlur);
-    h.removeAttribute("contenteditable");
-    h.classList.remove("editing");
-    const next = h.textContent.trim();
-    if (commit && next && next !== original && renameImported(id, next)) {
-      t.name = next;
-      h.textContent = next;
-      breadcrumbEl.querySelector("strong").textContent = next;
-      const fmTitle = document.getElementById("fullmap-title");
-      if (fmTitle) fmTitle.textContent = next;
-      toast("Itinéraire renommé.", { type: "success" });
-    } else {
-      h.textContent = original; // annulation ou nom vide/inchangé
+// Modification des infos d'un tracé enregistré : distance et dénivelé restent calculés
+// depuis le tracé, ils ne se saisissent pas.
+const LEVELS = ["facile", "modéré", "difficile"];
+function openInfoForm(id, t) {
+  const box = document.createElement("section");
+  box.className = "filters-modal";
+  box.innerHTML = `
+    <form class="filters-sheet" id="info-form">
+      <div class="filters-head"><span>Modifier</span><button type="button" data-close title="Fermer" aria-label="Fermer">✕</button></div>
+      <div class="filters-rows">
+        <label class="filter-row"><span>Nom</span><input name="name" type="text" required maxlength="120" value="${esc(t.name)}" /></label>
+        <label class="filter-row"><span>Départ</span><input name="location" type="text" maxlength="120" value="${esc(t.location || "")}" /></label>
+        <div class="filter-row"><span>Niveau</span><div class="filter-group">${LEVELS.map((v) =>
+          `<button type="button" class="chip ${t.difficulty === v ? "active" : ""}" aria-pressed="${t.difficulty === v}" data-level="${v}">${v[0].toUpperCase() + v.slice(1)}</button>`).join("")}</div></div>
+        <label class="filter-row"><span>Description</span><textarea name="description" rows="4" maxlength="2000">${esc(t.description || "")}</textarea></label>
+      </div>
+      <div class="filters-foot"><button type="submit" class="btn btn-primary">Enregistrer</button></div>
+    </form>`;
+  const close = () => closeOverlay("infos");
+  box.addEventListener("click", (e) => {
+    if (e.target === box || e.target.closest("[data-close]")) return close();
+    const chip = e.target.closest("[data-level]");
+    if (!chip) return;
+    const on = !chip.classList.contains("active");
+    box.querySelectorAll("[data-level]").forEach((c) => {
+      c.classList.toggle("active", c === chip && on);
+      c.setAttribute("aria-pressed", String(c === chip && on));
+    });
+  });
+  box.querySelector("form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const f = new FormData(e.target);
+    const name = String(f.get("name")).trim();
+    if (!name) return;
+    const saved = updateImported(id, {
+      name,
+      location: String(f.get("location")).trim(),
+      description: String(f.get("description")).trim(),
+      difficulty: box.querySelector("[data-level].active")?.dataset.level || "personnalisé",
+    });
+    close();
+    if (saved) {
+      toast("Itinéraire modifié.", { type: "success" });
+      renderDetail(id);
     }
-  };
-  const onKey = (e) => {
-    if (e.key === "Enter") { e.preventDefault(); finish(true); }
-    else if (e.key === "Escape") { e.preventDefault(); finish(false); }
-  };
-  const onBlur = () => finish(true);
-  h.addEventListener("keydown", onKey);
-  h.addEventListener("blur", onBlur);
+  });
+  document.body.appendChild(box);
+  openOverlay("infos", () => box.remove());
 }
 
 function destroyMiniMap() {
@@ -645,7 +651,7 @@ export function renderDetail(id) {
 
   const level = t.sac?.level
     ? `${t.sac.level}${t.sac.estimated ? " (estimé)" : ""}, ${(SAC_LABEL[t.sac.level] || "").toLowerCase()}`
-    : t.osm || t.imported ? "" : `${t.difficulty}, tracé indicatif`;
+    : LEVELS.includes(t.difficulty) ? t.difficulty : t.osm || t.imported ? "" : `${t.difficulty}, tracé indicatif`;
   const stat = (v, label, sid = "") => `<div class="fiche-stat"><span${sid ? ` id="${sid}"` : ""}>${v}</span><label>${label}</label></div>`;
   const meters = (v) => (v != null ? `${Math.round(v).toLocaleString("fr-FR")} m` : "inconnu");
   const menuItem = (bid, ic, label, extra = "") => `<button type="button" class="menu-item ${extra}" id="${bid}">${icon(ic)}<span>${label}</span></button>`;
@@ -658,7 +664,7 @@ export function renderDetail(id) {
       ${menuItem("btn-safety", "lifebuoy", "Plan de marche")}
       ${menuItem("btn-gpx", "download", "Exporter en GPX")}
       ${menuItem("btn-share-link", "share", "Partager le lien")}
-      ${t.imported ? menuItem("btn-rename", "pencil", "Renommer") + menuItem("btn-delete-gpx", "trash", "Supprimer", "menu-item-danger") : ""}
+      ${t.imported ? menuItem("btn-edit-info", "pencil", "Modifier") + menuItem("btn-delete-gpx", "trash", "Supprimer", "menu-item-danger") : ""}
     </div>
 
     <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
@@ -930,7 +936,7 @@ export function renderDetail(id) {
   document.getElementById("btn-delete-gpx")?.addEventListener("click", () => {
     if (confirm(`Supprimer « ${t.name} » ?`)) deleteImported(id);
   });
-  document.getElementById("btn-rename")?.addEventListener("click", () => startRename(id, t));
+  document.getElementById("btn-edit-info")?.addEventListener("click", () => openInfoForm(id, t));
 
   const tabs = detailContent.querySelectorAll(".tab");
   tabs.forEach((tab) => {

@@ -678,8 +678,8 @@
         <button id="filters-close" title="Fermer" aria-label="Fermer">✕</button>
       </div>
       <div class="filters-rows">
-        <div class="filter-row"><span>Distance</span><div class="filter-group" id="filter-dist"><button class="chip" type="button" aria-pressed="false" data-value="court">&lt; 10 km</button><button class="chip" type="button" aria-pressed="false" data-value="moyen">10–20</button><button class="chip" type="button" aria-pressed="false" data-value="long">20 +</button></div></div>
-        <div class="filter-row"><span>Dénivelé</span><div class="filter-group" id="filter-gain"><button class="chip" type="button" aria-pressed="false" data-value="doux">&lt; 500 m</button><button class="chip" type="button" aria-pressed="false" data-value="moyen">500–1000</button><button class="chip" type="button" aria-pressed="false" data-value="fort">1000 +</button></div></div>
+        <label class="filter-row"><span>Distance<b id="filter-dist-value"></b></span><input id="filter-dist" type="range" min="3" max="40" step="1" value="40" /></label>
+        <label class="filter-row"><span>Dénivelé<b id="filter-gain-value"></b></span><input id="filter-gain" type="range" min="100" max="2000" step="100" value="2000" /></label>
         <div class="filter-row"><span>Forme</span><div class="filter-group" id="filter-shape"><button class="chip" type="button" aria-pressed="false" data-value="boucle">Boucle</button><button class="chip" type="button" aria-pressed="false" data-value="ligne">Aller simple</button></div></div>
         <div class="filter-row"><span>Tri</span><div class="filter-group" id="sort-by"><button class="chip" type="button" aria-pressed="false" data-value="proche">Proche</button><button class="chip" type="button" aria-pressed="false" data-value="distance">Court</button><button class="chip" type="button" aria-pressed="false" data-value="gain">Peu de D+</button></div></div>
       </div>

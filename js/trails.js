@@ -357,6 +357,17 @@ export function renameImported(id, name) {
   return true;
 }
 
+// Infos saisies à la main (nom, départ, niveau, description). `edited` les protège d'une
+// réédition du tracé dans « Créer ».
+export function updateImported(id, fields) {
+  const t = state.imported.find((x) => x.id === id);
+  if (!t) return false;
+  Object.assign(t, fields, { edited: true, updatedAt: Date.now() });
+  saveTraces(state.imported);
+  renderAll();
+  return true;
+}
+
 export function deleteImported(id) {
   state.imported = state.imported.filter((t) => t.id !== id);
   saveTraces(state.imported);

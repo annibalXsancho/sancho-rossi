@@ -1,14 +1,13 @@
 // Sancho Rossi — filtres et tri des itinéraires
-// Quatre critères en puces, rien à saisir : distance, dénivelé, forme, tri. Seules des
+// Rien à saisir : des jauges pour la distance et le dénivelé, des puces pour la forme et le tri. Seules des
 // données que tout tracé possède sont proposées — un critère vide écarterait tout.
 import { state, allTrails, gainOf, trackOf, haversineKm } from "./state.js";
 import { renderAll, renderList } from "./trails.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
 import { map } from "./map.js";
 
-const DIST = { court: [0, 10], moyen: [10, 20], long: [20, Infinity] };
-const GAIN = { doux: [0, 500], moyen: [500, 1000], fort: [1000, Infinity] };
-const inBand = ([min, max], v) => v >= min && v < max;
+// Jauges « au plus » : tout à droite, aucune limite.
+const GAUGES = { dist: { all: 40, unit: "km", none: "Toutes" }, gain: { all: 2000, unit: "m", none: "Tous" } };
 
 // Boucle = le départ et l'arrivée se rejoignent (à 5 % de la longueur, 150 m au moins).
 const shapes = new WeakMap();
@@ -25,10 +24,10 @@ export function shapeOf(t) {
 
 function passesFilters(t, q) {
   if (state.favoritesOnly && !state.favorites.has(t.id)) return false;
-  if (state.dist && !inBand(DIST[state.dist], t.distance)) return false;
+  if (state.dist && t.distance > state.dist) return false;
   if (state.gain) {
     const g = gainOf(t);
-    if (g == null || !inBand(GAIN[state.gain], g)) return false;
+    if (g == null || g > state.gain) return false;
   }
   if (state.shape && shapeOf(t) !== state.shape) return false;
   if (q && !`${t.name} ${t.location} ${t.region}`.toLowerCase().includes(q)) return false;
@@ -51,7 +50,7 @@ export function filteredTrails() {
   return allTrails().filter((t) => passesFilters(t, q)).sort(SORTERS[state.sortBy] || SORTERS.proche);
 }
 
-const CHIPS = { "filter-dist": "dist", "filter-gain": "gain", "filter-shape": "shape", "sort-by": "sortBy" };
+const CHIPS = { "filter-shape": "shape", "sort-by": "sortBy" };
 const activeCount = () => [state.dist, state.gain, state.shape].filter(Boolean).length;
 
 export function updateFiltersBadge(resultCount = filteredTrails().length) {
@@ -67,7 +66,15 @@ export function updateFiltersBadge(resultCount = filteredTrails().length) {
     `${resultCount} itinéraire${resultCount > 1 ? "s" : ""}`;
 }
 
+function showGauges() {
+  for (const [key, g] of Object.entries(GAUGES)) {
+    document.getElementById(`filter-${key}`).value = state[key] || g.all;
+    document.getElementById(`filter-${key}-value`).textContent = state[key] ? `≤ ${state[key]} ${g.unit}` : g.none;
+  }
+}
+
 function markChips() {
+  showGauges();
   for (const [id, key] of Object.entries(CHIPS)) {
     document.querySelectorAll(`#${id} .chip`).forEach((c) => {
       const on = c.dataset.value === state[key];
@@ -85,10 +92,11 @@ export function openFilters() {
 }
 
 // ---------- Rester où l'on était (session.js) ----------
-export const filtersState = () => Object.fromEntries(Object.values(CHIPS).map((k) => [k, state[k]]));
+export const filtersState = () => Object.fromEntries([...Object.keys(GAUGES), ...Object.values(CHIPS)].map((k) => [k, state[k]]));
 
 export function restoreFilters(saved) {
   for (const k of Object.values(CHIPS)) if (typeof saved?.[k] === "string") state[k] = saved[k];
+  for (const k of Object.keys(GAUGES)) state[k] = typeof saved?.[k] === "number" ? saved[k] : "";
   markChips();
   renderAll();
 }
@@ -108,6 +116,15 @@ export function initFilters() {
         markChips();
         renderAll();
       });
+    });
+  }
+
+  for (const [key, g] of Object.entries(GAUGES)) {
+    document.getElementById(`filter-${key}`).addEventListener("input", (e) => {
+      const v = Number(e.target.value);
+      state[key] = v < g.all ? v : "";
+      showGauges();
+      renderAll();
     });
   }
 

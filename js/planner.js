@@ -905,6 +905,10 @@ function savePlan() {
     track,
     segments: [track],
   };
+  if (existing?.edited) {
+    const { location, difficulty, description } = existing;
+    Object.assign(trail, { location, difficulty, description, edited: true });
+  }
   if (existing) {
     // Remplacement en place : garde la position de l'itinéraire dans « Mes itinéraires ».
     const idx = state.imported.findIndex((t) => t.id === existing.id);

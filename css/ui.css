@@ -364,6 +364,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .filter-row { display: flex; flex-direction: column; gap: var(--sp-2); }
 .filter-row > span { font-size: var(--fs-base); font-weight: 600; color: var(--text-soft); }
 .filter-row .filter-group { display: flex; gap: var(--sp-2); }
+.filter-row > span b { float: right; color: var(--text); }
+.filter-row input[type=range], .filter-row input[type=text], .filter-row textarea { width: 100%; min-height: var(--ctl-sm); }
 .filter-row .chip { flex: 1; justify-content: center; padding-inline: var(--sp-1); white-space: nowrap; }
 
 /* ============ Fiche ============ */
