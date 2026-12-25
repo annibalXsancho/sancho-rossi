@@ -71,7 +71,8 @@ button { color: inherit; }
 .cond-foot.warn { color: var(--accent); }
 
 /* ============ Écran de chargement (splash) ============ */
-/* Fond noir texturé (grain + halo), logo au centre, version discrète en bas. Le noir est
+/* Une carte de montagne la nuit : courbes de niveau autour du logo (sommet au centre),
+   halo en trois profondeurs, grain et bords assombris. Version discrète en bas. Le noir est
    celui du manifeste : l'écran d'ouverture d'Android et celui-ci s'enchaînent. */
 .splash {
   position: fixed;
@@ -82,21 +83,57 @@ button { color: inherit; }
   align-items: center;
   justify-content: center;
   background-color: #050505;
-  background-image: url("../assets/grain.svg"),
-    radial-gradient(circle at 50% 46%, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.04) 32%, transparent 62%);
+  /* De haut en bas : bords sombres, courbes, puis les halos (cœur, ambiance, lueur haute). */
+  background-image:
+    radial-gradient(120% 80% at 50% 48%, transparent 45%, rgb(0 0 0 / 0.75) 100%),
+    url("../assets/splash-relief.svg"),
+    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.05) 22%, transparent 42%),
+    radial-gradient(90% 55% at 50% 50%, rgb(255 255 255 / 0.07), transparent 70%),
+    radial-gradient(80% 36% at 50% -6%, rgb(255 255 255 / 0.11), transparent 75%);
+  background-size: cover;
+  background-position: center;
   color: #ececec;
   transition: opacity 0.4s ease-out;
 }
-/* logo-t.png est dessiné en noir sur transparent : inversé en blanc. */
-.splash-mark { width: min(56vw, 220px); height: auto; filter: invert(1); }
+/* Le grain passe par-dessus tout le fond, en deux trames décalées : une matière, pas un motif. */
+.splash::before, .splash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("../assets/grain.svg");
+  pointer-events: none;
+}
+.splash::after { background-size: 310px; background-position: 47px 83px; opacity: 0.6; }
+/* logo-t.png est dessiné en noir sur transparent : inversé en blanc, avec une lueur douce. */
+.splash-mark {
+  position: relative;
+  z-index: 1;
+  width: min(58vw, 232px);
+  height: auto;
+  filter: invert(1) drop-shadow(0 0 14px rgb(255 255 255 / 0.28)) drop-shadow(0 18px 30px rgb(0 0 0 / 0.8));
+}
 .splash-ver {
   position: absolute;
+  z-index: 1;
   inset: auto 0 calc(var(--safe-b, 0px) + 28px);
-  text-align: center;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   font-size: var(--fs-sm);
-  color: #6f7276;
+  letter-spacing: 0.22em;
+  color: #7c8085;
+  font-variant-numeric: tabular-nums;
 }
-#splash-retry { position: absolute; bottom: calc(var(--safe-b, 0px) + 72px); }
+/* Deux filets fondus encadrent la version. */
+.splash-ver::before, .splash-ver::after {
+  content: "";
+  width: 36px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28));
+}
+.splash-ver::after { transform: scaleX(-1); }
+#splash-retry { position: absolute; z-index: 1; bottom: calc(var(--safe-b, 0px) + 72px); }
 .splash--gone { opacity: 0; pointer-events: none; }
 
 /* ============ Header ============ */
