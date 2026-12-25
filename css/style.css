@@ -905,40 +905,10 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 .lp-ic-svg { width: 17px; height: 17px; }
 .overlay-row.active .lp-ic { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
 
-/* Fonds de carte : vignettes en tuiles réelles. */
-.layer-cards {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: var(--sp-2);
-}
-.layer-card { display: flex; flex-direction: column; gap: var(--sp-1); }
-.layer-thumb {
-  position: relative;
-  aspect-ratio: 1 / 1;
-  border-radius: var(--radius);
-  background-size: cover;
-  background-position: center;
-  cursor: pointer;
-  box-shadow: inset 0 0 0 2px transparent;
-  transition: box-shadow 0.15s ease-out, transform 0.1s ease-out;
-}
-.layer-thumb:hover { transform: translateY(-1px); }
-.layer-thumb:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.layer-card.active .layer-thumb { box-shadow: inset 0 0 0 2px var(--accent), 0 0 0 2px var(--accent); }
-.layer-check {
-  position: absolute; top: 4px; right: 4px;
-  width: 18px; height: 18px;
-  display: none; align-items: center; justify-content: center;
-  background: var(--accent); color: var(--on-accent);
-  border-radius: var(--radius-full);
-  box-shadow: var(--shadow-soft);
-}
-.layer-check svg { width: 11px; height: 11px; }
-.layer-card.active .layer-check { display: flex; }
-.layer-card-name { font-size: var(--fs-sm); font-weight: 600; text-align: center; color: var(--text-soft); }
-.layer-card.active .layer-card-name { color: var(--text); }
-.layer-card .layer-op { display: none; width: 100%; margin: 0; }
-.layer-card.active .layer-op { display: block; }
+/* Fonds de carte : une rangée de puces. */
+.layer-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
+.layer-card { display: flex; flex-direction: column; }
+.layer-card .chip { width: 100%; padding-inline: 0; justify-content: center; }
 
 /* Surcouches et lieux : icône · nom · interrupteur, opacité révélée à l'état actif. */
 .overlay-list { display: flex; flex-direction: column; gap: 2px; }

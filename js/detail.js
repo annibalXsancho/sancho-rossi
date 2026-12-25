@@ -638,9 +638,6 @@ export function renderDetail(id) {
     `<button class="bc-link" data-bc="region">${escapeHtml(t.region)}</button> / <strong>${escapeHtml(t.name)}</strong>`;
   breadcrumbEl.querySelectorAll(".bc-link").forEach((b) =>
     b.addEventListener("click", () => {
-      const region = b.dataset.bc === "region" ? t.region : "";
-      state.region = region;
-      document.getElementById("filter-region").value = region;
       switchTab("carte"); // referme la fiche et affiche la carte filtrée
       renderList();
     })
@@ -1385,9 +1382,6 @@ export function initDetail() {
   document.querySelectorAll("[data-fmbase]").forEach((card) => {
     const thumb = card.querySelector(".layer-thumb");
     thumb?.addEventListener("click", () => pickBase(card.dataset.fmbase));
-    thumb?.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pickBase(card.dataset.fmbase); }
-    });
   });
   document.querySelectorAll("[data-fmov]").forEach((row) => {
     row.querySelector("input[type=checkbox]")?.addEventListener("change", (e) => {

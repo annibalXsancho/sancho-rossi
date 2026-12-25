@@ -167,14 +167,14 @@ export const putCatalogTrails = (list) =>
   run("catalog", "readwrite", (os) => { for (const t of list) os.put(t); });
 
 // Cellules de zone déjà interrogées (pour ne pas refaire d'appel réseau).
-// `v: 2` = réponse Overpass vérifiée complète. Une zone sans ce champ (ancienne marque,
+// `v: 3` = les deux sources (OSM, Camptocamp) ont répondu. Une zone sans ce champ (ancienne marque,
 // peut-être posée sur une réponse tronquée) ou vieille de plus de 30 jours est réinterrogée.
 const ZONE_TTL = 30 * 24 * 3600 * 1000;
 export async function loadZones() {
   const [keys, values] = await Promise.all([idbGetAllKeys("zones"), idbGetAll("zones")]);
-  return keys.filter((_, i) => values[i]?.v === 2 && Date.now() - values[i].fetchedAt < ZONE_TTL);
+  return keys.filter((_, i) => values[i]?.v === 3 && Date.now() - values[i].fetchedAt < ZONE_TTL);
 }
-export const markZone = (key) => idbPut("zones", { fetchedAt: Date.now(), v: 2 }, key);
+export const markZone = (key) => idbPut("zones", { fetchedAt: Date.now(), v: 3 }, key);
 
 // ---------- Packs offline (S5) ----------
 // Métadonnées légères du pack (manifeste, POI, snapshot météo) dans le store tiles.

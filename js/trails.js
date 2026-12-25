@@ -3,7 +3,7 @@ import { esc } from "./escape.js";
 import { state, allTrails, getTrail, trackOf, trackDistanceKm, sampleTrack } from "./state.js";
 import { ensureElevation } from "./api.js";
 import { filteredTrails, updateFiltersBadge } from "./filters.js";
-import { map, markers, addMarker, drawActiveTrack, fitBoundsL, setMarkerVisible } from "./map.js";
+import { map, markers, addMarker, drawActiveTrack, fitBoundsL, setMarkerVisible, boundsContain } from "./map.js";
 import { renderDetail, closeDetail, getDetailId } from "./detail.js";
 import { switchTab } from "./ui.js";
 import { saveTraces } from "./storage.js";
@@ -51,7 +51,12 @@ function bindCardEvents(container) {
 export function renderList() {
   const listEl = document.getElementById("trail-list");
   const countEl = document.getElementById("results-count");
-  const trails = filteredTrails();
+  const all = filteredTrails();
+  // La liste suit la carte : seules les randos de la zone affichée.
+  const trails = all.filter((t) => !t.center || boundsContain(map.getBounds(), t.center));
+  const more = document.getElementById("sheet-more");
+  more.classList.toggle("has-count", trails.length > 0);
+  more.querySelector("span").textContent = trails.length ? `${trails.length} rando${trails.length > 1 ? "s" : ""}` : "";
   countEl.textContent = `${trails.length} itinéraire${trails.length > 1 ? "s" : ""}`;
   const loaded = allTrails().length > 0;
   document.getElementById("results-head").classList.toggle("hidden", !loaded);
@@ -61,7 +66,7 @@ export function renderList() {
     : emptyState("signpost", "Aucun itinéraire ne correspond.");
 
   // Les itinéraires exclus par les filtres disparaissent aussi de la carte
-  const visible = new Set(trails.map((t) => t.id));
+  const visible = new Set(all.map((t) => t.id));
   markers.forEach((marker, id) => {
     setMarkerVisible(marker, visible.has(id) || id === state.selectedId);
   });

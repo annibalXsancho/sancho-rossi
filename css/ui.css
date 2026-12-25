@@ -206,7 +206,7 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   font-weight: 600;
 }
 .chip:hover, .meteo-day:hover { background: var(--fill-2); color: var(--text); transform: none; }
-.chip.active, .meteo-day.active, .bl-feel .chip.active { background: var(--accent); color: var(--on-accent); }
+.chip.active, .meteo-day.active, .bl-feel .chip.active, .layer-card.active .chip { background: var(--accent); color: var(--on-accent); }
 
 /* ============ Champs ============ */
 button, input, select, textarea { font-family: inherit; }
@@ -359,38 +359,12 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .filters-foot { background: linear-gradient(0deg, var(--bg) 70%, transparent); box-shadow: none; padding-top: var(--sp-4); padding-bottom: calc(var(--sp-3) + var(--safe-b)); }
 .filters-foot .btn { flex: 1; }
 .filters-label { margin-bottom: var(--sp-2); }
-/* Un critère = une ligne : le nom à gauche, le réglage à droite. */
-.filters-rows { padding: 0 var(--sp-4); }
-.filter-row-1 {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--sp-3);
-  min-height: calc(var(--ctl) + var(--sp-2));
-  font-size: var(--fs-md);
-  font-weight: 500;
-}
-.filter-row-1 .filter-group { display: flex; gap: var(--sp-1); }
-.filter-row-1 select { width: 168px; min-height: var(--ctl-sm); border-radius: var(--radius-full); }
-.filter-num { display: flex; align-items: center; gap: var(--sp-2); }
-.filter-num input { width: 84px; min-height: var(--ctl-sm); border-radius: var(--radius-full); text-align: center; appearance: textfield; -moz-appearance: textfield; }
-.filter-num input::-webkit-inner-spin-button { appearance: none; }
-.filter-num i { width: 22px; font-style: normal; font-size: var(--fs-base); color: var(--text-soft); }
-.filters-more > summary {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  min-height: var(--ctl);
-  padding: 0 var(--sp-4);
-  color: var(--text-soft);
-  font-size: var(--fs-md);
-  font-weight: 500;
-  list-style: none;
-  cursor: pointer;
-}
-.filters-more > summary::-webkit-details-marker { display: none; }
-.filters-more > summary::after { content: ""; width: 8px; height: 8px; margin-right: 6px; border: solid currentColor; border-width: 0 1.7px 1.7px 0; transform: translateY(-2px) rotate(45deg); transition: transform var(--dur-1) var(--ease); }
-.filters-more[open] > summary::after { transform: translateY(2px) rotate(-135deg); }
+/* Un critère = son nom puis ses puces, en une rangée pleine largeur. */
+.filters-rows { display: flex; flex-direction: column; gap: var(--sp-4); padding: var(--sp-2) var(--sp-4) 0; }
+.filter-row { display: flex; flex-direction: column; gap: var(--sp-2); }
+.filter-row > span { font-size: var(--fs-base); font-weight: 600; color: var(--text-soft); }
+.filter-row .filter-group { display: flex; gap: var(--sp-2); }
+.filter-row .chip { flex: 1; justify-content: center; padding-inline: var(--sp-1); white-space: nowrap; }
 
 /* ============ Fiche ============ */
 .fiche-cta { background: linear-gradient(0deg, var(--bg) 62%, transparent); }
@@ -626,7 +600,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .fullmap-overlay .layers-panel, .nav-active .layers-panel { bottom: 0; padding-bottom: calc(var(--sp-4) + var(--safe-b)); }
   .fullmap-overlay .fullmap-stack:has(.layers-panel:not(.hidden)) { z-index: 12; }
   .nav-active .layers-control { z-index: 1105; }
-  .layer-cards { grid-template-columns: repeat(4, 1fr); }
   #view-carte:has(#layers-panel:not(.hidden)) :is(.explorer-sheet, .plan-panel, .builder-bar, .trail-preview) { visibility: hidden; }
   /* L'aperçu d'une rando prend la même place : sans quoi la feuille réduite couvre ses boutons. */
   #view-carte:has(#trail-preview:not(.hidden)) :is(.explorer-sheet, .plan-panel, .builder-bar) { visibility: hidden; }
@@ -714,6 +687,8 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top { justify-content: center; }
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top > * { flex: none; pointer-events: auto; box-shadow: var(--elev-2); }
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) #sheet-planner { min-width: 160px; }
+  #sheet-more.has-count { width: auto; padding: 0 var(--sp-4); }
+  #sheet-more.has-count svg { display: none; }
   #sheet-more { flex: none; width: var(--ctl); padding: 0; justify-content: center; background: var(--menu-fade); -webkit-backdrop-filter: var(--menu-blur); backdrop-filter: var(--menu-blur); }
   .explorer-sheet:not(.sheet-collapsed) #sheet-more { display: none; }
   /* Une feuille ouverte descend jusqu'au bord : le dock s'efface. */

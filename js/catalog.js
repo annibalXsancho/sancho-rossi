@@ -1,32 +1,33 @@
-// Sancho Rossi — randos balisées chargées À LA DEMANDE (refonte : bouton + filtre qualité)
-// Refonte du S3 : le chargement AUTOMATIQUE au déplacement de carte est supprimé — il
-// noyait la carte sous des centaines de marqueurs OSM, dont la plupart n'étaient que des
-// tronçons/fragments de sentiers, pas des itinéraires exploitables. Désormais la carte est
-// propre par défaut et un bouton « Charger les randos » interroge Overpass sur la zone
-// VISIBLE, en ne gardant que les VRAIES randos : nommées, rattachées à un balisage officiel,
-// de longueur plausible (3–80 km) et à géométrie CONTINUE (pas des bouts disjoints).
-// Le cache IndexedDB par cellule est conservé (revisiter une zone = zéro appel réseau).
+// Sancho Rossi — randos connues chargées selon la zone affichée
+// Deux sources ouvertes, interrogées toutes seules dès que la carte est assez proche :
+// OpenStreetMap (itinéraires balisés, via Overpass) et Camptocamp (topos communautaires).
+// Ne sont gardés que les tracés fiables : nommés, rattachés à un balisage ou à un topo,
+// de longueur plausible et à géométrie continue. Cache IndexedDB par cellule.
 import { state, catalogTrails, normalizeOsmTrail, chainedDistanceKm } from "./state.js";
 import { overpassFetch } from "./api.js";
+import { camptocampRoutes } from "./camptocamp.js";
+import { elevationsAlong } from "./dem.js";
+import { computeGain } from "./metrics.js";
 import { map, addMarker, mapZoom, boundsContain } from "./map.js";
 import { renderLists } from "./trails.js";
+import { planner } from "./planner.js";
+import { loops } from "./loops.js";
 import { loadCatalog, loadZones, markZone, putCatalogTrails } from "./storage.js";
 
 const CELL = 0.25;               // ~25 km : taille de la cellule de cache
-const MIN_ZOOM = 10;             // en dessous, la zone est trop large pour charger
-const MAX_CELLS = 12;            // garde-fou anti-batch géant
+const MIN_ZOOM = 11;             // en dessous, la zone est trop large pour charger
+const MAX_CELLS = 6;             // garde-fou anti-batch géant
+const RETRY_MS = 60000;          // une cellule en échec ne se redemande pas aussitôt
 
 const fetchedZones = new Set();  // cellules déjà interrogées (clé "i_j"), depuis le cache
 const inFlight = new Set();      // cellules en cours de requête
 const cached = new Map();        // randos persistées (id → trail) — réaffichables sans réseau
+const failedAt = new Map();      // clé → heure du dernier échec
 
 let busy = false;
 
 const cellKey = (lat, lon) => `${Math.floor(lat / CELL)}_${Math.floor(lon / CELL)}`;
 
-function btnEl() {
-  return document.getElementById("btn-load-trails");
-}
 function statusEl() {
   return document.getElementById("osm-results");
 }
@@ -49,11 +50,13 @@ function isQualityRoute(rel, trail) {
     WALK_NETWORKS.has(tags.network) ||
     tags.ref ||
     tags["osmc:symbol"] ||
+    tags.symbol ||
+    tags.operator ||
     tags.sac_scale;
   if (!curated) return false;
-  // 3. Longueur plausible d'une rando : ni fragment (< 3 km), ni méga-GR (> 80 km) qui
+  // 3. Longueur plausible d'une rando : ni fragment (< 2 km), ni méga-GR (> 80 km) qui
   //    déborde largement la zone affichée et n'est pas une « rando du jour ».
-  if (trail.distance < 3 || trail.distance > 80) return false;
+  if (trail.distance < 2 || trail.distance > 80) return false;
   // 4. Géométrie CONTINUE : une relation faite de variantes disjointes ou tronquée chaîne
   //    en plusieurs morceaux → sa ligne principale ne couvre qu'une fraction des points.
   //    C'est exactement le « ce ne sont que des parties de sentiers » à écarter.
@@ -125,32 +128,60 @@ function countInView() {
   return catalogTrails().filter((t) => boundsContain(b, t.center)).length;
 }
 
-// Interroge une cellule, filtre les vraies randos, persiste et affiche les nouvelles.
+function keep(trail, fresh) {
+  if (state.catalog.has(trail.id)) return;
+  state.catalog.set(trail.id, trail);
+  cached.set(trail.id, trail);
+  addMarker(trail);
+  fresh.push(trail);
+}
+
+async function osmRoutes(cell, fresh) {
+  const query = `[out:json][timeout:25];relation["route"~"^(hiking|foot)$"]["name"](${cellBbox(cell)});out geom 400;`;
+  const data = await overpassFetch(query);
+  for (const rel of data.elements || []) {
+    const t = parseRelation(rel);
+    if (t && isQualityRoute(rel, t)) keep(t, fresh);
+  }
+}
+
+// Interroge les deux sources ; la cellule n'est mémorisée que si toutes deux ont répondu.
 async function loadCell(cell) {
   inFlight.add(cell.key);
-  try {
-    const query = `[out:json][timeout:25];relation["route"="hiking"](${cellBbox(cell)});out geom 120;`;
-    const data = await overpassFetch(query);
-    const fresh = [];
-    for (const rel of data.elements || []) {
-      const t = parseRelation(rel);
-      if (!t || state.catalog.has(t.id) || !isQualityRoute(rel, t)) continue;
-      state.catalog.set(t.id, t);
-      cached.set(t.id, t);
-      addMarker(t);
-      fresh.push(t);
-    }
-    fetchedZones.add(cell.key);
-    // La zone n'est mémorisée que si ses randos ont bien été écrites.
-    putCatalogTrails(fresh)
-      .then(() => markZone(cell.key))
-      .catch((err) => console.warn("Zone non mise en cache :", err));
-    return true;
-  } catch {
-    return false; // cellule non marquée : re-tentée au prochain clic
-  } finally {
-    inFlight.delete(cell.key);
+  const fresh = [];
+  const results = await Promise.allSettled([
+    osmRoutes(cell, fresh),
+    camptocampRoutes(cell, (t) => keep(t, fresh)),
+  ]);
+  const ok = results.every((r) => r.status === "fulfilled");
+  putCatalogTrails(fresh)
+    .then(() => { if (ok) return markZone(cell.key); })
+    .catch((err) => console.warn("Zone non mise en cache :", err));
+  if (ok) fetchedZones.add(cell.key);
+  else failedAt.set(cell.key, Date.now());
+  inFlight.delete(cell.key);
+  return ok;
+}
+
+// Le dénivelé se calcule dans le téléphone (tuiles de relief), un tracé à la fois : sans
+// lui le filtre « Dénivelé » n'aurait rien à filtrer.
+let measuring = false;
+async function measureGains() {
+  if (measuring) return;
+  measuring = true;
+  let done = 0;
+  const b = map.getBounds();
+  for (const t of catalogTrails()) {
+    if (t.elevationGain != null || !boundsContain(b, t.center)) continue;
+    const eles = await elevationsAlong(t.mainline || t.track).catch(() => null);
+    if (!eles) continue;
+    t.elevationGain = computeGain(eles);
+    cached.set(t.id, t);
+    putCatalogTrails([t]).catch(() => {});
+    if (++done % 8 === 0) renderLists();
   }
+  if (done) renderLists();
+  measuring = false;
 }
 
 // Réaffiche sans réseau les randos déjà chargées (filtrées, en cache) visibles dans la vue.
@@ -166,51 +197,38 @@ function showCachedInView() {
   return n;
 }
 
-// ---------- Action du bouton « Charger les randos » ----------
-async function loadZoneOnDemand() {
-  if (busy) return;
-  if (mapZoom() < MIN_ZOOM) {
-    setStatus("Zoomer pour charger les randos.");
+// ---------- Chargement au fil de la carte ----------
+async function loadView() {
+  if (busy || planner.active || loops.active || mapZoom() < MIN_ZOOM) {
+    if (!busy) { setStatus(""); renderLists(); }
     return;
   }
   const cells = visibleCells();
-  if (cells.length > MAX_CELLS) {
-    setStatus("Zone trop large : zoomer.");
-    return;
-  }
+  if (cells.length > MAX_CELLS) return renderLists();
 
   busy = true;
-  const btn = btnEl();
-  if (btn) { btn.classList.add("active"); btn.disabled = true; }
-
   // 1. Cache : réaffiche instantanément les randos déjà chargées, sans réseau.
   showCachedInView();
   renderLists();
 
-  // 2. Réseau : cellules jamais interrogées.
-  const missing = cells.filter((c) => !fetchedZones.has(c.key) && !inFlight.has(c.key));
+  // 2. Réseau : cellules jamais interrogées, l'une après l'autre (serveurs partagés).
+  const missing = cells.filter((c) => !fetchedZones.has(c.key) && !inFlight.has(c.key) &&
+    Date.now() - (failedAt.get(c.key) || 0) > RETRY_MS);
   let netOk = true;
-  if (missing.length) {
-    setStatus("Chargement des randos de la zone…");
-    for (const cell of missing) netOk = (await loadCell(cell)) && netOk;
-    renderLists();
+  if (missing.length && navigator.onLine !== false) {
+    setStatus("Chargement des randos…");
+    for (const cell of missing) {
+      netOk = (await loadCell(cell)) && netOk;
+      renderLists();
+    }
   }
-
-  const n = countInView();
-  if (!netOk) {
-    setStatus(n
-      ? `${n} rando${n > 1 ? "s" : ""} — chargement partiel.`
-      : "Chargement impossible.");
-  } else {
-    setStatus(n ? "" : "Aucune rando balisée ici.");
-  }
-
+  setStatus(netOk ? "" : "Chargement partiel.");
   busy = false;
-  if (btn) { btn.classList.remove("active"); btn.disabled = false; }
+  measureGains();
 }
 
 // Ré-hydrate le cache persisté au boot SANS rien poser sur la carte : la carte reste propre
-// et les randos ne réapparaissent qu'au clic du bouton (depuis ce cache, sans réseau).
+// et les randos ne réapparaissent qu'au passage sur leur zone (depuis ce cache, sans réseau).
 export async function hydrateCatalog() {
   try {
     const [keys, trails] = await Promise.all([loadZones(), loadCatalog()]);
@@ -226,5 +244,10 @@ export async function hydrateCatalog() {
 }
 
 export function initCatalog() {
-  btnEl()?.addEventListener("click", loadZoneOnDemand);
+  let timer = null;
+  map.on("moveend", () => {
+    clearTimeout(timer);
+    timer = setTimeout(loadView, 900);
+  });
+  map.once("idle", loadView);
 }

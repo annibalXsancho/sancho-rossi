@@ -160,10 +160,10 @@ export const baseHasOwnLabels = (name) => LABELLED_BASES.includes(name);
 // GÉNÈRE depuis cette table : ajouter un calque = une ligne ici + une ligne dans
 // LAYER_GROUPS, plus une seule ligne de HTML à écrire.
 export const LAYER_META = {
-  rando: { label: "Rando", min: 15, short: "Rando", thumb: "assets/layer-previews/rando.png" },
-  plan: { label: "Plan (OpenStreetMap)", min: 15, short: "Plan", thumb: "assets/layer-previews/plan.png" },
-  topo: { label: "Topographique", min: 15, short: "Topo", thumb: "assets/layer-previews/topo.png" },
-  satellite: { label: "Satellite", min: 15, short: "Satellite", thumb: "assets/layer-previews/satellite.jpg" },
+  rando: { label: "Rando", min: 15, short: "Rando" },
+  plan: { label: "Plan (OpenStreetMap)", min: 15, short: "Plan" },
+  topo: { label: "Topographique", min: 15, short: "Topo" },
+  satellite: { label: "Satellite", min: 15, short: "Satellite" },
   noms: {
     label: "Noms des lieux", min: 40, short: "Noms", icon: "names",
     // Affiché sous le nom quand un fond déjà étiqueté rend la surcouche inutile : le
@@ -987,10 +987,7 @@ function baseCard(name) {
   const m = LAYER_META[name];
   const cfg = layersConfig[name];
   return `<div class="layer-card" data-layer="${name}">
-      <div class="layer-thumb" role="button" tabindex="0" aria-label="${m.label}" style="background-image:url('${m.thumb}')">
-        <span class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span>
-      </div>
-      <div class="layer-card-name">${m.short}</div>
+      <button type="button" class="layer-thumb chip" aria-pressed="${cfg.on}">${m.short}</button>
     </div>`;
 }
 
@@ -1680,9 +1677,6 @@ export function initMap() {
     const thumb = card.querySelector(".layer-thumb");
     const toggle = () => { layersConfig[name].on = true; applyLayer(name); };
     thumb.addEventListener("click", toggle);
-    thumb.addEventListener("keydown", (e) => {
-      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
-    });
   });
 
   // Surcouches (relief, sentiers, VTT, ski, pluie) : interrupteur + opacité fine.
