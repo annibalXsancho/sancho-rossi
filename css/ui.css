@@ -371,13 +371,27 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 /* ============ Fiche ============ */
 .fiche-cta { background: linear-gradient(0deg, var(--bg) 62%, transparent); }
 .side-profile { background: var(--fill); border-radius: var(--radius-lg); }
+.mini-map-box { position: relative; }
+.mini-map-layers {
+  position: absolute; top: var(--sp-2); right: var(--sp-2); z-index: 2;
+  width: var(--ctl); height: var(--ctl); display: grid; place-items: center;
+  border: none; border-radius: var(--radius-full); cursor: pointer;
+  background: rgb(8 8 8 / 0.78); color: var(--text); box-shadow: var(--elev-2);
+}
+.mini-map-layers .ic { width: 20px; height: 20px; }
+.mini-bases {
+  position: absolute; z-index: 2; top: calc(var(--ctl) + var(--sp-3)); right: var(--sp-2);
+  display: flex; max-width: calc(100% - 2 * var(--sp-2)); overflow-x: auto; padding: var(--sp-1);
+  border-radius: var(--radius-full); background: rgb(8 8 8 / 0.86); box-shadow: var(--elev-2);
+}
+.mini-bases.hidden { display: none; }
+.mini-bases .chip { flex: none; padding-inline: var(--sp-2); font-size: var(--fs-sm); background: transparent; color: var(--text); box-shadow: none; }
+.mini-bases .chip.active { background: var(--accent); color: var(--on-accent); }
 .detail-menu { padding: var(--sp-2); }
 .menu-item { min-height: var(--ctl); font-weight: 500; }
 .menu-item:hover { background: var(--fill); }
-.st-todo, .st-card-todo { background: var(--fill); border-radius: var(--radius-lg); }
+.st-todo { background: var(--fill); border-radius: var(--radius-lg); }
 .section-title { margin: var(--sp-5) 0 var(--sp-2); }
-.dp-title + * { margin-top: var(--sp-1); }
-.dp-title ~ .st-depart, .st-depart { margin-top: var(--sp-3); }
 
 /* ============ Volet d'exploration ============ */
 /* Réduit : une rangée, rien d'autre. Le reste se lit en tirant la feuille. */
@@ -450,8 +464,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .plan-row, .annot-row { min-height: var(--ctl); padding: 0 var(--sp-3); background: var(--fill); }
 .builder-bar { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .builder-head { margin-bottom: 0; }
-.loops-controls { gap: var(--sp-2); }
-.loops-unit { font-size: var(--fs-base); font-weight: 500; }
 
 /* ============ Feuilles d'action ============ */
 .mark-card, .pack-sheet, .nogps-card { padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + var(--safe-b)); }
@@ -497,6 +509,39 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 #depart-panel .detail-page { min-height: 100%; display: flex; flex-direction: column; }
 #depart-panel .fiche-cta { margin-top: auto; }
 
+/* ============ Écran Sortie ============ */
+/* Des cartes unies, une ligne = un fait. Seul « Démarrer » est en aplat blanc. */
+#depart-panel .detail-page > * { flex: none; }
+#depart-panel .dp-title { margin: var(--sp-2) 0 0; }
+.so-facts { margin: var(--sp-1) 0 var(--sp-4); font-size: var(--fs-md); color: var(--text-soft); font-variant-numeric: tabular-nums; }
+.so-card { background: var(--surface); border-radius: var(--radius-lg); padding: var(--sp-1) var(--sp-4); }
+.so-card:has(> :only-child:empty) { display: none; }
+.so-h { margin: var(--sp-5) 0 var(--sp-2); padding: 0 var(--sp-1); font-size: var(--fs-base); font-weight: 600; color: var(--text-soft); }
+.so-count { margin: var(--sp-3) var(--sp-1) 0; font-size: var(--fs-base); color: var(--text-soft); }
+.so-keep { margin: var(--sp-5) 0 var(--sp-4); }
+.so-card > * + *, .so-card > div:not(:empty) ~ div:not(:empty) { box-shadow: inset 0 1px 0 var(--hairline); }
+#depart-panel .st-depart { display: flex; margin: 0; min-height: var(--ctl-lg); }
+#depart-panel .st-depart input { min-width: 0; background: var(--fill); text-align: right; }
+#depart-panel .st-line { margin: 0; padding: var(--sp-3) 0; background: none; border-radius: 0; box-shadow: none; }
+#depart-panel .st-ic { width: var(--ctl-sm); height: var(--ctl-sm); align-items: center; justify-content: center; background: none; color: var(--text-soft); }
+/* « À régler » : une pastille discrète, jamais un second aplat blanc. */
+#depart-panel .st-todo .st-ic { border-radius: var(--radius-full); background: var(--fill-2); color: var(--text); }
+#depart-panel .st-actions { margin: 0 0 var(--sp-3); padding-left: calc(var(--ctl-sm) + var(--sp-3)); box-shadow: none; }
+#depart-panel .st-actions:empty { display: none; }
+#depart-panel .em-list { margin: 0; }
+/* La journée : une heure, un fil, un fait. */
+.so-day { list-style: none; margin: 0; padding: var(--sp-3) 0; }
+.so-day li { display: grid; grid-template-columns: 62px 1fr; gap: var(--sp-5); position: relative; padding-bottom: var(--sp-4); }
+.so-day li:last-child { padding-bottom: 0; }
+.so-day li::before { content: ""; position: absolute; left: 69px; top: 6px; width: 9px; height: 9px; border-radius: var(--radius-full); background: var(--text); }
+.so-day li:not(:last-child)::after { content: ""; position: absolute; left: 73px; top: 19px; bottom: -2px; width: 1px; background: var(--border-strong); }
+.so-day time { font-size: var(--fs-md); font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.so-day b { display: block; font-size: var(--fs-md); font-weight: 600; }
+.so-day small { display: block; font-size: var(--fs-base); color: var(--text-soft); font-weight: 400; }
+.so-day .so-night { color: var(--text-soft); }
+.so-day .so-night::before { background: var(--surface); box-shadow: inset 0 0 0 1.5px var(--text-soft); }
+.so-day .so-late small { color: var(--text); font-weight: 600; }
+
 /* ============ Une place par volet ============ */
 /* Carte : recherche en haut ; dessous, contrôles à droite et bandeau météo ; en bas, une
    seule feuille à la fois. */
@@ -531,7 +576,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .results-panel, .plan-panel { top: var(--edge); bottom: auto; max-height: calc(100% - 2 * var(--edge)); }
   .plan-panel { padding: var(--sp-3) var(--sp-4); }
   .panel-edge-toggle { top: calc(var(--edge) + var(--sp-1)); transform: none; }
-  .loops-bar { top: var(--edge); width: var(--panel-w); }
   /* Calques ouverts : la recherche et la météo se rangent à leur gauche. */
   #view-carte:has(#layers-panel:not(.hidden)) :is(.map-search-dock, .meteo-bar) {
     right: calc(var(--ctl) + 320px + 5 * var(--edge));
@@ -589,7 +633,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .loops-active .map-scale { top: calc(var(--row) + 28px); }
   .nav-active #map .maplibregl-ctrl-bottom-left { top: auto; bottom: calc(200px + var(--safe-b)); }
   .plan-loop-fab, .plan-loop-fab:hover, .plan-loop-fab:active { left: var(--edge); top: calc(var(--edge) + var(--safe-t)); transform: none; }
-  /* Planificateur, trains, boucle : la recherche est rangée, la pile remonte. */
+  /* Planificateur, trains : la recherche est rangée, la pile remonte. */
   .loops-active .map-stack:not(.fullmap-stack) { top: calc(var(--edge) + var(--safe-t)); }
   .meteo-bar { top: var(--row); left: var(--edge); right: calc(48px + var(--edge) + var(--sp-2)); }
   body:has(.meteo-bar:not(.hidden)) .map-scale, .search-open .map-scale { visibility: hidden; }
@@ -625,7 +669,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .filters-modal, .pack-modal { padding: 0; }
   .filters-sheet, .pack-sheet, .mark-card, .builder-bar, .trail-preview, .nogps-card { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   .filters-sheet { width: 100%; max-height: 86vh; max-height: 86dvh; }
-  .loops-bar { left: 0; width: 100%; top: auto; }
 
   /* Plein écran de fiche : la croix, puis la pile. */
   .fullmap-close { top: calc(var(--edge) + var(--safe-t)); right: var(--edge); }
@@ -697,16 +740,26 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   /* Feuille réduite : aucun bandeau, seuls « Créer » et « ⋯ » flottent au-dessus du dock. */
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) :is(.sheet-grip, .sheet-scroll) { visibility: hidden; }
-  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top { justify-content: center; }
+  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top { justify-content: flex-end; align-items: center; }
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top > * { flex: none; pointer-events: auto; box-shadow: var(--elev-2); }
-  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) #sheet-planner { min-width: 160px; }
+  /* Créer : un rond blanc, un + noir, à droite. */
+  .sheet-top { justify-content: flex-end; }
+  .sheet-top #sheet-planner { order: 2; flex: none; width: var(--ctl-lg); height: var(--ctl-lg); padding: 0; justify-content: center; border-radius: var(--radius-full); background: #fff; color: #000; }
+  #sheet-planner span { display: none; }
+  /* Feuille dépliée : le + se range à droite des trois actions, sans rangée à lui. */
+  .explorer-sheet:not(.sheet-collapsed) .sheet-top { position: absolute; top: var(--sp-4); right: var(--sp-1); z-index: 1; }
+  .explorer-sheet:not(.sheet-collapsed) .sheet-actions { padding-top: var(--sp-3); padding-right: calc(var(--ctl-lg) + var(--sp-5)); min-height: calc(var(--ctl-lg) + var(--sp-4)); }
+  #sheet-planner .ic { width: 26px; height: 26px; }
   #sheet-more.has-count { width: auto; padding: 0 var(--sp-4); }
   #sheet-more.has-count svg { display: none; }
   #sheet-more { flex: none; width: var(--ctl); padding: 0; justify-content: center; background: var(--menu-fade); -webkit-backdrop-filter: var(--menu-blur); backdrop-filter: var(--menu-blur); }
   .explorer-sheet:not(.sheet-collapsed) #sheet-more { display: none; }
   /* Une feuille ouverte descend jusqu'au bord : le dock s'efface. */
-  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #loops-bar:not(.hidden), #trail-preview:not(.hidden))),
+  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #trail-preview:not(.hidden))),
   body:has(:is(#detail-panel, #depart-panel, #bilan-panel):not(.hidden)) { --tabbar-h: 0px; }
-  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #loops-bar:not(.hidden), #trail-preview:not(.hidden))) .header,
+  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #trail-preview:not(.hidden))) .header,
   body:has(:is(#detail-panel, #depart-panel, #bilan-panel):not(.hidden)) .header { display: none; }
 }
+
+.map-credits { max-width: var(--content-w); margin: var(--sp-3) auto; font-size: var(--fs-sm); color: var(--text-soft); line-height: 1.5; }
+.map-credits a { color: inherit; }

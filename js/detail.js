@@ -16,16 +16,15 @@ import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, updateImported } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { hasPack, buildPack, packInfo, packWarning } from "./offline.js";
-import { createRouteWeather, getDepartShared, setDepartShared } from "./hikeweather.js";
+import { createRouteWeather } from "./hikeweather.js";
 import { openDepart, closeDepart } from "./depart.js";
-import { statusLine, lightLine, weatherLine, waterLine, offlineLine } from "./ready.js";
 import { createRouteConditions } from "./conditions.js";
 import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
 import { emergencyHtml } from "./emergency.js";
 import { planSectionHtml, bindPlanSection } from "./media.js";
 import { SAC_LABEL, computeLoss, cumulativeKm, fmtDuration } from "./metrics.js";
-import { openOutingForm, outingsSectionHtml } from "./outings.js";
+import { outingsSectionHtml } from "./outings.js";
 import { touchPrefs } from "./sync.js";
 import { shareTrail } from "./share.js";
 import { trailMarks, removeFieldMark } from "./fieldmarks.js";
@@ -284,7 +283,7 @@ let fullOverlays = null;
 function readLayerPrefs() {
   if (fullBase == null) {
     const saved = localStorage.getItem(BASE_KEY);
-    fullBase = FICHE_BASES.includes(saved) ? saved : "rando";
+    fullBase = FICHE_BASES.includes(saved) ? saved : "nuit";
   }
   if (fullOverlays == null) {
     // `null` = jamais réglé (à distinguer d'un tableau vide, qui est un choix) : « Noms »
@@ -309,6 +308,48 @@ const overlayEffective = (name) =>
 function applyFullOverlays() {
   if (!fullMap) return;
   FICHE_OVERLAYS.forEach((n) => setFicheOverlay(fullMap, n, overlayEffective(n)));
+}
+
+// Le même fond sur la fiche et en plein écran : un seul choix, retenu.
+function paintBase() {
+  for (const map of [miniMap, fullMap]) {
+    if (!map?.getStyle()) continue;
+    setFicheBase(map, fullBase);
+    FICHE_OVERLAYS.forEach((n) => setFicheOverlay(map, n, overlayEffective(n)));
+  }
+  document.querySelectorAll("[data-mini]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mini === fullBase);
+    b.setAttribute("aria-pressed", String(b.dataset.mini === fullBase));
+  });
+}
+
+function pickBase(name) {
+  readLayerPrefs();
+  fullBase = name;
+  localStorage.setItem(BASE_KEY, name);
+  paintBase();
+  paintFmLayerPanel();
+}
+
+function bindMiniLayers() {
+  const button = document.getElementById("mini-layers");
+  const list = document.getElementById("mini-bases");
+  const outside = (e) => { if (!list.contains(e.target) && !button.contains(e.target)) close(); };
+  const close = () => {
+    document.removeEventListener("pointerdown", outside, true);
+    list.classList.add("hidden");
+    button.setAttribute("aria-expanded", "false");
+    closeOverlay("calques-fiche");
+  };
+  button.addEventListener("click", () => {
+    if (!list.classList.contains("hidden")) return close();
+    list.classList.remove("hidden");
+    button.setAttribute("aria-expanded", "true");
+    openOverlay("calques-fiche", close);
+    document.addEventListener("pointerdown", outside, true);
+  });
+  list.querySelectorAll("[data-mini]").forEach((b) =>
+    b.addEventListener("click", () => { pickBase(b.dataset.mini); close(); }));
 }
 
 const fullmapEl = document.getElementById("fullmap-overlay");
@@ -552,10 +593,10 @@ export function openFullMap(t, restore = null) {
   document.getElementById("fm-3d")?.classList.remove("active");
   document.getElementById("fm-3d")?.setAttribute("aria-pressed", "false");
 
-  // `attribution:true` affiche le crédit OSM (obligatoire). `stack:true` déclare tous les
+  // `stack:true` déclare tous les
   // fonds d'un coup : le sélecteur de calques bascule ensuite des visibilités, sans jamais
   // reconstruire le style (donc sans perdre tracé, repères ni relief).
-  fullMap = createFicheMap("fullmap", { attribution: true, stack: true, layer: fullBase, maxPitch: 80 });
+  fullMap = createFicheMap("fullmap", { stack: true, layer: fullBase, maxPitch: 80 });
   fullMap.once("style.load", () => {
     if (!isFullMapOpen()) return; // fermé pendant le chargement du style
     applyFullOverlays();
@@ -660,16 +701,21 @@ export function renderDetail(id) {
     <div class="detail-menu hidden" id="detail-menu">
       ${menuItem("btn-detail-fav", faved ? "heartFull" : "heart", faved ? "Enregistré" : "Sauvegarder")}
       ${menuItem("btn-itinerary", "map", "Voir sur la carte")}
-      ${menuItem("btn-plan-outing", "calendar", outingsFor(id).length ? "Sortie planifiée" : "Planifier une sortie")}
-      ${menuItem("btn-safety", "lifebuoy", "Plan de marche")}
       ${menuItem("btn-gpx", "download", "Exporter en GPX")}
       ${menuItem("btn-share-link", "share", "Partager le lien")}
       ${t.imported ? menuItem("btn-edit-info", "pencil", "Modifier") + menuItem("btn-delete-gpx", "trash", "Supprimer", "menu-item-danger") : ""}
     </div>
 
-    <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
-      <div id="mini-map"></div>
-      <span class="mini-map-expand" aria-hidden="true">${icon("expand")}</span>
+    <div class="mini-map-box">
+      <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
+        <div id="mini-map"></div>
+        <span class="mini-map-expand" aria-hidden="true">${icon("expand")}</span>
+      </div>
+      <button type="button" class="mini-map-layers" id="mini-layers" title="Fond de carte" aria-label="Fond de carte" aria-expanded="false">${icon("layers")}</button>
+      <div class="mini-bases hidden" id="mini-bases" role="group" aria-label="Fond de carte">
+        ${[["nuit", "Sombre"], ["rando", "Rando"], ["satellite", "Satellite"], ["topo", "Topo"], ["plan", "Plan"]]
+          .map(([n, label]) => `<button type="button" class="chip" data-mini="${n}" aria-pressed="false">${label}</button>`).join("")}
+      </div>
     </div>
 
     <div class="fiche-head">
@@ -685,16 +731,6 @@ export function renderDetail(id) {
     </div>
 
     <div class="side-profile" id="side-profile"><div class="sk" style="height:110px"></div></div>
-
-    <div class="st-list">
-      <label class="st-depart">Départ prévu
-        <input type="datetime-local" id="fiche-depart" value="${getDepartShared()}" />
-      </label>
-      <div id="st-light"></div>
-      <div id="st-weather">${statusLine({ ic: "cloud", level: "unknown", title: "Météo", sub: "Chargement…" })}</div>
-      <div id="st-water"></div>
-      <div id="st-offline"></div>
-    </div>
 
     <div class="tab-bar">
       <button class="tab active" data-tab="apercu">Aperçu</button>
@@ -764,7 +800,7 @@ export function renderDetail(id) {
         <div class="info-block sun-panel hidden" id="sun-panel"></div>
       </div>
     </div>
-    <div class="fiche-cta"><button type="button" class="btn btn-primary" id="btn-prepare">Préparer le départ</button></div>`;
+    <div class="fiche-cta"><button type="button" class="btn btn-primary" id="btn-prepare">Préparer la sortie</button></div>`;
 
   detailPanel.classList.remove("hidden");
   detailPanel.scrollTop = 0;
@@ -773,9 +809,13 @@ export function renderDetail(id) {
   bindPlanSection();
 
   // Mini-carte : aperçu figé (gestes coupés), mais événements gardés pour le survol.
-  miniMap = createFicheMap("mini-map", { inert: true });
+  readLayerPrefs();
+  // Tous les fonds sont déclarés : en changer ne reconstruit ni le style ni le tracé.
+  miniMap = createFicheMap("mini-map", { inert: true, stack: true, layer: fullBase });
+  bindMiniLayers();
   miniMap.once("style.load", () => {
     if (seq !== renderSeq) return; // une autre fiche s'est ouverte pendant le chargement
+    paintBase();
     const line = drawTrackOn(miniMap, t.segments || t.track, { weight: 3.5 });
     addPoiMarkers(miniMap, t);
     miniMap.fitBounds(line.getBounds(), { padding: 18, duration: 0 });
@@ -824,7 +864,6 @@ export function renderDetail(id) {
       if (e) {
         document.getElementById("stat-gain").textContent = meters(t.elevationGain ?? e.gain);
         document.getElementById("stat-amax").textContent = meters(t.altMax ?? e.max ?? amax);
-        paintReady(t, seq); // le dénivelé connu, la marge de lumière devient calculable
       }
     })
     .catch(() => {
@@ -907,15 +946,6 @@ export function renderDetail(id) {
     const on = state.favorites.has(id);
     e.currentTarget.innerHTML = `${icon(on ? "heartFull" : "heart")}<span>${on ? "Enregistré" : "Sauvegarder"}</span>`;
   });
-  document.getElementById("fiche-depart").addEventListener("change", (e) => {
-    setDepartShared(e.target.value);
-    paintReady(t, seq);
-  });
-  paintReady(t, seq);
-  document.getElementById("btn-plan-outing").addEventListener("click", () => {
-    const existing = outingsFor(id)[0] || null;
-    openOutingForm(t, { existing }).then((rec) => { if (rec || existing) renderDetail(id); });
-  });
   document.getElementById("btn-gpx").addEventListener("click", () => downloadGPX(t));
   document.getElementById("btn-share-link").addEventListener("click", () => shareTrail(t));
   document.getElementById("btn-itinerary").addEventListener("click", () => {
@@ -925,14 +955,6 @@ export function renderDetail(id) {
     setTimeout(() => selectTrail(id, { openDetail: false }), 100);
   });
   document.getElementById("btn-prepare").addEventListener("click", () => openDepart(id));
-  document.getElementById("btn-safety").addEventListener("click", () => {
-    closeDetail();
-    switchTab("securite"); // le plan de marche vit dans l'onglet Sécurité
-    const sel = document.getElementById("plan-trail");
-    sel.value = id;
-    sel.dispatchEvent(new Event("change"));
-    sel.closest(".settings-group").scrollIntoView();
-  });
   document.getElementById("btn-delete-gpx")?.addEventListener("click", () => {
     if (confirm(`Supprimer « ${t.name} » ?`)) deleteImported(id);
   });
@@ -1276,21 +1298,6 @@ function bindSunMode(view, trail, fly) {
   });
 }
 
-// Lignes d'état de la fiche. Re-peintes au changement d'heure de départ, à l'arrivée
-// du dénivelé et après un téléchargement ; le jeton écarte une réponse d'une autre fiche.
-async function paintReady(t, seq = renderSeq) {
-  const put = (id, html) => {
-    const el = document.getElementById(id);
-    if (el && seq === renderSeq) el.innerHTML = html;
-  };
-  const depart = new Date(getDepartShared());
-  put("st-light", lightLine(t, depart));
-  put("st-offline", offlineLine(t, "btn-offline"));
-  document.getElementById("btn-offline")?.addEventListener("click", () => downloadPack(t, t.id));
-  put("st-water", await waterLine(t));
-  put("st-weather", await weatherLine(t, depart));
-}
-
 // Téléchargement d'un pack « pour le terrain » depuis la fiche. La fiche peut se
 // re-rendre pendant l'opération (auto-save d'un OSM → renderAll) : on re-cible donc
 // toujours le bouton par son id pour refléter la progression sur l'élément visible.
@@ -1323,12 +1330,9 @@ export async function downloadPack(t, id, { buttonId = "btn-offline", onDone = n
       else if (p.phase === "weather") setBtn("Météo…");
     });
     const warning = packWarning(entry);
-    // Un tracé OSM est recopié en local à cette occasion : on relit la copie.
-    if (isDetailOpen()) paintReady(getTrail(entry.id) || t);
     onDone?.();
     if (warning) toast(warning, { type: "error" });
   } catch (err) {
-    paintReady(t);
     onDone?.();
     toast(`Téléchargement incomplet : ${err.message}`, { type: "error" });
   }
@@ -1377,14 +1381,6 @@ export function initDetail() {
   document.getElementById("fullmap")?.addEventListener("pointerdown", closeLayers);
   layersPanel?.querySelector(".layers-close").addEventListener("click", closeLayers);
 
-  const pickBase = (name) => {
-    readLayerPrefs();
-    fullBase = name;
-    localStorage.setItem(BASE_KEY, name);
-    if (fullMap) setFicheBase(fullMap, name);
-    applyFullOverlays(); // le nouveau fond peut rendre « Noms » redondant, ou l'inverse
-    paintFmLayerPanel();
-  };
   document.querySelectorAll("[data-fmbase]").forEach((card) => {
     const thumb = card.querySelector(".layer-thumb");
     thumb?.addEventListener("click", () => pickBase(card.dataset.fmbase));

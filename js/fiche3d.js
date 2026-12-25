@@ -77,7 +77,7 @@ export async function open(container, trail, track, eles = null, { onFrame = nul
   const km = cum.map((c) => c * scale);
   const totalKm = km[km.length - 1] || 1;
 
-  const map = createFicheMap(container, { layer: "satellite", attribution: true, maxPitch: 80 });
+  const map = createFicheMap(container, { layer: "satellite", maxPitch: 80 });
   map.dragRotate.enable();
   map.touchZoomRotate.enableRotation();
   map.touchPitch?.enable();

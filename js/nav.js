@@ -794,7 +794,7 @@ function onNavLongPress(lngLat) {
   openMarkSheet({ lat: lngLat.lat, lon: lngLat.lng, label: "Marquer ce point" });
 }
 
-export function startNavigation(id, { resume = null, retour = null } = {}) {
+export function startNavigation(id, { resume = null, retour = null, outingId = null } = {}) {
   if (!navigator.geolocation) { toast("Géolocalisation non supportée.", { type: "error" }); return; }
   stopNavigation();
   const t = getTrail(id);
@@ -817,7 +817,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
   nav.primalDelay = PRIMAL_FAST_MS;
   nav.startedAt = resume?.startedAt || Date.now();
   startCompass(onNavHeading); // tap utilisateur (btn-follow) ou reprise auto — repli propre si refusé
-  nav.outingId = beginOuting(t, { outingId: resume?.outingId, retour }).id;
+  nav.outingId = beginOuting(t, { outingId: resume?.outingId || outingId, retour }).id;
   startRecording(nav.outingId, { paused: !!resume?.paused })?.then(paintRec);
   paintRec();
 
@@ -828,7 +828,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
 
   switchTab("carte");
   // Seul un brouillon d'itinéraire est gardé dessous.
-  for (const key of ["lieu", "gare", "trains", "boucle", "accueil"]) closeOverlay(key);
+  for (const key of ["lieu", "gare", "trains", "accueil"]) closeOverlay(key);
   openOverlay("navigation", () => !nav.active || confirmStop()); // retour : la question, jamais une sortie
   setTimeout(() => selectTrail(id, { openDetail: false }), 80);
   document.body.classList.add("nav-active");

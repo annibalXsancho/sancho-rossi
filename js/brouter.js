@@ -1,8 +1,8 @@
 // Sancho Rossi — client BRouter mutualisé (routage rando + tags de terrain)
 // BRouter était implémenté deux fois : builder.js routait par PAIRES de points (un
-// appel par tronçon) et loops.js en un seul appel multi-points. La seconde approche
+// appel par tronçon) et l'ancien générateur de boucles en un seul appel multi-points. La seconde approche
 // est la bonne (un aller-retour réseau, itinéraire globalement cohérent) : c'est
-// elle qui est généralisée ici, et loops.js/planner.js consomment ce module.
+// elle qui est généralisée ici, et planner.js consomme ce module.
 //
 // `format=geojson` renvoie, en plus de la géométrie (altitude en 3ᵉ coordonnée) :
 //   - properties["track-length"]    → longueur en mètres

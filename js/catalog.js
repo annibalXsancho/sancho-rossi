@@ -9,7 +9,6 @@ import { computeGain } from "./metrics.js";
 import { map, addMarker, mapZoom, boundsContain } from "./map.js";
 import { renderLists } from "./trails.js";
 import { planner } from "./planner.js";
-import { loops } from "./loops.js";
 import { loadCatalog, loadZones, markZone, putCatalogTrails } from "./storage.js";
 
 const CELL = 0.25;               // ~25 km : taille de la cellule de cache
@@ -199,7 +198,7 @@ function showCachedInView() {
 
 // ---------- Chargement au fil de la carte ----------
 async function loadView() {
-  if (busy || planner.active || loops.active || mapZoom() < MIN_ZOOM) {
+  if (busy || planner.active || mapZoom() < MIN_ZOOM) {
     if (!busy) { setStatus(""); renderLists(); }
     return;
   }

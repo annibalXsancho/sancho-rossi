@@ -71,8 +71,9 @@ button { color: inherit; }
 .cond-foot.warn { color: var(--accent); }
 
 /* ============ Écran de chargement (splash) ============ */
-/* Couvre tout l'écran au boot : fond noir plein, logo seul, nom + version en bas.
-   Aucune barre rouge. Retiré par main.js une fois l'app prête (fondu doux). */
+/* Une carte de montagne la nuit : courbes de niveau autour du logo (sommet au centre),
+   halo en trois profondeurs, grain et bords assombris. Version discrète en bas. Le noir est
+   celui du manifeste : l'écran d'ouverture d'Android et celui-ci s'enchaînent. */
 .splash {
   position: fixed;
   inset: 0;
@@ -81,38 +82,59 @@ button { color: inherit; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-4);
-  background: #0b0b0c;
+  background-color: #050505;
+  /* De haut en bas : bords sombres, courbes, puis les halos (cœur, ambiance, lueur haute). */
+  background-image:
+    radial-gradient(120% 80% at 50% 48%, transparent 45%, rgb(0 0 0 / 0.75) 100%),
+    url("../assets/splash-relief.svg"),
+    radial-gradient(circle at 50% 50%, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.05) 22%, transparent 42%),
+    radial-gradient(90% 55% at 50% 50%, rgb(255 255 255 / 0.07), transparent 70%),
+    radial-gradient(80% 36% at 50% -6%, rgb(255 255 255 / 0.11), transparent 75%);
+  background-size: cover;
+  background-position: center;
   color: #ececec;
   transition: opacity 0.4s ease-out;
 }
-.splash-mark {
-  width: 172px;
-  height: auto;
-  /* logo-t.png est dessiné en noir sur transparent → inversé en blanc sur le fond noir,
-     même traitement que le logo du header. */
-  filter: invert(1) hue-rotate(180deg);
-  animation: splash-in 0.6s ease-out both;
+/* Le grain passe par-dessus tout le fond, en deux trames décalées : une matière, pas un motif. */
+.splash::before, .splash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("../assets/grain.svg");
+  pointer-events: none;
 }
-.splash-wordmark { text-align: center; animation: splash-in 0.6s ease-out 0.08s both; }
-.splash-name {
-  font-size: var(--fs-md);
-  font-weight: 700;
+.splash::after { background-size: 310px; background-position: 47px 83px; opacity: 0.6; }
+/* logo-t.png est dessiné en noir sur transparent : inversé en blanc, avec une lueur douce. */
+.splash-mark {
+  position: relative;
+  z-index: 1;
+  width: min(58vw, 232px);
+  height: auto;
+  filter: invert(1) drop-shadow(0 0 14px rgb(255 255 255 / 0.28)) drop-shadow(0 18px 30px rgb(0 0 0 / 0.8));
 }
 .splash-ver {
-  margin-top: 4px;
+  position: absolute;
+  z-index: 1;
+  inset: auto 0 calc(var(--safe-b, 0px) + 28px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
   font-size: var(--fs-sm);
-  font-weight: 600;
-  color: #8f938f;
+  letter-spacing: 0.22em;
+  color: #7c8085;
+  font-variant-numeric: tabular-nums;
 }
+/* Deux filets fondus encadrent la version. */
+.splash-ver::before, .splash-ver::after {
+  content: "";
+  width: 36px;
+  height: 1px;
+  background: linear-gradient(90deg, transparent, rgb(255 255 255 / 0.28));
+}
+.splash-ver::after { transform: scaleX(-1); }
+#splash-retry { position: absolute; z-index: 1; bottom: calc(var(--safe-b, 0px) + 72px); }
 .splash--gone { opacity: 0; pointer-events: none; }
-@keyframes splash-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .splash-mark, .splash-wordmark { animation: none; }
-}
 
 /* ============ Header ============ */
 /* Le filet 1px sous le header était le dernier encadré de la coque : remplacé par un
@@ -727,15 +749,6 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 }
 .map-cursor-lg { width: 14px; height: 14px; }
 
-/* Départ d'une boucle générée : gros point rouge cerclé de blanc. */
-.loop-start {
-  width: 16px; height: 16px;
-  border-radius: var(--radius-full);
-  background: var(--trail);
-  box-shadow: 0 0 0 2.5px #fff, 0 2px 8px rgba(0, 0, 0, 0.5);
-  cursor: pointer;
-}
-
 @media (max-width: 700px) {
   /* Règle de la charte : aucun bouton flottant en bas d'écran sur mobile — le pincement
      suffit à zoomer. Le contrôle reste au desktop, où il ne gêne rien. (S-V2-EXPLORER-B
@@ -906,7 +919,7 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 .overlay-row.active .lp-ic { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
 
 /* Fonds de carte : une rangée de puces. */
-.layer-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
+.layer-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
 .layer-card { display: flex; flex-direction: column; }
 .layer-card .chip { width: 100%; padding-inline: 0; justify-content: center; }
 
@@ -1066,41 +1079,11 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 
 .builder-foot { display: flex; align-items: center; gap: 8px; }
 
-/* ============ Générateur de boucle ============ */
-/* Barre ancrée en haut à gauche (et non centrée) pour ne pas masquer la boucle. */
-.loops-bar { border-top-color: var(--accent); left: 12px; transform: none; width: min(360px, calc(100vw - 24px)); }
-.loops-start { font-size: var(--fs-base); font-weight: 600; margin-bottom: 12px; }
-.loops-start:not(.muted) { color: var(--text); font-variant-numeric: tabular-nums; }
-.loops-controls { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.loops-controls input {
-  width: 84px;
-  font: inherit;
-  font-size: var(--fs-md);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 8px 12px;
-  border: none;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  color: var(--text);
-}
-.loops-unit { font-size: var(--fs-sm); font-weight: 700; color: var(--text-soft);flex: 1; }
 .loops-status { font-size: var(--fs-sm); line-height: 1.4; margin-bottom: 8px; }
 .loops-status.hidden { display: none; }
-.loops-result.hidden { display: none; }
-.loops-result { box-shadow: inset 0 1px 0 var(--hairline); padding-top: 12px; margin-bottom: 12px; }
-.loops-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-.loops-metric { text-align: center; padding: 8px 4px; border-left: 1px solid var(--border); }
-.loops-metric:first-child { border-left: none; }
-.loops-metric span { display: block; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
-.loops-metric.big span { font-size: var(--fs-2xl); }
-.loops-metric label { font-size: var(--fs-sm); font-weight: 700;color: var(--text-soft); }
-.loops-actions { display: flex; gap: 8px; }
-.loops-actions .btn { flex: 1; }
-
-/* Mode boucle / planificateur : la carte reste visible, les panneaux d'exploration
+/* Mode trains / planificateur : la carte reste visible, les panneaux d'exploration
    s'effacent (sinon la liste des résultats surgit par-dessus la carte → écran
-   instable). Partagé par #loops-bar et #plan-bar. */
+   instable). Partagé par #train-panel et #plan-bar. */
 .loops-active .map-search-dock,
 .loops-active .results-panel, .loops-active .panel-edge-toggle { display: none; }
 .builder-stats { flex: 1; font-size: var(--fs-base); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2201,13 +2184,14 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .detail-description { font-size: var(--fs-md); line-height: 1.7; max-width: 760px; }
 
 /* ============ Profil d'altitude interactif (S-PLAN-B) ============ */
-.prof { width: 100%; --surf-sentier: var(--accent); --surf-chemin: #c4c4c4; --surf-chemin-terre: #999999; --surf-route: #717171; --surf-asphalte: #515151; --surf-autre: #3a3a3a; }
+/* Le profil est en couleur, comme les cartes : courbe rouge, revêtement du sentier au bitume. */
+.prof { width: 100%; --prof-line: #ff2d20; --surf-sentier: #ff2d20; --surf-chemin: #d99a2b; --surf-chemin-terre: #a9713c; --surf-route: #7d8590; --surf-asphalte: #4a4e57; --surf-autre: #3a3a40; }
 .prof-plot { position: relative; width: 100%; background: var(--surface-2); border-radius: var(--radius); overflow: hidden; }
 /* pan-y : le glisser horizontal parcourt la courbe, le vertical scrolle la page */
 .prof-svg { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; }
 
-.prof-area { fill: rgba(160, 160, 160, 0.14); stroke: none; }
-.prof-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.prof-area { fill: rgba(255, 45, 32, 0.16); stroke: none; }
+.prof-line { fill: none; stroke: var(--prof-line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .prof-grid { stroke: var(--border); stroke-width: 1; }
 .prof-axis-label { fill: var(--text-soft); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .prof-alt { fill: var(--text); font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2220,8 +2204,8 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .prof-mark { font-size: var(--fs-sm); cursor: default; }
 .prof-compact .prof-mark { font-size: var(--fs-sm); }
 .prof-mark-line { stroke: var(--text-soft); stroke-width: 1; opacity: 0.35; stroke-dasharray: 2 3; }
-.prof-cursor-dot { fill: var(--accent); stroke: #fff; stroke-width: 1.5; }
-.prof-sel { fill: rgba(160, 160, 160, 0.14); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 2; }
+.prof-cursor-dot { fill: var(--prof-line); stroke: #fff; stroke-width: 1.5; }
+.prof-sel { fill: rgba(255, 45, 32, 0.14); stroke: var(--prof-line); stroke-width: 1; stroke-dasharray: 3 2; }
 
 .prof-band { rx: 0; }
 .prof-band[data-cls="sentier"] { fill: var(--surf-sentier); }
@@ -4322,8 +4306,7 @@ body:has(.prealert:not(.hidden)) .toast-host { bottom: auto; top: calc(var(--saf
 }
 
 /* ---------- Sorties prévues (S-V2-SORTIES) ---------- */
-.outing-block { margin: 0 0 var(--sp-4); }
-.outing-block.hidden, .outing-steps-editor.hidden, .outing-steps-toggle.hidden { display: none; }
+#outings-block.hidden, .outing-steps-editor.hidden, .outing-steps-toggle.hidden { display: none; }
 
 .outing-item {
   display: flex;
@@ -4722,12 +4705,6 @@ font-weight: 700; font-size: var(--fs-sm);
 
 /* ============ Avant de partir ============ */
 #depart-panel { z-index: 1310; }
-.dp-name { flex: 1; min-width: 0; font-size: var(--fs-base); color: var(--text-soft); }
-.dp-title { margin: var(--sp-3) 0 0; font-size: 36px; font-weight: 600; letter-spacing: -0.04em; }
-.st-card .st-line { margin: 0; padding: 0; background: none; box-shadow: none; }
-.st-card { padding: var(--sp-2) 0 var(--sp-3); box-shadow: inset 0 -1px 0 var(--hairline); }
-.st-card-todo { margin: 8px -8px; padding: var(--sp-2); border-radius: 18px; background: var(--surface-2); box-shadow: none; }
-.st-card .st-depart input { background: var(--surface-3); }
 .st-actions { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-2); }
 .st-actions .btn { display: inline-flex; align-items: center; text-decoration: none; }
 

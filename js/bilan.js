@@ -170,7 +170,7 @@ function drawMap(o, points) {
   const walked = toLatLngs(points);
   const planned = o.track || [];
   if (!planned.length && !walked.length) { $("#bl-map").remove(); return; }
-  const m = (miniMap = createFicheMap("bl-map", { attribution: true, layer: "rando" }));
+  const m = (miniMap = createFicheMap("bl-map", { layer: "rando" }));
   m.once("style.load", () => {
     if (miniMap !== m) return;
     const lines = [];

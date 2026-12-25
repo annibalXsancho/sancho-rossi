@@ -139,6 +139,24 @@ L'interface est un objectif produit à part entière : **extrêmement intuitive,
 
 > Après la mise à jour : ouvrir l'appli à jour sur **tous** les appareils avant de synchroniser. Toute modification d'un fichier de la coquille exige d'incrémenter `SHELL_CACHE` dans sw.js.
 
+## V5 — Planifier une sortie, de A à Z *(proposée le 25/12/2026, à valider par le propriétaire)*
+
+**Constat.** Presque chaque point des notes existe déjà, mais éparpillé : mode Créer, fiche (trois onglets et un menu), « Avant de partir », Sorties, Sécurité, panneau Trains. La V5 n'ajoute pas d'abord des fonctions : elle les enchaîne.
+
+**Fil conducteur.** Une **sortie** = itinéraire + date et heure de départ + trajet aller et retour + contact. Un seul écran, dans l'ordre : Itinéraire → Quand → Y aller / rentrer → Sur place → Sécurité → Emporter → Démarrer. L'heure de départ est saisie une fois et pilote météo, lumière, ombre, transports et plan de marche.
+
+Retiré : le générateur de boucle. Gardés : « Boucler l'itinéraire » (mode Créer) et le filtre de forme.
+
+- [ ] **S-V5-0 — Essai sur le vrai téléphone.** *(= S-V4-ESSAI, préalable : rien n'a été essayé hors Chromium.)*
+- [x] **S-V5-1 — Écran « Sortie ».** *(fait le 25/12/2026, vérifié dans Chromium avec météo simulée ; l'onglet Sécurité garde son plan de marche.)* Fond la fiche « Sortie planifiée », « Avant de partir » et « Plan de marche » en un seul écran ; unifie les deux calculs d'heure d'arrivée. *Fini quand : de l'itinéraire enregistré à « Démarrer » sans changer d'onglet ni ressaisir une date.*
+- [ ] **S-V5-2 — Sur place, avant de télécharger.** Eau, refuges et abris, secours, numéros d'urgence du pays, placés au km sur le profil et la carte (aujourd'hui l'eau au km ne vient que du pack hors-ligne). Plus long tronçon sans eau, téléphone et ouverture des refuges quand OSM les donne. Puis échappatoires (S-PLANB) et heure de demi-tour (S-V4-DEMITOUR).
+- [ ] **S-V5-3 — Alerte qui part téléphone éteint.** *(= S-V4-ALERTE.)* Message programmé sur ntfy à l'armement (retour prévu + marge), remplacé avec la dernière position et l'étape atteinte dès que le réseau revient, annulé au retour confirmé. Contenu : trajet, chronologie, étapes, position. Limites : réseau nécessaire pour armer et pour annuler (sans réseau au retour, fausse alerte) ; 3 jours d'avance au plus ; le contact suit le sujet ntfy ; pas de SMS automatique. À vérifier d'abord : remplacement et annulation depuis le navigateur, réception chez le contact.
+- [ ] **S-V5-4 — Y aller et rentrer.** *(= S-V3-TRAIN-B.)* Porte-à-porte Transitous depuis chez soi jusqu'au départ, retour depuis l'arrivée (itinéraires non bouclés compris), dernier retour du jour affiché à côté de l'arrivée estimée. Voiture : temps de route. Météo sur le trajet, pas seulement en voiture.
+- [ ] **S-V5-5 — Choisir le jour.** Jours côte à côte (départ et point haut) : pluie, orage, vent, isotherme, neige, heures de lumière. Toucher un jour le donne à toute la sortie.
+- [ ] **S-V5-6 — Voir la journée.** Un seul curseur d'heure sur la 3D : position estimée sur le tracé, ombres, météo à cet endroit. Accessible depuis la sortie ; altitudes dans le pack hors-ligne (S-SOLEIL-PACK).
+- [ ] **S-V5-7 — Annoter.** Au-delà des repères ponctuels : trait et zone dessinés sur la carte, variante ou échappatoire tracée à part, note par étape ; synchronisés et exportés en GPX.
+- [ ] **S-V5-8 — Plusieurs jours.** Découpage en étapes avec nuit (refuge ou bivouac), métriques, météo et lumière par étape. *(Recoupe S-V3-VOYAGE.)*
+
 ## Sprints v1 — ARCHIVE *(depuis le 19/07/2026, le plan actif est la section V2 ci-dessus — ne plus prendre de sprint ici ; les non-cochés sont absorbés par la v2 ou reversés au backlog, mapping en tête de V2)*
 
 ### Fondations

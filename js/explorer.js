@@ -1,6 +1,6 @@
 // Sancho Rossi — panneau glissant d'Explorer (bottom-sheet façon AllTrails).
 // La carte est l'écran ; le panneau glisse par-dessus. Il porte les actions rapides
-// (créer, boucle, trains, hors-ligne) et les
+// (créer, trains, hors-ligne) et les
 // itinéraires de la zone chargée (trails.js). Sur mobile, on tire la feuille vers le haut
 // pour lire la liste, vers le bas pour rendre toute la hauteur à la carte ; sur desktop
 // c'est un panneau docké repliable. La mécanique reprend celle du planificateur (S-PLAN-C).
@@ -65,8 +65,8 @@ export function initExplorer() {
   openHome = expand;
 
   // ---------- Actions rapides ----------
-  // Planifier (#sheet-planner), Boucle (#sheet-loops) et « Charger la zone »
-  // (#btn-load-trails) sont câblés directement par leurs modules (planner.js / loops.js /
+  // Planifier (#sheet-planner) et « Charger la zone »
+  // (#btn-load-trails) sont câblés directement par leurs modules (planner.js /
   // catalog.js). Filtres ici.
   el("sheet-filters")?.addEventListener("click", openFilters);
   el("sheet-trains")?.addEventListener("click", () => showTrains());

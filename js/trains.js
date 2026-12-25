@@ -466,8 +466,7 @@ export function openTrains(stop) {
   state.open = true;
   openOverlay("trains", closeTrains);
   // `loops-active` est la classe qui écarte la chrome de carte concurrente (feuille
-  // Explorer, dock de recherche) — même contrat que le planificateur et le générateur
-  // de boucle : un seul grand panneau à la fois.
+  // Explorer, dock de recherche) — même contrat que le planificateur : un seul grand panneau à la fois.
   document.body.classList.add("loops-active");
   el("train-panel").classList.remove("hidden");
   el("sheet-trains")?.classList.add("active");

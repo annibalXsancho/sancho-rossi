@@ -75,21 +75,42 @@ const LAYERS = [
   line("sentier", "transportation", "#8a6d4b", width(10, 0.6, 14, 1.4, 18, 3), classIn("path"), { min: 10, dash: [2, 1.6] }),
 ];
 
-export const RANDO_LAYER_IDS = LAYERS.map((l) => `rando-${l.id}`);
+// La version sombre : mêmes couches, mêmes épaisseurs, d'autres encres.
+const NIGHT = {
+  sol: "#15181b", bois: "#1b2821", prairie: "#1e2a21", roche: "#272a2e", sable: "#2b2921",
+  glace: "#525b62", ville: "#22252a", parc: "#2d4533", "parc-bord": "#4f7658", eau: "#15354f",
+  riviere: "#225072", bati: "#2d3137", frontiere: "#746f7f", rail: "#4c5056",
+  "route-bord": "#0c0e10", "axe-bord": "#0c0e10", "route-petite": "#3d434a", route: "#4a5159",
+  axe: "#7d6c46", piste: "#ab957c", sentier: "#d8ae7c",
+};
+const NIGHT_SHADE = {
+  "hillshade-exaggeration": 0.5,
+  "hillshade-shadow-color": "#000000",
+  "hillshade-highlight-color": "#646e78",
+  "hillshade-accent-color": "#000000",
+};
+const nightPaint = (l) => l.type === "hillshade"
+  ? { ...l.paint, ...NIGHT_SHADE }
+  : { ...l.paint, [`${l.type}-color`]: NIGHT[l.id] };
+const DAY = { key: "rando", layers: LAYERS };
+const DARK = { key: "nuit", layers: LAYERS.map((l) => ({ ...l, paint: nightPaint(l) })) };
 
-export const randoLayers = (prefix = "", visible = false) =>
-  LAYERS.map((l) => ({
+export const randoLayers = (prefix = "", visible = false, dark = false) => {
+  const { key, layers } = dark ? DARK : DAY;
+  return layers.map((l) => ({
     ...l,
-    id: `${prefix}rando-${l.id}`,
+    id: `${prefix}${key}-${l.id}`,
     layout: { ...(l.layout || {}), visibility: visible ? "visible" : "none" },
     paint: { ...l.paint },
   }));
+};
 
 // Opacité du fond (curseur du sélecteur, assombrissement de nuit). L'ombrage n'a pas de
 // propriété d'opacité : son intensité en tient lieu.
-export function paintRando(map, factor, visible) {
-  for (const l of LAYERS) {
-    const id = `rando-${l.id}`;
+export function paintRando(map, factor, visible, dark = false) {
+  const { key, layers } = dark ? DARK : DAY;
+  for (const l of layers) {
+    const id = `${key}-${l.id}`;
     map.setLayoutProperty(id, "visibility", visible ? "visible" : "none");
     if (l.type === "hillshade") {
       map.setPaintProperty(id, "hillshade-exaggeration", l.paint["hillshade-exaggeration"] * factor);
