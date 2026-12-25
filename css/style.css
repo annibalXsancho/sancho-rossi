@@ -2184,13 +2184,14 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .detail-description { font-size: var(--fs-md); line-height: 1.7; max-width: 760px; }
 
 /* ============ Profil d'altitude interactif (S-PLAN-B) ============ */
-.prof { width: 100%; --surf-sentier: var(--accent); --surf-chemin: #c4c4c4; --surf-chemin-terre: #999999; --surf-route: #717171; --surf-asphalte: #515151; --surf-autre: #3a3a3a; }
+/* Le profil est en couleur, comme les cartes : courbe rouge, revêtement du sentier au bitume. */
+.prof { width: 100%; --prof-line: #ff2d20; --surf-sentier: #ff2d20; --surf-chemin: #d99a2b; --surf-chemin-terre: #a9713c; --surf-route: #7d8590; --surf-asphalte: #4a4e57; --surf-autre: #3a3a40; }
 .prof-plot { position: relative; width: 100%; background: var(--surface-2); border-radius: var(--radius); overflow: hidden; }
 /* pan-y : le glisser horizontal parcourt la courbe, le vertical scrolle la page */
 .prof-svg { display: block; width: 100%; height: 100%; touch-action: pan-y; cursor: crosshair; }
 
-.prof-area { fill: rgba(160, 160, 160, 0.14); stroke: none; }
-.prof-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.prof-area { fill: rgba(255, 45, 32, 0.16); stroke: none; }
+.prof-line { fill: none; stroke: var(--prof-line); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
 .prof-grid { stroke: var(--border); stroke-width: 1; }
 .prof-axis-label { fill: var(--text-soft); font-size: var(--fs-sm); font-variant-numeric: tabular-nums; }
 .prof-alt { fill: var(--text); font-size: var(--fs-sm); font-weight: 700; font-variant-numeric: tabular-nums; }
@@ -2203,8 +2204,8 @@ input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring)
 .prof-mark { font-size: var(--fs-sm); cursor: default; }
 .prof-compact .prof-mark { font-size: var(--fs-sm); }
 .prof-mark-line { stroke: var(--text-soft); stroke-width: 1; opacity: 0.35; stroke-dasharray: 2 3; }
-.prof-cursor-dot { fill: var(--accent); stroke: #fff; stroke-width: 1.5; }
-.prof-sel { fill: rgba(160, 160, 160, 0.14); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 3 2; }
+.prof-cursor-dot { fill: var(--prof-line); stroke: #fff; stroke-width: 1.5; }
+.prof-sel { fill: rgba(255, 45, 32, 0.14); stroke: var(--prof-line); stroke-width: 1; stroke-dasharray: 3 2; }
 
 .prof-band { rx: 0; }
 .prof-band[data-cls="sentier"] { fill: var(--surf-sentier); }

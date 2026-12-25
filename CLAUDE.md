@@ -49,6 +49,7 @@ Sobre et professionnel, inspiration OpenAI : **noir, blanc, nuances de gris, ave
 - **Un outil, pas un conseiller** : données et actions, aucun conseil ni texte d'explication *(demande du propriétaire, 23/12/2026)*.
 - **Aucune couleur d'accent** : action primaire = aplat blanc en pilule, texte noir (`--accent` / `--on-accent`) ; alerte = inversion. Seule exception : le rouge `--danger`, réservé au secours et au danger. Pas de vert.
 - **Cartes en couleur** *(choix du propriétaire, 23/12/2026)* : fonds d'origine partout (carte, fiche, plein écran, 3D, navigation), quel que soit le thème — ni désaturation, ni inversion, ni bouton gris. Tracé magenta liseré blanc (`TRACK_COLOR`, même teinte que `--trail` pour la position) : seule couleur propre à l'appli, réservée à la carte.
+- **Profil d'altitude en couleur** *(demande du propriétaire, 25/12/2026)* : courbe rouge, revêtement coloré. **Fiche** (mini-carte et plein écran) en « Rando sombre » par défaut, fond changeable et retenu (`sr-fiche-base`).
 - **Police Inter.** Hiérarchie par nuances et ombres, jamais d'encadré autour d'un contrôle.
 - **Une action principale par écran**, recherche visible en haut de la carte, onglets nommés.
 - Maquette de référence (4 écrans) : https://claude.ai/artifact/9z1B66stq6nnNB8QqrjLjA

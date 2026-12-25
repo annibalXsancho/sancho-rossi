@@ -14,6 +14,8 @@ const STROKE =
   'fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"';
 
 const PATHS = {
+  // Feuillets superposés — choix du fond de carte
+  layers: '<path d="m12 4 8.5 4.4L12 12.8 3.5 8.4z"/><path d="m3.5 12.6 8.5 4.4 8.5-4.4"/><path d="m3.5 16.6 8.5 4.4 8.5-4.4"/>',
   // Boussole — écrans vides de découverte
   compass: '<circle cx="12" cy="12" r="9"/><path d="m15.2 8.8-1.9 4.5-4.5 1.9 1.9-4.5z"/>',
   // Poteau de balisage — écrans vides de liste d'itinéraires

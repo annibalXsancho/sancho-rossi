@@ -371,6 +371,22 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 /* ============ Fiche ============ */
 .fiche-cta { background: linear-gradient(0deg, var(--bg) 62%, transparent); }
 .side-profile { background: var(--fill); border-radius: var(--radius-lg); }
+.mini-map-box { position: relative; }
+.mini-map-layers {
+  position: absolute; top: var(--sp-2); right: var(--sp-2); z-index: 2;
+  width: var(--ctl); height: var(--ctl); display: grid; place-items: center;
+  border: none; border-radius: var(--radius-full); cursor: pointer;
+  background: rgb(8 8 8 / 0.78); color: var(--text); box-shadow: var(--elev-2);
+}
+.mini-map-layers .ic { width: 20px; height: 20px; }
+.mini-bases {
+  position: absolute; z-index: 2; top: calc(var(--ctl) + var(--sp-3)); right: var(--sp-2);
+  display: flex; max-width: calc(100% - 2 * var(--sp-2)); overflow-x: auto; padding: var(--sp-1);
+  border-radius: var(--radius-full); background: rgb(8 8 8 / 0.86); box-shadow: var(--elev-2);
+}
+.mini-bases.hidden { display: none; }
+.mini-bases .chip { flex: none; padding-inline: var(--sp-2); font-size: var(--fs-sm); background: transparent; color: var(--text); box-shadow: none; }
+.mini-bases .chip.active { background: var(--accent); color: var(--on-accent); }
 .detail-menu { padding: var(--sp-2); }
 .menu-item { min-height: var(--ctl); font-weight: 500; }
 .menu-item:hover { background: var(--fill); }

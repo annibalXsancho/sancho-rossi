@@ -283,7 +283,7 @@ let fullOverlays = null;
 function readLayerPrefs() {
   if (fullBase == null) {
     const saved = localStorage.getItem(BASE_KEY);
-    fullBase = FICHE_BASES.includes(saved) ? saved : "rando";
+    fullBase = FICHE_BASES.includes(saved) ? saved : "nuit";
   }
   if (fullOverlays == null) {
     // `null` = jamais réglé (à distinguer d'un tableau vide, qui est un choix) : « Noms »
@@ -308,6 +308,48 @@ const overlayEffective = (name) =>
 function applyFullOverlays() {
   if (!fullMap) return;
   FICHE_OVERLAYS.forEach((n) => setFicheOverlay(fullMap, n, overlayEffective(n)));
+}
+
+// Le même fond sur la fiche et en plein écran : un seul choix, retenu.
+function paintBase() {
+  for (const map of [miniMap, fullMap]) {
+    if (!map?.getStyle()) continue;
+    setFicheBase(map, fullBase);
+    FICHE_OVERLAYS.forEach((n) => setFicheOverlay(map, n, overlayEffective(n)));
+  }
+  document.querySelectorAll("[data-mini]").forEach((b) => {
+    b.classList.toggle("active", b.dataset.mini === fullBase);
+    b.setAttribute("aria-pressed", String(b.dataset.mini === fullBase));
+  });
+}
+
+function pickBase(name) {
+  readLayerPrefs();
+  fullBase = name;
+  localStorage.setItem(BASE_KEY, name);
+  paintBase();
+  paintFmLayerPanel();
+}
+
+function bindMiniLayers() {
+  const button = document.getElementById("mini-layers");
+  const list = document.getElementById("mini-bases");
+  const outside = (e) => { if (!list.contains(e.target) && !button.contains(e.target)) close(); };
+  const close = () => {
+    document.removeEventListener("pointerdown", outside, true);
+    list.classList.add("hidden");
+    button.setAttribute("aria-expanded", "false");
+    closeOverlay("calques-fiche");
+  };
+  button.addEventListener("click", () => {
+    if (!list.classList.contains("hidden")) return close();
+    list.classList.remove("hidden");
+    button.setAttribute("aria-expanded", "true");
+    openOverlay("calques-fiche", close);
+    document.addEventListener("pointerdown", outside, true);
+  });
+  list.querySelectorAll("[data-mini]").forEach((b) =>
+    b.addEventListener("click", () => { pickBase(b.dataset.mini); close(); }));
 }
 
 const fullmapEl = document.getElementById("fullmap-overlay");
@@ -664,9 +706,16 @@ export function renderDetail(id) {
       ${t.imported ? menuItem("btn-edit-info", "pencil", "Modifier") + menuItem("btn-delete-gpx", "trash", "Supprimer", "menu-item-danger") : ""}
     </div>
 
-    <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
-      <div id="mini-map"></div>
-      <span class="mini-map-expand" aria-hidden="true">${icon("expand")}</span>
+    <div class="mini-map-box">
+      <div class="mini-map-wrap" id="mini-map-wrap" title="Agrandir la carte" role="button" tabindex="0" aria-label="Ouvrir la carte en plein écran">
+        <div id="mini-map"></div>
+        <span class="mini-map-expand" aria-hidden="true">${icon("expand")}</span>
+      </div>
+      <button type="button" class="mini-map-layers" id="mini-layers" title="Fond de carte" aria-label="Fond de carte" aria-expanded="false">${icon("layers")}</button>
+      <div class="mini-bases hidden" id="mini-bases" role="group" aria-label="Fond de carte">
+        ${[["nuit", "Sombre"], ["rando", "Rando"], ["satellite", "Satellite"], ["topo", "Topo"], ["plan", "Plan"]]
+          .map(([n, label]) => `<button type="button" class="chip" data-mini="${n}" aria-pressed="false">${label}</button>`).join("")}
+      </div>
     </div>
 
     <div class="fiche-head">
@@ -760,9 +809,13 @@ export function renderDetail(id) {
   bindPlanSection();
 
   // Mini-carte : aperçu figé (gestes coupés), mais événements gardés pour le survol.
-  miniMap = createFicheMap("mini-map", { inert: true });
+  readLayerPrefs();
+  // Tous les fonds sont déclarés : en changer ne reconstruit ni le style ni le tracé.
+  miniMap = createFicheMap("mini-map", { inert: true, stack: true, layer: fullBase });
+  bindMiniLayers();
   miniMap.once("style.load", () => {
     if (seq !== renderSeq) return; // une autre fiche s'est ouverte pendant le chargement
+    paintBase();
     const line = drawTrackOn(miniMap, t.segments || t.track, { weight: 3.5 });
     addPoiMarkers(miniMap, t);
     miniMap.fitBounds(line.getBounds(), { padding: 18, duration: 0 });
@@ -1328,14 +1381,6 @@ export function initDetail() {
   document.getElementById("fullmap")?.addEventListener("pointerdown", closeLayers);
   layersPanel?.querySelector(".layers-close").addEventListener("click", closeLayers);
 
-  const pickBase = (name) => {
-    readLayerPrefs();
-    fullBase = name;
-    localStorage.setItem(BASE_KEY, name);
-    if (fullMap) setFicheBase(fullMap, name);
-    applyFullOverlays(); // le nouveau fond peut rendre « Noms » redondant, ou l'inverse
-    paintFmLayerPanel();
-  };
   document.querySelectorAll("[data-fmbase]").forEach((card) => {
     const thumb = card.querySelector(".layer-thumb");
     thumb?.addEventListener("click", () => pickBase(card.dataset.fmbase));
