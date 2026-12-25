@@ -573,13 +573,19 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .view:not(#view-carte) { padding: calc(var(--sp-4) + var(--safe-t)) var(--sp-3) var(--sp-6); }
 
   /* Barre du bas : le noir monte en fondu, sans filet. */
-  .header { background: linear-gradient(0deg, var(--bg) 60%, color-mix(in srgb, var(--bg) 88%, transparent)); box-shadow: none; -webkit-backdrop-filter: var(--menu-blur); backdrop-filter: var(--menu-blur); }
+  .header { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
+  /* La carte passe sous la barre : onglets en encre sombre, halo clair pour tout fond. */
+  body:not(.nav-active) #map { position: fixed; inset: 0; }
+  body:has(#view-carte:not(.hidden)) .tab-nav-btn { color: #111; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #fff); }
+  body:has(#view-carte:not(.hidden)) .tab-nav-btn:not(.active) { color: #55534d; }
+  /* Les Paramètres sont un onglet : plus de second bouton à côté de la recherche. */
+  .map-settings { display: none; }
   .tab-nav, .tab-nav-btn, .tab-nav-logo { height: 56px; }
   .tab-nav-btn, .tab-nav-btn .tab-label, .tab-nav-logo .tab-label { font-size: var(--fs-sm); }
   .tab-nav-btn.active::after { content: none; }
 
   /* Rangée haute : recherche + réglages, 48 px. */
-  .map-search-dock, .map-search-dock:not(.open) { top: calc(var(--edge) + var(--safe-t)); left: var(--edge); right: calc(48px + var(--edge) + var(--sp-2)); height: 48px; }
+  .map-search-dock, .map-search-dock:not(.open) { top: calc(var(--edge) + var(--safe-t)); left: var(--edge); right: var(--edge); height: 48px; }
   .map-settings { top: calc(var(--edge) + var(--safe-t)); right: var(--edge); }
   .map-stack { top: calc(var(--edge) + 48px + var(--sp-2) + var(--safe-t)); right: var(--edge); padding: 0; }
   /* Deuxième rangée : météo, ou échelle et crédit. Elle remonte quand la recherche est rangée. */
@@ -589,7 +595,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   /* L'échelle n'apparaît que pendant un changement de zoom ; le crédit reste, discret, au ras de la feuille. */
   .map-scale { opacity: 0; transition: opacity var(--dur-2) var(--ease); }
   .map-scale.scale-on { opacity: 1; }
-  #map .maplibregl-ctrl-bottom-left { top: auto; bottom: calc(var(--peek) + var(--sp-1)); left: var(--sp-1); }
+  #map .maplibregl-ctrl-bottom-left { top: auto; bottom: calc(var(--tabbar-h) + var(--peek) + var(--sp-1)); left: var(--sp-1); }
   .loops-active #map .maplibregl-ctrl-bottom-left { top: var(--row); bottom: auto; }
   .loops-active .map-scale { top: calc(var(--row) + 28px); }
   .nav-active #map .maplibregl-ctrl-bottom-left { top: auto; bottom: calc(200px + var(--safe-b)); }

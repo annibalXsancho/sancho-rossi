@@ -54,7 +54,7 @@ export function switchTab(name) {
   document.querySelectorAll(".view").forEach((v) => v.classList.add("hidden"));
   document.getElementById(`view-${name}`).classList.remove("hidden");
   document.querySelectorAll(".tab-nav-btn").forEach((b) =>
-    b.classList.toggle("active", b.dataset.view === name)
+    b.classList.toggle("active", b.dataset.view === (name === "securite" ? "reglages" : name))
   );
   if (name === "carte") {
     map.resize(); // tout de suite : ce qu'on cadre ensuite tombe juste
@@ -220,6 +220,7 @@ export function initUi() {
   document.getElementById("go-home").addEventListener("click", () => switchTab("carte"));
   document.querySelectorAll("[data-open-settings]").forEach((b) =>
     b.addEventListener("click", () => switchTab("reglages")));
+  document.getElementById("settings-security").addEventListener("click", () => switchTab("securite"));
   document.getElementById("settings-back").addEventListener("click", () => switchTab(beforeSettings));
 
   // ---------- Réglages ----------
