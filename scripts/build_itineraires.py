@@ -146,9 +146,9 @@ def pack(chains, tol):
 def build(entry, data):
     rels = {e["id"]: e for e in data["elements"] if e["type"] == "relation"}
     root = rels.get(entry["rel"])
-    if not root or root.get("tags", {}).get("route") not in ("hiking", "foot"):
+    tags = root.get("tags", {}) if root else {}
+    if tags.get("route") not in ("hiking", "foot") and tags.get("type") != "superroute":
         return None
-    tags = root.get("tags", {})
 
     side = set(entry.get("side", []))  # variantes parallèles sans rôle OSM, listées à part
     total = ways_of(root, rels, {("r", i) for i in side})
