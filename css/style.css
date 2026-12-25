@@ -86,15 +86,8 @@ button { color: inherit; }
   color: #ececec;
   transition: opacity 0.4s ease-out;
 }
-.splash-mark {
-  width: 172px;
-  height: auto;
-  /* logo-t.png est dessiné en noir sur transparent → inversé en blanc sur le fond noir,
-     même traitement que le logo du header. */
-  filter: invert(1) hue-rotate(180deg);
-  animation: splash-in 0.6s ease-out both;
-}
-.splash-wordmark { text-align: center; animation: splash-in 0.6s ease-out 0.08s both; }
+.splash-anim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.splash-wordmark { position: absolute; inset: auto 0 calc(var(--safe-b, 0px) + 40px); text-align: center; animation: splash-in 0.6s ease-out 0.08s both; }
 .splash-name {
   font-size: var(--fs-md);
   font-weight: 700;
@@ -105,13 +98,14 @@ button { color: inherit; }
   font-weight: 600;
   color: #8f938f;
 }
+#splash-retry { position: relative; margin-top: 45vh; }
 .splash--gone { opacity: 0; pointer-events: none; }
 @keyframes splash-in {
   from { opacity: 0; transform: translateY(6px); }
   to { opacity: 1; transform: translateY(0); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .splash-mark, .splash-wordmark { animation: none; }
+  .splash-wordmark { animation: none; }
 }
 
 /* ============ Header ============ */

@@ -13,8 +13,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="mobile-web-app-capable" content="yes" />
   <link rel="manifest" href="manifest.json" />
-  <link rel="icon" type="image/png" href="assets/icon-512.png" />
-  <link rel="apple-touch-icon" href="assets/icon-512.png" />
+  <link rel="icon" type="image/png" href="assets/logo-512.png" />
+  <link rel="apple-touch-icon" href="assets/logo-512.png" />
   <!-- Ordre des couches : MapLibre, puis l'habillage historique, puis les composants communs. -->
   <style>@import url("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css") layer(vendor); @layer vendor, legacy, ui;</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -110,12 +110,13 @@
 <body>
   <!-- Écran de chargement : fond noir, logo seul, version en bas — retiré au boot (main.js) -->
   <div id="splash" class="splash">
-    <img src="assets/logo-t.png?v=2" alt="Sancho Rossinante" class="splash-mark" />
+    <canvas id="splash-anim" class="splash-anim" role="img" aria-label="Sancho Rossinante"></canvas>
     <div class="splash-wordmark">
       <div class="splash-name">Sancho Rossinante</div>
       <div class="splash-ver" id="splash-ver"></div>
     </div>
   </div>
+  <script src="js/splash.js?v=909"></script>
   <script>
     // Démarrage en échec ou bloqué (module manquant, base qui ne répond pas) : l'écran de
     // chargement propose de recommencer. En script classique pour survivre à tout le reste.
@@ -983,6 +984,6 @@
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=909"></script>
+  <script type="module" src="js/main.js?v=910"></script>
 </body>
 </html>

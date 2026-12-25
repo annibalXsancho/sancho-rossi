@@ -36,10 +36,11 @@ function hideSplash() {
   const el = document.getElementById("splash");
   if (!el) return;
   const wait = Math.max(0, SPLASH_MIN_MS - (performance.now() - bootT0));
-  setTimeout(() => {
+  // L'animation (splash.js) va au bout, sauf si on la touche.
+  Promise.all([window.srSplash, new Promise((done) => setTimeout(done, wait))]).then(() => {
     el.classList.add("splash--gone");
     setTimeout(() => el.remove(), 450);
-  }, wait);
+  });
 }
 
 function initModules() {
