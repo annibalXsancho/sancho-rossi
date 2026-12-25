@@ -335,13 +335,10 @@ export function renderLayers() {
   host.innerHTML = Object.keys(layersConfig).map((name) => {
     const cfg = layersConfig[name];
     const label = LAYER_META[name]?.label || name;
-    const min = LAYER_META[name]?.min || 15;
     return `
       <div class="layer-row${cfg.on ? " active" : ""}" data-layer="${name}">
         <label class="switch"><input type="checkbox" ${cfg.on ? "checked" : ""} /><span class="slider-sw"></span></label>
         <span class="layer-name">${label}</span>
-        <input type="range" class="layer-op" min="${min}" max="100" value="${cfg.op}" />
-        <span class="op-val">${cfg.op}%</span>
       </div>`;
   }).join("");
 
@@ -349,10 +346,6 @@ export function renderLayers() {
     const name = row.dataset.layer;
     row.querySelector("input[type=checkbox]").addEventListener("change", (e) => {
       layersConfig[name].on = e.target.checked;
-      applyLayer(name);
-    });
-    row.querySelector(".layer-op").addEventListener("input", (e) => {
-      layersConfig[name].op = Number(e.target.value);
       applyLayer(name);
     });
   });

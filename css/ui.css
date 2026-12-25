@@ -573,12 +573,14 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .view:not(#view-carte) { padding: calc(var(--sp-4) + var(--safe-t)) var(--sp-3) var(--sp-6); }
 
   /* Barre du bas : le noir monte en fondu, sans filet. */
-  .header { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; }
-  /* La carte passe sous la barre : onglets en encre sombre, halo clair pour tout fond. */
+  /* Bas d'écran : un dock flottant, la carte tout autour. */
+  .header {
+    left: var(--edge); right: var(--edge); bottom: calc(var(--edge) + var(--safe-b));
+    height: 60px; padding: 0 var(--sp-2); border-radius: var(--radius-full);
+    background: var(--menu-fade); box-shadow: var(--menu-edge), var(--elev-2);
+    -webkit-backdrop-filter: var(--menu-blur); backdrop-filter: var(--menu-blur);
+  }
   body:not(.nav-active) #map { position: fixed; inset: 0; }
-  body:has(#view-carte:not(.hidden)) .tab-nav-btn { color: #111; filter: drop-shadow(0 0 2px #fff) drop-shadow(0 0 4px #fff); }
-  body:has(#view-carte:not(.hidden)) .tab-nav-btn:not(.active) { color: #55534d; }
-  /* Les Paramètres sont un onglet : plus de second bouton à côté de la recherche. */
   .map-settings { display: none; }
   .tab-nav, .tab-nav-btn, .tab-nav-logo { height: 56px; }
   .tab-nav-btn, .tab-nav-btn .tab-label, .tab-nav-logo .tab-label { font-size: var(--fs-sm); }
@@ -624,7 +626,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .fullmap-overlay .layers-panel, .nav-active .layers-panel { bottom: 0; padding-bottom: calc(var(--sp-4) + var(--safe-b)); }
   .fullmap-overlay .fullmap-stack:has(.layers-panel:not(.hidden)) { z-index: 12; }
   .nav-active .layers-control { z-index: 1105; }
-  .layer-cards { grid-template-columns: repeat(5, 1fr); }
+  .layer-cards { grid-template-columns: repeat(4, 1fr); }
   #view-carte:has(#layers-panel:not(.hidden)) :is(.explorer-sheet, .plan-panel, .builder-bar, .trail-preview) { visibility: hidden; }
   /* L'aperçu d'une rando prend la même place : sans quoi la feuille réduite couvre ses boutons. */
   #view-carte:has(#trail-preview:not(.hidden)) :is(.explorer-sheet, .plan-panel, .builder-bar) { visibility: hidden; }
@@ -701,4 +703,22 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 @keyframes ui-rise { from { transform: translateY(16px); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .layers-panel { animation: none !important; } }
 
+}
+
+/* ============ Téléphone : le bas de la carte ============ */
+@media (max-width: 700px) {
+  :root { --tabbar-h: calc(60px + var(--edge) + var(--safe-b)); --peek: 84px; }
+  /* Feuille réduite : aucun bandeau, seuls « Créer » et « ⋯ » flottent au-dessus du dock. */
+  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
+  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) :is(.sheet-grip, .sheet-scroll) { visibility: hidden; }
+  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top { justify-content: center; }
+  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top > * { flex: none; pointer-events: auto; box-shadow: var(--elev-2); }
+  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) #sheet-planner { min-width: 160px; }
+  #sheet-more { flex: none; width: var(--ctl); padding: 0; justify-content: center; background: var(--menu-fade); -webkit-backdrop-filter: var(--menu-blur); backdrop-filter: var(--menu-blur); }
+  .explorer-sheet:not(.sheet-collapsed) #sheet-more { display: none; }
+  /* Une feuille ouverte descend jusqu'au bord : le dock s'efface. */
+  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #loops-bar:not(.hidden), #trail-preview:not(.hidden))),
+  body:has(:is(#detail-panel, #depart-panel, #bilan-panel):not(.hidden)) { --tabbar-h: 0px; }
+  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #loops-bar:not(.hidden), #trail-preview:not(.hidden))) .header,
+  body:has(:is(#detail-panel, #depart-panel, #bilan-panel):not(.hidden)) .header { display: none; }
 }

@@ -67,28 +67,6 @@ export const TILE_TEMPLATES = {
     op: 100,
     attribution: "Tiles &copy; Esri — Maxar, Earthstar Geographics",
   },
-  sombre: {
-    // Pas de `{r}` (retina) : sous Leaflet la carte demandait `{y}{r}.png` → `@2x.png` sur
-    // écran retina alors que le pack téléchargeait `.png`, si bien que la tuile embarquée
-    // n'était jamais servie sur ces appareils. MapLibre n'a pas ce placeholder : bug clos.
-    url: "https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png",
-    subdomains: ["a", "b", "c"],
-    maxZoom: 19,
-    op: 100,
-    attribution: '&copy; OSM, &copy; <a href="https://carto.com/">CARTO</a>',
-  },
-  terrainhd: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/World_Terrain_Base/MapServer/tile/{z}/{y}/{x}",
-    maxZoom: 13,
-    op: 100,
-    attribution: "Esri World Terrain",
-  },
-  hillshade: {
-    url: "https://server.arcgisonline.com/ArcGIS/rest/services/Elevation/World_Hillshade/MapServer/tile/{z}/{y}/{x}",
-    maxZoom: 16,
-    op: 45,
-    attribution: "Esri World Hillshade",
-  },
   // Exclus des packs offline (js/offline.js PACK_LAYERS) : hors-sujet sur le terrain
   // (mtb/ski) ou périssable en quelques minutes (rain).
   mtb: {
@@ -154,8 +132,8 @@ const NAMES_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pb
 // les sentiers, le radar et les noms : un tracé ou une étiquette ne doit jamais disparaître
 // sous un aplat de couleur.
 const LAYER_ORDER = [
-  "rando", "plan", "topo", "satellite", "sombre", "terrainhd",
-  "hillshade", "temp", "pluie", "rafales", "nuages",
+  "rando", "plan", "topo", "satellite",
+  "temp", "pluie", "rafales", "nuages",
   "mtb", "ski", "rain", "noms",
 ];
 
@@ -169,7 +147,7 @@ const isTiled = (def) => !def.vector && !def.field && !def.style;
 // doublerait chaque nom au même endroit — bouillie garantie. Le calque « Noms » reste donc
 // allumé en permanence mais s'EFFACE tant qu'un de ces fonds est visible : la carte porte
 // toujours ses noms, sans jamais les écrire deux fois, et sans un geste de l'utilisateur.
-const LABELLED_BASES = ["plan", "topo", "sombre"];
+const LABELLED_BASES = ["plan", "topo"];
 const namesRedundant = () => LABELLED_BASES.some((n) => layersConfig[n]?.on);
 // Même règle pour la carte plein écran de fiche (detail.js), qui n'a qu'un fond à la fois.
 export const baseHasOwnLabels = (name) => LABELLED_BASES.includes(name);
@@ -186,8 +164,6 @@ export const LAYER_META = {
   plan: { label: "Plan (OpenStreetMap)", min: 15, short: "Plan", thumb: "assets/layer-previews/plan.png" },
   topo: { label: "Topographique", min: 15, short: "Topo", thumb: "assets/layer-previews/topo.png" },
   satellite: { label: "Satellite", min: 15, short: "Satellite", thumb: "assets/layer-previews/satellite.jpg" },
-  sombre: { label: "Sombre", min: 15, short: "Sombre", thumb: "assets/layer-previews/sombre.png" },
-  terrainhd: { label: "Terrain HD", min: 15, short: "Terrain", thumb: "assets/layer-previews/terrainhd.jpg" },
   noms: {
     label: "Noms des lieux", min: 40, short: "Noms", icon: "names",
     // Affiché sous le nom quand un fond déjà étiqueté rend la surcouche inutile : le
@@ -198,7 +174,6 @@ export const LAYER_META = {
   pluie:   { label: "Pluie prévue", min: 20, short: "Pluie prévue", icon: "rain" },
   rafales: { label: "Rafales de vent", min: 20, short: "Rafales", icon: "wind" },
   nuages:  { label: "Nuages", min: 20, short: "Nuages", icon: "cloud" },
-  hillshade: { label: "Relief (ombrage)", min: 10, short: "Relief", icon: "relief" },
   mtb: { label: "VTT balisé", min: 15, short: "VTT", icon: "mtb" },
   ski: { label: "Ski — pistes et itinéraires", min: 15, short: "Ski", icon: "ski" },
   rain: { label: "Précipitations (radar direct)", min: 15, short: "Pluie", icon: "rain" },
@@ -236,9 +211,8 @@ export const LAYER_ICONS = {
 // `kind` : base = vignettes empilables · overlay = calque raster · poi = points Overpass.
 // Un groupe vide n'est pas rendu : « Transports » attend les calques de S-V3-CALQUES-LISIBLE.
 export const LAYER_GROUPS = [
-  { id: "fond", label: "Fond de carte", kind: "base", items: ["rando", "satellite", "topo", "plan", "sombre", "terrainhd"] },
+  { id: "fond", label: "Fond de carte", kind: "base", items: ["rando", "satellite", "topo", "plan"] },
   { id: "lisibilite", label: "Lisibilité", kind: "overlay", items: ["noms"] },
-  { id: "relief", label: "Relief", kind: "overlay", items: ["hillshade"] },
   { id: "activites", label: "Activités", kind: "overlay", items: ["mtb", "ski"] },
   // Groupe EXCLUSIF : deux aplats de couleur superposés ne veulent rien dire, et le radar
   // observé contredirait la pluie prévue. Un seul calque météo à la fois, allumer l'un
@@ -286,7 +260,7 @@ const NATIVE_MAX = Object.fromEntries(
 // apparaît de lui-même dès qu'on passe sur le satellite ou le relief.
 const DEFAULT_ON = ["rando", "noms"];
 
-const BASES = ["rando", "plan", "topo", "satellite", "sombre", "terrainhd"];
+const BASES = ["rando", "plan", "topo", "satellite"];
 
 export const layersConfig = Object.fromEntries(
   LAYER_ORDER.map((n) => [n, { on: DEFAULT_ON.includes(n), op: TILE_TEMPLATES[n].op }])
@@ -294,7 +268,8 @@ export const layersConfig = Object.fromEntries(
 {
   const saved = JSON.parse(localStorage.getItem("sr-layers") || "{}");
   // Un calque retiré de la table (anciens « Sentiers ») reste dans la préférence : ignoré.
-  for (const n of LAYER_ORDER) if (saved[n]) Object.assign(layersConfig[n], saved[n]);
+  // Seul l'état allumé/éteint se reprend : l'opacité n'est plus réglable.
+  for (const n of LAYER_ORDER) if (saved[n]) layersConfig[n].on = !!saved[n].on;
   // Passage au fond Rando, une seule fois : l'ancien choix de fond masquerait le nouveau.
   if (!localStorage.getItem("sr-carte-rando")) {
     for (const n of BASES) layersConfig[n].on = n === "rando";
@@ -302,6 +277,11 @@ export const layersConfig = Object.fromEntries(
     localStorage.setItem("sr-layers", JSON.stringify(layersConfig));
     localStorage.setItem("sr-carte-rando", "1");
   }
+}
+// Un seul fond à la fois. D'anciens réglages en empilaient : le plus haut l'emporte.
+{
+  const top = BASES.filter((n) => layersConfig[n].on).at(-1) || "rando";
+  for (const n of BASES) layersConfig[n].on = n === top;
 }
 // Le fond Rando est-il ce qu'on voit ? (les fonds raster sont posés au-dessus de lui)
 const randoOnTop = () => layersConfig.rando.on && !BASES.some((n) => n !== "rando" && layersConfig[n].on);
@@ -751,10 +731,10 @@ export function drawTrackOn(mapInstance, latlngs, opts = {}) {
 // Sous-ensemble volontaire de la carte principale : les fonds utiles à la lecture d'un
 // tracé, et les deux surcouches qui le documentent. Radar, VTT et ski n'ont rien à dire
 // sur un itinéraire déjà tracé — ils resteraient du bruit sur une vue de consultation.
-export const FICHE_BASES = ["rando", "satellite", "topo", "plan", "sombre", "terrainhd"];
+export const FICHE_BASES = ["rando", "satellite", "topo", "plan"];
 // « noms » en dernier : l'ordre du tableau est l'ordre d'empilement, les étiquettes doivent
 // coiffer l'ombrage et le calque des sentiers.
-export const FICHE_OVERLAYS = ["hillshade", "noms"];
+export const FICHE_OVERLAYS = ["noms"];
 
 const rasterSpec = (name) => {
   const def = TILE_TEMPLATES[name];
@@ -942,6 +922,16 @@ export function setLayersDim(factor) {
 
 export function applyLayer(name) {
   const cfg = layersConfig[name];
+  if (BASES.includes(name)) {
+    if (cfg.on) {
+      for (const other of BASES) {
+        if (other !== name && layersConfig[other].on) { layersConfig[other].on = false; applyLayer(other); }
+      }
+    } else if (!BASES.some((n) => layersConfig[n].on)) {
+      layersConfig.rando.on = true; // jamais de carte sans fond
+      applyLayer("rando");
+    }
+  }
   whenMapReady(() => {
     if (cfg.on && name === "rain") refreshRainLayer();
   });
@@ -952,10 +942,6 @@ export function applyLayer(name) {
     row.classList.toggle("active", cfg.on);
     const cb = row.querySelector("input[type=checkbox]");
     if (cb) cb.checked = cfg.on;
-    const op = row.querySelector(".layer-op");
-    if (op) op.value = cfg.op;
-    const ov = row.querySelector(".op-val");
-    if (ov) ov.textContent = `${cfg.op}%`;
   });
   // Groupe exclusif (Météo) : allumer un calque y éteint ses voisins. La récursion
   // s'arrête d'elle-même — les voisins sont éteints, et ce bloc ne s'exécute qu'à
@@ -1005,7 +991,6 @@ function baseCard(name) {
         <span class="layer-check"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 12.5 4.5 4.5L19 7"/></svg></span>
       </div>
       <div class="layer-card-name">${m.short}</div>
-      <input type="range" class="layer-op" min="${m.min}" max="100" value="${cfg.op}" aria-label="Opacité ${m.label}" />
     </div>`;
 }
 
@@ -1018,7 +1003,6 @@ function overlayRow(name) {
         m.hint ? `<em class="overlay-hint" data-hint="${name}" hidden>${m.hint}</em>` : ""
       }</span>
       <label class="switch"><input type="checkbox" aria-label="${m.label}" /><span class="slider-sw"></span></label>
-      <input type="range" class="layer-op" min="${m.min}" max="100" value="${cfg.op}" aria-label="Opacité ${m.label}" />
     </div>`;
 }
 
@@ -1694,15 +1678,10 @@ export function initMap() {
   document.querySelectorAll(".layer-card[data-layer]").forEach((card) => {
     const name = card.dataset.layer;
     const thumb = card.querySelector(".layer-thumb");
-    const toggle = () => { layersConfig[name].on = !layersConfig[name].on; applyLayer(name); };
+    const toggle = () => { layersConfig[name].on = true; applyLayer(name); };
     thumb.addEventListener("click", toggle);
     thumb.addEventListener("keydown", (e) => {
       if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); }
-    });
-    card.querySelector(".layer-op")?.addEventListener("input", (e) => {
-      e.stopPropagation();
-      layersConfig[name].op = Number(e.target.value);
-      applyLayer(name);
     });
   });
 
@@ -1711,10 +1690,6 @@ export function initMap() {
     const name = row.dataset.layer;
     row.querySelector("input[type=checkbox]").addEventListener("change", (e) => {
       layersConfig[name].on = e.target.checked;
-      applyLayer(name);
-    });
-    row.querySelector(".layer-op")?.addEventListener("input", (e) => {
-      layersConfig[name].op = Number(e.target.value);
       applyLayer(name);
     });
   });

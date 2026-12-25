@@ -1,5 +1,5 @@
 // Sancho Rossi — service worker : coquille hors-ligne + cache des tuiles carto
-const SHELL_CACHE = "sr-shell-v127";
+const SHELL_CACHE = "sr-shell-v128";
 // Bibliothèques CDN à part : une mise à jour de la coquille ne doit pas les jeter.
 const CDN_CACHE = "sr-cdn-v1";
 const TILES_CACHE = "sr-tiles-v1";
@@ -104,8 +104,6 @@ const SHELL_FILES = [
   "assets/layer-previews/plan.png",
   "assets/layer-previews/topo.png",
   "assets/layer-previews/satellite.jpg",
-  "assets/layer-previews/sombre.png",
-  "assets/layer-previews/terrainhd.jpg",
 ];
 
 const TILE_HOSTS = [
@@ -113,7 +111,6 @@ const TILE_HOSTS = [
   "tile.opentopomap.org",
   "server.arcgisonline.com",
   "tile.waymarkedtrails.org",
-  "basemaps.cartocdn.com",
   "tiles.openfreemap.org",
   "s3.amazonaws.com",
 ];

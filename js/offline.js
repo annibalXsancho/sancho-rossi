@@ -20,7 +20,7 @@ import { putPackMeta, getPackMeta, delPackMeta } from "./storage.js";
 
 // Calques embarqués (choix utilisateur : priorité terrain, hors mtb/ski/rain).
 // « vecteur » et « relief » portent le fond Rando (données OpenFreeMap + tuiles Terrarium).
-export const PACK_LAYERS = ["vecteur", "relief", "plan", "topo", "satellite", "sombre", "terrainhd", "hillshade"];
+export const PACK_LAYERS = ["vecteur", "relief", "plan", "topo", "satellite"];
 const RANDO_PACK = { vecteur: { maxZoom: 14 }, relief: { maxZoom: 13, url: RANDO_DEM } };
 const packDef = (layer) => RANDO_PACK[layer] || TILE_TEMPLATES[layer];
 const ZMIN = 12, ZMAX = 15;
@@ -32,7 +32,7 @@ export const DEEP_MAX_LAYERS = 2;
 export const DEEP_ZOOMS = [16, 17];
 // Calques éligibles à la profondeur : ceux dont le zoom natif atteint z16 (terrainhd
 // s'arrête à 13, hillshade à 16 mais n'est qu'un ombrage — sans micro-détail utile).
-export const DEEP_LAYERS = ["plan", "topo", "satellite", "sombre"];
+export const DEEP_LAYERS = ["plan", "topo", "satellite"];
 
 const TILE_CAP = 24000;         // garde-fou corridor : au-delà, tracé trop long pour un pack unique
 // Cap des packs de ZONE (S-V2-PACKS-ZONE). Une surface légitime (« toute la vallée ») dépasse
