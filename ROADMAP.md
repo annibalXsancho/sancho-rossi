@@ -231,3 +231,8 @@ Règles : une idée = une ligne, ajoutée ici dès qu'elle est exprimée, sans d
 - **Navigation turn-by-turn véhicule : abandonnée** *(31/07/2026)* — pas de trafic temps réel sans clé (ETA faux), l'app native de la poche gagne, UX de conduite trop coûteuse. Le routage voiture OSRM (durée de trajet, comparaison) reste et suffit. Ne pas rouvrir.
 - **Socle vectoriel adopté en le composant** *(31/07/2026, revirement assumé de S-V2-CARTE-A)* — le style rando vectoriel « qui n'existe pas » n'est plus attendu d'un tiers : OpenFreeMap + courbes de niveau générées côté client depuis les tuiles Terrarium + ombrage du même DEM. Le vector **s'ajoute** à OpenTopoMap, ne le remplace pas.
 - **Tarifs de transport hors de portée** *(31/07/2026)* — les flux ouverts européens portent horaires et correspondances, pas les prix (SNCF sous clé). Comparaison train/voiture sur durée, correspondances, CO₂ et coût carburant estimé.
+
+## Itinéraires connus
+
+- [x] **S-CONNUS — GR, tours et grands classiques dans l'appli.** *(25/12/2026)* Liste dans « Mes randos » (bouton « Connus » depuis la carte) : recherche, pays, étapes quand OSM les découpe. Données OSM (ODbL) pré-fabriquées dans `data/itineraires/`.
+- [ ] Compléter les absents (GR 5 alpin, Tour des Glaciers de la Vanoise, randos à la journée sans relation OSM) ; sources officielles complémentaires (Geotrek des parcs, Espagne FEDME, Irlande, Luxembourg), licences à vérifier sur leurs pages.

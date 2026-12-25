@@ -20,6 +20,7 @@ import { initPlaces, loadSavedPlaces } from "./places.js";
 import { initMeteoMap } from "./meteomap.js";
 import { initOffline } from "./offline.js";
 import { initExplorer } from "./explorer.js";
+import { initKnown } from "./known.js";
 import { initOutings, loadFieldOutings, renderOutingsBlock } from "./outings.js";
 import { checkOutingsVigilance } from "./vigie.js";
 import { initToast, toast } from "./toast.js";
@@ -57,6 +58,7 @@ function initModules() {
   initStopBoard();
   initMedia();
   initExplorer();
+  initKnown();
   initOutings();
   initPlaces();
   initMeteoMap();
@@ -147,7 +149,7 @@ async function boot() {
     // Le catalogue OSM d'abord, puis la graine curatée et les tracés locaux : une copie
     // enregistrée (dans imported) reprend ainsi le marqueur de son homologue catalogue.
     await hydrateCatalog();
-    [...state.imported, ...BASE_TRAILS].forEach(addMarker);
+    [...state.catalog.values(), ...state.imported, ...BASE_TRAILS].forEach(addMarker);
 
     renderAll();
     renderFavCount();

@@ -593,7 +593,7 @@ export function openFullMap(t, restore = null) {
       const e = state.elev[t.id];
       const gEl = document.getElementById("fm-gain");
       const aEl = document.getElementById("fm-amax");
-      if (e && gEl) gEl.innerHTML = `${e.gain.toLocaleString("fr-FR")}<small> m</small>`;
+      if (e?.gain != null && gEl) gEl.innerHTML = `${e.gain.toLocaleString("fr-FR")}<small> m</small>`;
       if (aEl) aEl.innerHTML = `${Math.round(t.altMax ?? Math.max(...eles)).toLocaleString("fr-FR")}<small> m</small>`;
     })
     .catch(() => {

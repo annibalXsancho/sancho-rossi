@@ -410,6 +410,17 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .card-meta { flex-wrap: nowrap; font-weight: 500; }
 .card-fav { position: static; width: var(--ctl); height: var(--ctl); background: none; color: var(--text-soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
+/* ============ Itinéraires connus ============ */
+.known-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.known-tools > * { flex: 1 1 160px; min-width: 0; }
+.known-list { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
+.known-row { display: flex; flex-direction: column; align-items: flex-start; width: 100%; min-height: var(--ctl); padding: var(--sp-2) var(--sp-1); border: 0; border-radius: 0; background: none; color: var(--text); text-align: left; box-shadow: inset 0 -1px 0 var(--hairline); cursor: pointer; font: inherit; }
+.known-row:hover { background: var(--fill); }
+.known-row > span { font-weight: 600; }
+.known-row > small { color: var(--text-soft); font-size: var(--fs-sm); }
+.known-stages { padding-left: var(--sp-4); }
+.known-credit { display: block; margin-top: var(--sp-2); color: var(--text-soft); font-size: var(--fs-sm); }
+
 /* ============ Calques ============ */
 .layers-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--sp-2); }
 .layers-panel { padding: var(--sp-3) var(--sp-4) var(--sp-4); }

@@ -56,8 +56,12 @@ export async function ensureElevation(trail) {
     throw err;
   }
 
+  // Sur un très long tracé, 100 points sautent des cols entiers : mieux vaut « inconnu »
+  // qu'un dénivelé très sous-estimé.
+  const coarse = trail.distance > 80;
   state.elev[trail.id] = {
-    v: ELEV_V, eles, gain: computeGain(eles), loss: computeLoss(eles), max: Math.round(Math.max(...eles)),
+    v: ELEV_V, eles, gain: coarse ? null : computeGain(eles), loss: coarse ? null : computeLoss(eles),
+    max: Math.round(Math.max(...eles)),
   };
   putMeta("elev", state.elev);
   return eles;

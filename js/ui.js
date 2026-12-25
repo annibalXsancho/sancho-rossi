@@ -1,4 +1,5 @@
 // Sancho Rossi — coquille UI : thème, navigation par onglets, réglages
+import { renderKnown } from "./known.js";
 import { esc } from "./escape.js";
 import { state } from "./state.js";
 import { map, layersConfig, applyLayer, addMarker, markers, promptGeolocation, toggleLayers } from "./map.js";
@@ -65,7 +66,7 @@ export function switchTab(name) {
   // navview.js (+ nav.js, ~59 ko) n'est chargé qu'à la première ouverture de l'onglet
   // (S11 — poids au chargement) : le module est mis en cache par le navigateur, les
   // ouvertures suivantes sont instantanées.
-  if (name === "itineraires") { import("./navview.js").then((m) => m.renderNavView()); renderPastOutings(); renderOffline(); }
+  if (name === "itineraires") { import("./navview.js").then((m) => m.renderNavView()); renderPastOutings(); renderOffline(); renderKnown(); }
   if (name === "securite") renderSafety();
   if (name === "reglages") {
     import("./navview.js").then((m) => m.renderLayers()); // resynchronise avec le panneau carte

@@ -15,6 +15,7 @@ import { loadCatalog, loadZones, markZone, putCatalogTrails } from "./storage.js
 const CELL = 0.25;               // ~25 km : taille de la cellule de cache
 const MIN_ZOOM = 11;             // en dessous, la zone est trop large pour charger
 const MAX_CELLS = 6;             // garde-fou anti-batch géant
+const LONG_KM = 80;              // au-delà, le dénivelé n'est pas mesuré
 const RETRY_MS = 60000;          // une cellule en échec ne se redemande pas aussitôt
 
 const fetchedZones = new Set();  // cellules déjà interrogées (clé "i_j"), depuis le cache
@@ -171,7 +172,7 @@ async function measureGains() {
   let done = 0;
   const b = map.getBounds();
   for (const t of catalogTrails()) {
-    if (t.elevationGain != null || !boundsContain(b, t.center)) continue;
+    if (t.elevationGain != null || t.distance > LONG_KM || !boundsContain(b, t.center)) continue;
     const eles = await elevationsAlong(t.mainline || t.track).catch(() => null);
     if (!eles) continue;
     t.elevationGain = computeGain(eles);
@@ -236,6 +237,7 @@ export async function hydrateCatalog() {
       // Les caches antérieurs portent la distance gonflée par les sauts : on la remesure.
       if (t.segments) t.distance = Math.round(chainedDistanceKm(t.segments) * 10) / 10;
       cached.set(t.id, t);
+      if (t.known) state.catalog.set(t.id, t); // ouvert depuis la liste : reste accessible
     });
   } catch {
     /* IndexedDB indisponible : le cache restera vide jusqu'au prochain chargement */
