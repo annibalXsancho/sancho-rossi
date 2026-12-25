@@ -150,7 +150,8 @@ def build(entry, data):
         return None
     tags = root.get("tags", {})
 
-    total = ways_of(root, rels, set())
+    side = set(entry.get("side", []))  # variantes parallèles sans rôle OSM, listées à part
+    total = ways_of(root, rels, {("r", i) for i in side})
     if not total:
         return None
     total_km = length(chain(total))
@@ -171,6 +172,7 @@ def build(entry, data):
                     "name": t.get("name:fr") or t.get("name") or f"Étape {len(stages) + 1}",
                     "km": round(length(chains), 1),
                     "segments": pack(chains, tol),
+                    **({"side": True} if sub["id"] in side else {}),
                 })
         elif m["type"] == "way" and m.get("geometry") and m["ref"] not in seen:
             seen.add(m["ref"])

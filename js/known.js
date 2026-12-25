@@ -34,7 +34,7 @@ const km = (v) => `${v.toLocaleString("fr-FR")} km`;
 async function openRoute(route, stageIndex = null) {
   const geo = await geometry(route.rel);
   const stage = stageIndex == null ? null : geo.stages[stageIndex];
-  const segments = stage ? stage.segments : [...geo.segments, ...geo.stages.flatMap((s) => s.segments)];
+  const segments = stage ? stage.segments : [...geo.segments, ...geo.stages.filter((s) => !s.side).flatMap((s) => s.segments)];
   const id = `osm-${stage ? stage.rel : route.rel}`;
   const trail = normalizeOsmTrail({
     id,

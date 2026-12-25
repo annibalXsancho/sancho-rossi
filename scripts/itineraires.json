@@ -37,7 +37,14 @@
  {
   "rel": 62900,
   "name": "Westweg",
-  "country": "Allemagne"
+  "country": "Allemagne",
+  "side": [
+   130310,
+   2333229,
+   2336164,
+   2497945,
+   7646186
+  ]
  },
  {
   "rel": 6560812,
@@ -71,7 +78,7 @@
  },
  {
   "rel": 285633,
-  "name": "Via Alpina (itinéraire rouge)",
+  "name": "Via Alpina (les cinq itinéraires)",
   "country": "Europe (Alpes)"
  },
  {
@@ -171,8 +178,17 @@
  },
  {
   "rel": 318027,
-  "name": "GR 7",
-  "country": "France"
+  "name": "GR 7 (Andorre - Gibraltar)",
+  "country": "Espagne/Andorre",
+  "side": [
+   3579711,
+   2631330,
+   2633898,
+   5311821,
+   4670142,
+   5229433,
+   5172799
+  ]
  },
  {
   "rel": 223039,
