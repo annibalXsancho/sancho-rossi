@@ -24,12 +24,10 @@ SIDE_ROLES = {"alternative", "alternate", "excursion", "approach", "connection",
 JOIN_KM = 0.3  # coupure de balisage tolérée entre deux chemins
 
 
-def overpass(rel_id, cache):
-    path = cache / f"{rel_id}.json"
-    if path.exists():
-        return json.loads(path.read_text())
-    query = f"[out:json][timeout:60][maxsize:134217728];relation({rel_id});(._;rel(r);rel(r););out geom;"
-    for attempt in range(6):
+def request(statements, tries=6):
+    """Une requête Overpass, ou None si le serveur refuse à chaque essai."""
+    query = f"[out:json][timeout:60][maxsize:134217728];{statements}"
+    for attempt in range(tries):
         url = ENDPOINTS[1] if attempt == 4 else ENDPOINTS[0]  # le secours une seule fois
         res = subprocess.run(["curl", "-s", "-m", "240", "-w", "\n%{http_code}", "--data-urlencode",
                               f"data={query}", url], capture_output=True)
@@ -37,7 +35,6 @@ def overpass(rel_id, cache):
         try:
             data = json.loads(body)
             if "runtime error" not in data.get("remark", ""):
-                path.write_bytes(body)
                 time.sleep(2)  # serveur partagé
                 return data
         except ValueError:
@@ -45,6 +42,31 @@ def overpass(rel_id, cache):
         print(f"       essai {attempt + 1} refusé ({status.decode()})", flush=True)
         time.sleep(10 * (attempt + 1))
     return None
+
+
+def by_parts(rel_id):
+    """Trop gros d'un bloc : la relation seule, puis chacune de ses filles."""
+    root = request(f"relation({rel_id});out geom;")
+    if not root or not root.get("elements"):
+        return None
+    elements = list(root["elements"])
+    for m in root["elements"][0].get("members", []):
+        if m["type"] == "relation":
+            sub = request(f"relation({m['ref']});(._;rel(r););out geom;")
+            if sub is None:
+                return None  # jamais d'itinéraire troué
+            elements += sub["elements"]
+    return {"elements": elements}
+
+
+def overpass(rel_id, cache):
+    path = cache / f"{rel_id}.json"
+    if path.exists():
+        return json.loads(path.read_text())
+    data = request(f"relation({rel_id});(._;rel(r);rel(r););out geom;", 4) or by_parts(rel_id)
+    if data:
+        path.write_text(json.dumps(data, ensure_ascii=False))
+    return data
 
 
 def km(a, b):

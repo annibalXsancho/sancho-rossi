@@ -14,6 +14,7 @@ const el = (id) => document.getElementById(id);
 
 let routes = null;   // entrées de l'index
 let openRel = null;  // itinéraire dont les étapes sont dépliées
+let loading = null;  // lecture de l'index en cours
 const geos = new Map();
 
 async function getJSON(url) {
@@ -90,8 +91,7 @@ function render() {
   el("known-list").innerHTML = list.map(rowHTML).join("") || `<p class="muted">Aucun itinéraire.</p>`;
 }
 
-async function load() {
-  if (routes) return;
+async function readIndex() {
   try {
     routes = (await getJSON(`${DIR}/index.json`)).routes;
   } catch {
@@ -102,6 +102,12 @@ async function load() {
   el("known-country").innerHTML = `<option value="">Tous les pays</option>` +
     countries.map((c) => `<option>${esc(c)}</option>`).join("");
   render();
+}
+
+function load() {
+  // Un échec (hors réseau) se retente à la prochaine ouverture.
+  loading ??= readIndex().finally(() => { if (!routes) loading = null; });
+  return loading;
 }
 
 async function onClick(e) {
@@ -131,6 +137,7 @@ export function initKnown() {
   el("known-country").addEventListener("change", () => routes && render());
   el("sheet-known").addEventListener("click", () => {
     switchTab("itineraires");
-    el("known-group").scrollIntoView({ block: "start" });
+    // La liste d'abord : sans ses lignes, la page est trop courte pour défiler jusqu'à elle.
+    load().then(() => el("known-group").scrollIntoView({ block: "start" }));
   });
 }

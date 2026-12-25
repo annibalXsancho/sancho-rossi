@@ -102,7 +102,7 @@
   "country": "France"
  },
  {
-  "rel": 101692,
+  "rel": 12484370,
   "name": "GR 20 (traversée de la Corse)",
   "country": "France"
  },
@@ -246,11 +246,6 @@
   "country": "France"
  },
  {
-  "rel": 10605853,
-  "name": "Grand Tour Alpi Marittime-Mercantour",
-  "country": "France/Italie"
- },
- {
   "rel": 124456,
   "name": "Tour du Mont-Blanc",
   "country": "France/Italie/Suisse"
@@ -361,7 +356,7 @@
   "country": "Portugal"
  },
  {
-  "rel": 2473583,
+  "rel": 20810829,
   "name": "Rota Vicentina - Fishermen's Trail",
   "country": "Portugal"
  },
@@ -371,7 +366,7 @@
   "country": "Portugal"
  },
  {
-  "rel": 385135,
+  "rel": 12786090,
   "name": "Camino Portugués",
   "country": "Portugal/Espagne"
  },
