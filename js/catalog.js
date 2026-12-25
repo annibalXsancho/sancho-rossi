@@ -1,11 +1,9 @@
-// Sancho Rossi — randos connues chargées selon la zone affichée
-// Deux sources ouvertes, interrogées toutes seules dès que la carte est assez proche :
-// OpenStreetMap (itinéraires balisés, via Overpass) et Camptocamp (topos communautaires).
-// Ne sont gardés que les tracés fiables : nommés, rattachés à un balisage ou à un topo,
-// de longueur plausible et à géométrie continue. Cache IndexedDB par cellule.
+// Sancho Rossi — randos balisées chargées selon la zone affichée
+// Les itinéraires d'OpenStreetMap (via Overpass), interrogés tout seuls dès que la carte
+// est assez proche. Ne sont gardés que les tracés fiables : nommés, rattachés à un
+// balisage, de longueur plausible et à géométrie continue. Cache IndexedDB par cellule.
 import { state, catalogTrails, normalizeOsmTrail, chainedDistanceKm } from "./state.js";
 import { overpassFetch } from "./api.js";
-import { camptocampRoutes } from "./camptocamp.js";
 import { elevationsAlong } from "./dem.js";
 import { computeGain } from "./metrics.js";
 import { map, addMarker, mapZoom, boundsContain } from "./map.js";
@@ -145,22 +143,23 @@ async function osmRoutes(cell, fresh) {
   }
 }
 
-// Interroge les deux sources ; la cellule n'est mémorisée que si toutes deux ont répondu.
+// La cellule n'est mémorisée que si le serveur a répondu et que ses randos sont écrites.
 async function loadCell(cell) {
   inFlight.add(cell.key);
   const fresh = [];
-  const results = await Promise.allSettled([
-    osmRoutes(cell, fresh),
-    camptocampRoutes(cell, (t) => keep(t, fresh)),
-  ]);
-  const ok = results.every((r) => r.status === "fulfilled");
-  putCatalogTrails(fresh)
-    .then(() => { if (ok) return markZone(cell.key); })
-    .catch((err) => console.warn("Zone non mise en cache :", err));
-  if (ok) fetchedZones.add(cell.key);
-  else failedAt.set(cell.key, Date.now());
-  inFlight.delete(cell.key);
-  return ok;
+  try {
+    await osmRoutes(cell, fresh);
+    fetchedZones.add(cell.key);
+    putCatalogTrails(fresh)
+      .then(() => markZone(cell.key))
+      .catch((err) => console.warn("Zone non mise en cache :", err));
+    return true;
+  } catch {
+    failedAt.set(cell.key, Date.now());
+    return false;
+  } finally {
+    inFlight.delete(cell.key);
+  }
 }
 
 // Le dénivelé se calcule dans le téléphone (tuiles de relief), un tracé à la fois : sans

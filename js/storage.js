@@ -167,7 +167,7 @@ export const putCatalogTrails = (list) =>
   run("catalog", "readwrite", (os) => { for (const t of list) os.put(t); });
 
 // Cellules de zone déjà interrogées (pour ne pas refaire d'appel réseau).
-// `v: 3` = les deux sources (OSM, Camptocamp) ont répondu. Une zone sans ce champ (ancienne marque,
+// `v: 3` = réponse Overpass vérifiée complète, avec les critères de sélection élargis. Une zone sans ce champ (ancienne marque,
 // peut-être posée sur une réponse tronquée) ou vieille de plus de 30 jours est réinterrogée.
 const ZONE_TTL = 30 * 24 * 3600 * 1000;
 export async function loadZones() {

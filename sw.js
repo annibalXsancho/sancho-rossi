@@ -45,7 +45,6 @@ const SHELL_FILES = [
   "js/trails.js",
   "js/detail.js",
   "js/catalog.js",
-  "js/camptocamp.js",
   "js/brouter.js",
   "js/trailnet.js",
   "js/routing.js",
