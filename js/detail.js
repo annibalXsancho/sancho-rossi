@@ -278,7 +278,7 @@ let fullOverlays = null;
 function readLayerPrefs() {
   if (fullBase == null) {
     const saved = localStorage.getItem(BASE_KEY);
-    fullBase = FICHE_BASES.includes(saved) ? saved : "topo";
+    fullBase = FICHE_BASES.includes(saved) ? saved : "rando";
   }
   if (fullOverlays == null) {
     // `null` = jamais réglé (à distinguer d'un tableau vide, qui est un choix) : « Noms »

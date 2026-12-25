@@ -8,7 +8,7 @@ import { toast } from "./toast.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
 
 const LAYER_LABEL = {
-  plan: "Plan", topo: "Topo", satellite: "Satellite", sombre: "Sombre", trails: "Sentiers balisés",
+  plan: "Plan", topo: "Topo", satellite: "Satellite", sombre: "Sombre",
 };
 
 // Choix par défaut : topo (courbes de niveau) + satellite (repères visuels réels) au zoom

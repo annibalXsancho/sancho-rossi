@@ -702,8 +702,6 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 .maplibregl-ctrl-attrib a { color: #fff; }
 
 /* Le bouton ⓘ de la version compacte n'apporte rien ici : le crédit tient en trois mots. */
-.maplibregl-ctrl-attrib-button { display: none; }
-.maplibregl-ctrl-attrib.maplibregl-compact .maplibregl-ctrl-attrib-inner { display: block; }
 
 /* ---- Position sur la carte ---- */
 /* Pastille blanche cerclée de sombre : lisible sur tous les fonds, comme le tracé. */

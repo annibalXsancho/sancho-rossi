@@ -1,5 +1,5 @@
 // Sancho Rossi — service worker : coquille hors-ligne + cache des tuiles carto
-const SHELL_CACHE = "sr-shell-v125";
+const SHELL_CACHE = "sr-shell-v126";
 // Bibliothèques CDN à part : une mise à jour de la coquille ne doit pas les jeter.
 const CDN_CACHE = "sr-cdn-v1";
 const TILES_CACHE = "sr-tiles-v1";
@@ -39,6 +39,7 @@ const SHELL_FILES = [
   "js/astro.js",
   "js/vigie.js",
   "js/map.js",
+  "js/basemap.js",
   "js/compass.js",
   "js/filters.js",
   "js/trails.js",
@@ -99,6 +100,7 @@ const SHELL_FILES = [
   "assets/logo-t.png",
   "assets/icon-512.png",
   "assets/icon-maskable.png",
+  "assets/layer-previews/rando.png",
   "assets/layer-previews/plan.png",
   "assets/layer-previews/topo.png",
   "assets/layer-previews/satellite.jpg",
@@ -112,6 +114,8 @@ const TILE_HOSTS = [
   "server.arcgisonline.com",
   "tile.waymarkedtrails.org",
   "basemaps.cartocdn.com",
+  "tiles.openfreemap.org",
+  "s3.amazonaws.com",
 ];
 
 // Clé de cache normalisée des tuiles de pack — DOIT rester identique à celle de
@@ -198,6 +202,19 @@ self.addEventListener("fetch", (e) => {
   if (TILE_HOSTS.some((h) => url.hostname.endsWith(h))) {
     e.respondWith(
       (async () => {
+        // Le TileJSON nomme la version courante des tuiles : réseau d'abord, sinon on
+        // resterait figé sur celle d'un vieux pack.
+        if (url.hostname === "tiles.openfreemap.org" && url.pathname === "/planet") {
+          try {
+            const fresh = await fetch(e.request);
+            if (fresh.ok) {
+              (await caches.open(TILES_CACHE)).put(e.request, fresh.clone());
+              return fresh;
+            }
+          } catch { /* hors réseau : copie locale ci-dessous */ }
+          return (await matchPackTile(e.request.url)) ||
+            (await (await caches.open(TILES_CACHE)).match(e.request)) || Response.error();
+        }
         const packed = await matchPackTile(e.request.url);
         if (packed) return packed;
         const cache = await caches.open(TILES_CACHE);

@@ -18,6 +18,7 @@ import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { savePos } from "./security.js";
 import { openCompassView, initCompassView } from "./compassview.js";
 import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
+import { RANDO_TILEJSON, randoSources, randoLayers, paintRando } from "./basemap.js";
 
 // ---------- Description des calques (source unique) ----------
 // Une entrée décrit tout ce qu'un calque a besoin d'exposer : URL modèle, sous-domaines,
@@ -35,6 +36,14 @@ import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 // CORS : audité calque par calque le 20/07/2026 (WebGL refuse une tuile sans en-tête
 // `Access-Control-Allow-Origin`). Les 9 calques répondent `*` — aucun n'est écarté.
 export const TILE_TEMPLATES = {
+  // Fond par défaut : ni tuile raster ni étiquettes, un style vectoriel (basemap.js).
+  rando: {
+    style: true,
+    tilejson: RANDO_TILEJSON,
+    maxZoom: 22,
+    op: 100,
+    attribution: '&copy; OSM, <a href="https://openfreemap.org">OpenFreeMap</a>',
+  },
   plan: {
     url: "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
     // openstreetmap.fr ne répond PAS sans préfixe de sous-domaine (vérifié : 000 sans, 200
@@ -79,12 +88,6 @@ export const TILE_TEMPLATES = {
     maxZoom: 16,
     op: 45,
     attribution: "Esri World Hillshade",
-  },
-  trails: {
-    url: "https://tile.waymarkedtrails.org/hiking/{z}/{x}/{y}.png",
-    maxZoom: 18,
-    op: 85,
-    attribution: '<a href="https://hiking.waymarkedtrails.org">Waymarked Trails</a>',
   },
   // Exclus des packs offline (js/offline.js PACK_LAYERS) : hors-sujet sur le terrain
   // (mtb/ski) ou périssable en quelques minutes (rain).
@@ -151,15 +154,15 @@ const NAMES_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pb
 // les sentiers, le radar et les noms : un tracé ou une étiquette ne doit jamais disparaître
 // sous un aplat de couleur.
 const LAYER_ORDER = [
-  "plan", "topo", "satellite", "sombre", "terrainhd",
+  "rando", "plan", "topo", "satellite", "sombre", "terrainhd",
   "hillshade", "temp", "pluie", "rafales", "nuages",
-  "trails", "mtb", "ski", "rain", "noms",
+  "mtb", "ski", "rain", "noms",
 ];
 
 // Un calque « à tuiles » est un calque raster classique. Le vecteur et les champs météo
 // n'en sont pas : ni plafond de zoom natif, ni pack offline, ni `raster-opacity` pour le
 // vecteur. Une seule question à poser partout plutôt que deux drapeaux à tester.
-const isTiled = (def) => !def.vector && !def.field;
+const isTiled = (def) => !def.vector && !def.field && !def.style;
 
 // Fonds qui portent DÉJÀ leurs propres étiquettes, gravées dans la tuile (plan = OSM
 // France, topo = OpenTopoMap, sombre = CARTO dark_all). Superposer les nôtres par-dessus
@@ -179,6 +182,7 @@ export const baseHasOwnLabels = (name) => LABELLED_BASES.includes(name);
 // GÉNÈRE depuis cette table : ajouter un calque = une ligne ici + une ligne dans
 // LAYER_GROUPS, plus une seule ligne de HTML à écrire.
 export const LAYER_META = {
+  rando: { label: "Rando", min: 15, short: "Rando", thumb: "assets/layer-previews/rando.png" },
   plan: { label: "Plan (OpenStreetMap)", min: 15, short: "Plan", thumb: "assets/layer-previews/plan.png" },
   topo: { label: "Topographique", min: 15, short: "Topo", thumb: "assets/layer-previews/topo.png" },
   satellite: { label: "Satellite", min: 15, short: "Satellite", thumb: "assets/layer-previews/satellite.jpg" },
@@ -195,7 +199,6 @@ export const LAYER_META = {
   rafales: { label: "Rafales de vent", min: 20, short: "Rafales", icon: "wind" },
   nuages:  { label: "Nuages", min: 20, short: "Nuages", icon: "cloud" },
   hillshade: { label: "Relief (ombrage)", min: 10, short: "Relief", icon: "relief" },
-  trails: { label: "Sentiers balisés", min: 15, short: "Sentiers", icon: "trail" },
   mtb: { label: "VTT balisé", min: 15, short: "VTT", icon: "mtb" },
   ski: { label: "Ski — pistes et itinéraires", min: 15, short: "Ski", icon: "ski" },
   rain: { label: "Précipitations (radar direct)", min: 15, short: "Pluie", icon: "rain" },
@@ -233,10 +236,10 @@ export const LAYER_ICONS = {
 // `kind` : base = vignettes empilables · overlay = calque raster · poi = points Overpass.
 // Un groupe vide n'est pas rendu : « Transports » attend les calques de S-V3-CALQUES-LISIBLE.
 export const LAYER_GROUPS = [
-  { id: "fond", label: "Fond de carte", kind: "base", items: ["plan", "topo", "satellite", "sombre", "terrainhd"] },
+  { id: "fond", label: "Fond de carte", kind: "base", items: ["rando", "satellite", "topo", "plan", "sombre", "terrainhd"] },
   { id: "lisibilite", label: "Lisibilité", kind: "overlay", items: ["noms"] },
   { id: "relief", label: "Relief", kind: "overlay", items: ["hillshade"] },
-  { id: "activites", label: "Activités", kind: "overlay", items: ["trails", "mtb", "ski"] },
+  { id: "activites", label: "Activités", kind: "overlay", items: ["mtb", "ski"] },
   // Groupe EXCLUSIF : deux aplats de couleur superposés ne veulent rien dire, et le radar
   // observé contredirait la pluie prévue. Un seul calque météo à la fois, allumer l'un
   // éteint l'autre — la règle est portée par `applyLayer`, pas par chaque écouteur.
@@ -281,12 +284,27 @@ const NATIVE_MAX = Object.fromEntries(
 // ses noms sans qu'on aille les chercher dans un panneau — c'était la demande d'origine.
 // Il reste sans effet visible sous le fond Plan (qui grave déjà ses étiquettes) et
 // apparaît de lui-même dès qu'on passe sur le satellite ou le relief.
-const DEFAULT_ON = ["plan", "noms"];
+const DEFAULT_ON = ["rando", "noms"];
 
-export const layersConfig = Object.assign(
-  Object.fromEntries(LAYER_ORDER.map((n) => [n, { on: DEFAULT_ON.includes(n), op: TILE_TEMPLATES[n].op }])),
-  JSON.parse(localStorage.getItem("sr-layers") || "{}")
+const BASES = ["rando", "plan", "topo", "satellite", "sombre", "terrainhd"];
+
+export const layersConfig = Object.fromEntries(
+  LAYER_ORDER.map((n) => [n, { on: DEFAULT_ON.includes(n), op: TILE_TEMPLATES[n].op }])
 );
+{
+  const saved = JSON.parse(localStorage.getItem("sr-layers") || "{}");
+  // Un calque retiré de la table (anciens « Sentiers ») reste dans la préférence : ignoré.
+  for (const n of LAYER_ORDER) if (saved[n]) Object.assign(layersConfig[n], saved[n]);
+  // Passage au fond Rando, une seule fois : l'ancien choix de fond masquerait le nouveau.
+  if (!localStorage.getItem("sr-carte-rando")) {
+    for (const n of BASES) layersConfig[n].on = n === "rando";
+    localStorage.removeItem("sr-fiche-base");
+    localStorage.setItem("sr-layers", JSON.stringify(layersConfig));
+    localStorage.setItem("sr-carte-rando", "1");
+  }
+}
+// Le fond Rando est-il ce qu'on voit ? (les fonds raster sont posés au-dessus de lui)
+const randoOnTop = () => layersConfig.rando.on && !BASES.some((n) => n !== "rando" && layersConfig[n].on);
 
 // Un modèle d'URL → le tableau `tiles` de MapLibre (un hôte par sous-domaine, à défaut
 // l'URL telle quelle). C'est l'équivalent de la rotation {s} de Leaflet.
@@ -358,6 +376,19 @@ const NAME_LAYERS = [
 
 export const NAMES_LAYER_IDS = NAME_LAYERS.map((l) => `noms-${l.id}`);
 
+// Sur le fond Rando (clair) les étiquettes s'inversent : encre sombre, halo clair.
+const INK = { "lieu-dit": "#5a574f", eau: "#3f6f8c", region: "#7a766c", pays: "#5a574f" };
+const PAPER = "rgba(255, 255, 255, 0.92)";
+
+function toneNames(m, prefix, light) {
+  for (const l of NAME_LAYERS) {
+    const id = `${prefix}-${l.id}`;
+    if (!m.getLayer(id)) continue;
+    m.setPaintProperty(id, "text-color", light ? INK[l.id] || "#2b2a26" : l.color || "#ffffff");
+    m.setPaintProperty(id, "text-halo-color", light ? PAPER : NAME_HALO);
+  }
+}
+
 // Le préfixe distingue les deux consommateurs : la carte principale (`noms-…`) et la carte
 // plein écran de fiche (`fo-noms-…`, comme ses autres surcouches).
 function nameLayerSpec(l, prefix = "noms") {
@@ -396,6 +427,12 @@ function buildStyle() {
   const layers = [];
   for (const name of LAYER_ORDER) {
     const def = TILE_TEMPLATES[name];
+    if (def.style) {
+      Object.assign(sources, randoSources());
+      sources[NAMES_SOURCE].attribution = def.attribution;
+      layers.push(...randoLayers());
+      continue;
+    }
     // Champ météo : une source `canvas` posée sur le monde entier par défaut. Le canevas
     // est minuscule tant que rien n'est peint ; meteomap.js le redimensionne, le remplit
     // et recale ses coins (`setCoordinates`) sur la zone effectivement chargée.
@@ -714,10 +751,10 @@ export function drawTrackOn(mapInstance, latlngs, opts = {}) {
 // Sous-ensemble volontaire de la carte principale : les fonds utiles à la lecture d'un
 // tracé, et les deux surcouches qui le documentent. Radar, VTT et ski n'ont rien à dire
 // sur un itinéraire déjà tracé — ils resteraient du bruit sur une vue de consultation.
-export const FICHE_BASES = ["plan", "topo", "satellite", "sombre", "terrainhd"];
+export const FICHE_BASES = ["rando", "satellite", "topo", "plan", "sombre", "terrainhd"];
 // « noms » en dernier : l'ordre du tableau est l'ordre d'empilement, les étiquettes doivent
 // coiffer l'ombrage et le calque des sentiers.
-export const FICHE_OVERLAYS = ["hillshade", "trails", "noms"];
+export const FICHE_OVERLAYS = ["hillshade", "noms"];
 
 const rasterSpec = (name) => {
   const def = TILE_TEMPLATES[name];
@@ -730,8 +767,8 @@ const rasterSpec = (name) => {
   };
 };
 
-export function createFicheMap(container, { inert = false, attribution = false, layer = "topo", maxPitch, stack = false } = {}) {
-  const base = TILE_TEMPLATES[layer] ? layer : "topo";
+export function createFicheMap(container, { inert = false, attribution = false, layer = "rando", maxPitch, stack = false } = {}) {
+  const base = TILE_TEMPLATES[layer] ? layer : "rando";
   const sources = {};
   const layers = [];
   if (stack) {
@@ -741,6 +778,11 @@ export function createFicheMap(container, { inert = false, attribution = false, 
     // par-dessus survivent au changement. Les surcouches sont déclarées APRÈS les fonds
     // (l'ordre du style est le z-index) et avant le tracé, ajouté au chargement.
     for (const n of FICHE_BASES) {
+      if (TILE_TEMPLATES[n].style) {
+        Object.assign(sources, randoSources());
+        layers.push(...randoLayers("fb-", n === base));
+        continue;
+      }
       sources[`fb-${n}`] = rasterSpec(n);
       layers.push({
         id: `fb-${n}`,
@@ -765,6 +807,17 @@ export function createFicheMap(container, { inert = false, attribution = false, 
         paint: { "raster-opacity": def.op / 100 },
       });
     }
+  } else if (TILE_TEMPLATES[base].style) {
+    Object.assign(sources, randoSources());
+    layers.push(...randoLayers("", true));
+    // Petites cartes sans calque « Noms » réglable : les noms font partie du fond.
+    layers.push(...NAME_LAYERS.map((l) => {
+      const spec = nameLayerSpec(l, "mi-noms");
+      spec.layout.visibility = "visible";
+      spec.paint["text-color"] = INK[l.id] || "#2b2a26";
+      spec.paint["text-halo-color"] = PAPER;
+      return spec;
+    }));
   } else {
     // Identifiant de source/couche fixe (`base`) quel que soit le calque : la vue 3D
     // de fiche remplace le fond à chaud (satellite ↔ topo) sans toucher au reste du
@@ -774,7 +827,7 @@ export function createFicheMap(container, { inert = false, attribution = false, 
   }
   const m = new maplibregl.Map({
     container,
-    attributionControl: attribution ? { compact: false } : false,
+    attributionControl: attribution ? { compact: true } : false,
     // Avec la pile complète, le plafond suit le calque le plus fin (satellite/plan, natif
     // 19) ; le `maxzoom` de chaque source fait le sur-agrandissement pour les autres.
     maxZoom: (stack ? 19 : 17) + OVERZOOM - ZOOM_OFFSET,
@@ -782,6 +835,7 @@ export function createFicheMap(container, { inert = false, attribution = false, 
     refreshExpiredTiles: false,
     style: { version: 8, glyphs: NAMES_GLYPHS, sources, layers },
   });
+  if (attribution) foldAttribution(m);
   if (inert) {
     m.dragPan.disable();
     m.scrollZoom.disable();
@@ -797,6 +851,10 @@ export function createFicheMap(container, { inert = false, attribution = false, 
 
 // Fond actif d'une carte de fiche montée avec `stack: true` — un seul à la fois.
 export function setFicheBase(m, name) {
+  for (const { id } of randoLayers("fb-")) {
+    if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", name === "rando" ? "visible" : "none");
+  }
+  toneNames(m, "fo-noms", name === "rando");
   for (const n of FICHE_BASES) {
     if (m.getLayer(`fb-${n}`)) m.setLayoutProperty(`fb-${n}`, "visibility", n === name ? "visible" : "none");
   }
@@ -857,6 +915,10 @@ let dimFactor = 1;
 function paintLayer(name) {
   const cfg = layersConfig[name];
   whenMapReady(() => {
+    if (TILE_TEMPLATES[name].style) {
+      paintRando(map, (cfg.op / 100) * dimFactor, cfg.on);
+      return;
+    }
     if (TILE_TEMPLATES[name].vector) {
       // Une pile de couches symbole, pas une tuile : `text-opacity`, et l'effacement
       // automatique quand le fond porte déjà ses noms (cf. LABELLED_BASES).
@@ -865,6 +927,7 @@ function paintLayer(name) {
         map.setLayoutProperty(id, "visibility", on ? "visible" : "none");
         map.setPaintProperty(id, "text-opacity", (cfg.op / 100) * dimFactor);
       }
+      toneNames(map, "noms", randoOnTop());
       return;
     }
     map.setLayoutProperty(`lyr-${name}`, "visibility", cfg.on ? "visible" : "none");
@@ -909,7 +972,7 @@ export function applyLayer(name) {
   if (TILE_TEMPLATES[name].field) fieldHandler?.(name, cfg.on);
   // Changer de fond change la réponse de `namesRedundant()` : le calque « Noms » se
   // repeint dans la foulée, et sa ligne du sélecteur dit pourquoi il s'est effacé.
-  if (LABELLED_BASES.includes(name)) paintLayer("noms");
+  if (BASES.includes(name)) paintLayer("noms");
   if (LABELLED_BASES.includes(name) || name === "noms") refreshNamesHint();
   localStorage.setItem("sr-layers", JSON.stringify(layersConfig));
   updateZoomCap();
@@ -1587,10 +1650,24 @@ export function toggleLayers(on = !overlayOpen("calques")) {
   if (on) openOverlay("calques", () => toggleLayers(false)); else closeOverlay("calques");
 }
 
+// MapLibre ouvre le crédit compact au chargement : on le replie, le ⓘ le rouvre.
+function foldAttribution(m) {
+  const fold = () => {
+    const el = m.getContainer().querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
+    if (!el) return;
+    el.classList.remove("maplibregl-compact-show");
+    el.removeAttribute("open");
+    m.off("sourcedata", fold);
+  };
+  m.on("sourcedata", fold);
+}
+
 export function initMap() {
   // Pas de NavigationControl : les boutons +/− sont retirés (pincement / molette suffisent) ;
-  // la boussole a son propre bouton (#btn-compass). Seule l'attribution OSM reste (obligatoire).
+  // la boussole a son propre bouton (#btn-compass). Le crédit des données (obligatoire)
+  // tient dans un ⓘ replié.
   map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
+  foldAttribution(map);
   // Relief 3D : incliner franchement (défaut MapLibre plafonné à 60°) donne la vue rasante
   // qui fait lire une vallée.
   map.setMaxPitch(80);

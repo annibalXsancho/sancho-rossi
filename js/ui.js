@@ -224,9 +224,9 @@ export function initUi() {
 
   // ---------- Réglages ----------
   const baseSelect = document.getElementById("setting-baselayer");
-  baseSelect.value = ["plan", "topo", "satellite", "sombre"].find((n) => layersConfig[n].on) || "plan";
+  baseSelect.value = ["satellite", "topo", "plan", "sombre", "rando"].find((n) => layersConfig[n].on) || "rando";
   baseSelect.addEventListener("change", () => {
-    ["plan", "topo", "satellite", "sombre"].forEach((n) => {
+    ["rando", "plan", "topo", "satellite", "sombre"].forEach((n) => {
       layersConfig[n].on = n === baseSelect.value;
       applyLayer(n);
     });

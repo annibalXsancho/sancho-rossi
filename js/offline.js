@@ -10,6 +10,7 @@ import { icon } from "./icons.js";
 import { trackOf, getTrail } from "./state.js";
 import { fetchRetry } from "./net.js";
 import { ensureElevation, overpassFetch } from "./api.js";
+import { RANDO_TILEJSON, RANDO_DEM } from "./basemap.js";
 import { TILE_TEMPLATES, POI_DEFS, poiPopupHTML, domMarker, makeIcon, markerGroup } from "./map.js";
 import { ensureSavedCopy } from "./trails.js";
 import { saveWeatherSnapshot } from "./weather.js";
@@ -18,7 +19,10 @@ import { saveConditionsSnapshot } from "./conditions.js";
 import { putPackMeta, getPackMeta, delPackMeta } from "./storage.js";
 
 // Calques embarqués (choix utilisateur : priorité terrain, hors mtb/ski/rain).
-export const PACK_LAYERS = ["plan", "topo", "satellite", "sombre", "terrainhd", "hillshade", "trails"];
+// « vecteur » et « relief » portent le fond Rando (données OpenFreeMap + tuiles Terrarium).
+export const PACK_LAYERS = ["vecteur", "relief", "plan", "topo", "satellite", "sombre", "terrainhd", "hillshade"];
+const RANDO_PACK = { vecteur: { maxZoom: 14 }, relief: { maxZoom: 13, url: RANDO_DEM } };
+const packDef = (layer) => RANDO_PACK[layer] || TILE_TEMPLATES[layer];
 const ZMIN = 12, ZMAX = 15;
 
 // Profondeur (S-V2-ZOOM). Les 7 calques restent embarqués jusqu'à z15 ; au-delà, le poids
@@ -28,7 +32,7 @@ export const DEEP_MAX_LAYERS = 2;
 export const DEEP_ZOOMS = [16, 17];
 // Calques éligibles à la profondeur : ceux dont le zoom natif atteint z16 (terrainhd
 // s'arrête à 13, hillshade à 16 mais n'est qu'un ombrage — sans micro-détail utile).
-export const DEEP_LAYERS = ["plan", "topo", "satellite", "sombre", "trails"];
+export const DEEP_LAYERS = ["plan", "topo", "satellite", "sombre"];
 
 const TILE_CAP = 24000;         // garde-fou corridor : au-delà, tracé trop long pour un pack unique
 // Cap des packs de ZONE (S-V2-PACKS-ZONE). Une surface légitime (« toute la vallée ») dépasse
@@ -78,8 +82,25 @@ function lonLatToTile(lat, lon, z) {
   return { x: clamp(x), y: clamp(y) };
 }
 
+// L'adresse des tuiles vectorielles est versionnée : elle se lit dans le TileJSON, embarqué
+// avec le pack (comme les glyphes des noms) pour que le fond se monte hors réseau.
+let vectorUrl = "";
+const GLYPHS = ["Regular", "Bold", "Italic"].flatMap((f) =>
+  ["0-255", "256-511"].map((r) => `https://tiles.openfreemap.org/fonts/Noto%20Sans%20${f}/${r}.pbf`));
+
+async function packRandoStyle(cache) {
+  const res = await fetchRetry(RANDO_TILEJSON, { mode: "cors", retries: 2, timeout: 20000 });
+  if (!res.ok) throw new Error("fond de carte indisponible.");
+  vectorUrl = (await res.clone().json()).tiles[0];
+  await cache.put(normTileKey(RANDO_TILEJSON), res);
+  await Promise.all(GLYPHS.map(async (url) => {
+    const glyph = await fetchRetry(url, { mode: "cors", retries: 1, timeout: 20000 }).catch(() => null);
+    if (glyph?.ok) await cache.put(normTileKey(url), glyph);
+  }));
+}
+
 function buildTileUrl(layer, z, x, y) {
-  return TILE_TEMPLATES[layer].url
+  return (layer === "vecteur" ? vectorUrl : packDef(layer).url)
     .replace("{s}", "a")
     .replace("{z}", z)
     .replace("{x}", x)
@@ -107,7 +128,7 @@ function computeTiles(track, depth = {}) {
   for (const layer of PACK_LAYERS) {
     // Plafond du calque : z15 partout, poussé à z16/z17 pour les calques approfondis.
     const target = deepLayers.includes(layer) ? deepMax : ZMAX;
-    const maxZ = Math.min(target, TILE_TEMPLATES[layer].maxZoom);
+    const maxZ = Math.min(target, packDef(layer).maxZoom);
     for (let z = ZMIN; z <= maxZ; z++) {
       const n = 2 ** z;
       for (const [lat, lon] of track) {
@@ -146,7 +167,7 @@ function computeZoneTiles(bbox, depth = {}) {
   const tiles = [];
   for (const layer of PACK_LAYERS) {
     const target = deepLayers.includes(layer) ? deepMax : ZMAX;
-    const maxZ = Math.min(target, TILE_TEMPLATES[layer].maxZoom);
+    const maxZ = Math.min(target, packDef(layer).maxZoom);
     for (let z = ZMIN; z <= maxZ; z++) {
       const nT = 2 ** z;
       const tl = lonLatToTile(n, w, z);   // coin nord-ouest
@@ -284,6 +305,7 @@ export async function packPoiLayer(id) {
 // reste en place, reprenable ; on ne jette rien.
 async function downloadTiles(id, tiles, onProgress, { resume = false, shouldStop = null } = {}) {
   const cache = await caches.open(packCacheName(id));
+  await packRandoStyle(cache);
   const total = tiles.length;
   let done = 0, i = 0, quotaHit = false, stopped = false, bytes = 0, measured = 0, failed = 0;
   async function worker() {
