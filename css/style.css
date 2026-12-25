@@ -71,8 +71,8 @@ button { color: inherit; }
 .cond-foot.warn { color: var(--accent); }
 
 /* ============ Écran de chargement (splash) ============ */
-/* Couvre tout l'écran au boot : fond noir plein, logo seul, nom + version en bas.
-   Aucune barre rouge. Retiré par main.js une fois l'app prête (fondu doux). */
+/* Fond noir texturé (grain + halo), logo au centre, version discrète en bas. Le noir est
+   celui du manifeste : l'écran d'ouverture d'Android et celui-ci s'enchaînent. */
 .splash {
   position: fixed;
   inset: 0;
@@ -81,32 +81,23 @@ button { color: inherit; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: var(--sp-4);
-  background: #0b0b0c;
+  background-color: #050505;
+  background-image: url("../assets/grain.svg"),
+    radial-gradient(circle at 50% 46%, rgb(255 255 255 / 0.11), rgb(255 255 255 / 0.04) 32%, transparent 62%);
   color: #ececec;
   transition: opacity 0.4s ease-out;
 }
-.splash-anim { position: absolute; inset: 0; width: 100%; height: 100%; }
-.splash-wordmark { position: absolute; inset: auto 0 calc(var(--safe-b, 0px) + 40px); text-align: center; animation: splash-in 0.6s ease-out 0.08s both; }
-.splash-name {
-  font-size: var(--fs-md);
-  font-weight: 700;
-}
+/* logo-t.png est dessiné en noir sur transparent : inversé en blanc. */
+.splash-mark { width: min(56vw, 220px); height: auto; filter: invert(1); }
 .splash-ver {
-  margin-top: 4px;
+  position: absolute;
+  inset: auto 0 calc(var(--safe-b, 0px) + 28px);
+  text-align: center;
   font-size: var(--fs-sm);
-  font-weight: 600;
-  color: #8f938f;
+  color: #6f7276;
 }
-#splash-retry { position: relative; margin-top: 45vh; }
+#splash-retry { position: absolute; bottom: calc(var(--safe-b, 0px) + 72px); }
 .splash--gone { opacity: 0; pointer-events: none; }
-@keyframes splash-in {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-@media (prefers-reduced-motion: reduce) {
-  .splash-wordmark { animation: none; }
-}
 
 /* ============ Header ============ */
 /* Le filet 1px sous le header était le dernier encadré de la coque : remplacé par un

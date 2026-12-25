@@ -108,15 +108,11 @@
   </script>
 </head>
 <body>
-  <!-- Écran de chargement : fond noir, logo seul, version en bas — retiré au boot (main.js) -->
+  <!-- Écran de chargement : fond noir texturé, logo, version en bas — retiré au boot (main.js) -->
   <div id="splash" class="splash">
-    <canvas id="splash-anim" class="splash-anim" role="img" aria-label="Sancho Rossinante"></canvas>
-    <div class="splash-wordmark">
-      <div class="splash-name">Sancho Rossinante</div>
-      <div class="splash-ver" id="splash-ver"></div>
-    </div>
+    <img src="assets/logo-t.png?v=2" alt="Sancho Rossi" class="splash-mark" />
+    <div class="splash-ver" id="splash-ver"></div>
   </div>
-  <script src="js/splash.js?v=911"></script>
   <script>
     // Démarrage en échec ou bloqué (module manquant, base qui ne répond pas) : l'écran de
     // chargement propose de recommencer. En script classique pour survivre à tout le reste.
@@ -984,6 +980,6 @@
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=910"></script>
+  <script type="module" src="js/main.js?v=912"></script>
 </body>
 </html>
