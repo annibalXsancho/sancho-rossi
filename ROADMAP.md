@@ -234,5 +234,5 @@ Règles : une idée = une ligne, ajoutée ici dès qu'elle est exprimée, sans d
 
 ## Itinéraires connus
 
-- [x] **S-CONNUS — GR, tours et grands classiques dans l'appli.** *(25/12/2026)* Liste dans « Mes randos » (bouton « Connus » depuis la carte) : recherche, pays, étapes quand OSM les découpe. Données OSM (ODbL) pré-fabriquées dans `data/itineraires/`.
+- [x] **S-CONNUS — GR, tours et grands classiques dans l'appli.** *(25/12/2026)* 96 itinéraires, 29 libellés de pays. Liste dans « Mes randos » (bouton « Connus » depuis la carte) : recherche, pays, étapes quand OSM les découpe. Données OSM (ODbL) pré-fabriquées dans `data/itineraires/`.
 - [ ] Compléter les absents (GR 5 alpin, Tour des Glaciers de la Vanoise, randos à la journée sans relation OSM) ; sources officielles complémentaires (Geotrek des parcs, Espagne FEDME, Irlande, Luxembourg), licences à vérifier sur leurs pages.
