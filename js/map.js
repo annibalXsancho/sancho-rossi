@@ -44,6 +44,15 @@ export const TILE_TEMPLATES = {
     op: 100,
     attribution: '&copy; OSM, <a href="https://openfreemap.org">OpenFreeMap</a>',
   },
+  // Le même dessin, en sombre.
+  nuit: {
+    style: true,
+    dark: true,
+    tilejson: RANDO_TILEJSON,
+    maxZoom: 22,
+    op: 100,
+    attribution: '&copy; OSM, <a href="https://openfreemap.org">OpenFreeMap</a>',
+  },
   plan: {
     url: "https://{s}.tile.openstreetmap.fr/osmfr/{z}/{x}/{y}.png",
     // openstreetmap.fr ne répond PAS sans préfixe de sous-domaine (vérifié : 000 sans, 200
@@ -132,7 +141,7 @@ const NAMES_GLYPHS = "https://tiles.openfreemap.org/fonts/{fontstack}/{range}.pb
 // les sentiers, le radar et les noms : un tracé ou une étiquette ne doit jamais disparaître
 // sous un aplat de couleur.
 const LAYER_ORDER = [
-  "rando", "plan", "topo", "satellite",
+  "rando", "nuit", "plan", "topo", "satellite",
   "temp", "pluie", "rafales", "nuages",
   "mtb", "ski", "rain", "noms",
 ];
@@ -161,6 +170,7 @@ export const baseHasOwnLabels = (name) => LABELLED_BASES.includes(name);
 // LAYER_GROUPS, plus une seule ligne de HTML à écrire.
 export const LAYER_META = {
   rando: { label: "Rando", min: 15, short: "Rando" },
+  nuit: { label: "Rando sombre", min: 15, short: "Sombre" },
   plan: { label: "Plan (OpenStreetMap)", min: 15, short: "Plan" },
   topo: { label: "Topographique", min: 15, short: "Topo" },
   satellite: { label: "Satellite", min: 15, short: "Satellite" },
@@ -211,7 +221,7 @@ export const LAYER_ICONS = {
 // `kind` : base = vignettes empilables · overlay = calque raster · poi = points Overpass.
 // Un groupe vide n'est pas rendu : « Transports » attend les calques de S-V3-CALQUES-LISIBLE.
 export const LAYER_GROUPS = [
-  { id: "fond", label: "Fond de carte", kind: "base", items: ["rando", "satellite", "topo", "plan"] },
+  { id: "fond", label: "Fond de carte", kind: "base", items: ["rando", "nuit", "satellite", "topo", "plan"] },
   { id: "lisibilite", label: "Lisibilité", kind: "overlay", items: ["noms"] },
   { id: "activites", label: "Activités", kind: "overlay", items: ["mtb", "ski"] },
   // Groupe EXCLUSIF : deux aplats de couleur superposés ne veulent rien dire, et le radar
@@ -260,7 +270,7 @@ const NATIVE_MAX = Object.fromEntries(
 // apparaît de lui-même dès qu'on passe sur le satellite ou le relief.
 const DEFAULT_ON = ["rando", "noms"];
 
-const BASES = ["rando", "plan", "topo", "satellite"];
+const BASES = ["rando", "nuit", "plan", "topo", "satellite"];
 
 export const layersConfig = Object.fromEntries(
   LAYER_ORDER.map((n) => [n, { on: DEFAULT_ON.includes(n), op: TILE_TEMPLATES[n].op }])
@@ -410,7 +420,7 @@ function buildStyle() {
     if (def.style) {
       Object.assign(sources, randoSources());
       sources[NAMES_SOURCE].attribution = def.attribution;
-      layers.push(...randoLayers());
+      layers.push(...randoLayers("", false, def.dark));
       continue;
     }
     // Champ météo : une source `canvas` posée sur le monde entier par défaut. Le canevas
@@ -731,7 +741,7 @@ export function drawTrackOn(mapInstance, latlngs, opts = {}) {
 // Sous-ensemble volontaire de la carte principale : les fonds utiles à la lecture d'un
 // tracé, et les deux surcouches qui le documentent. Radar, VTT et ski n'ont rien à dire
 // sur un itinéraire déjà tracé — ils resteraient du bruit sur une vue de consultation.
-export const FICHE_BASES = ["rando", "satellite", "topo", "plan"];
+export const FICHE_BASES = ["rando", "nuit", "satellite", "topo", "plan"];
 // « noms » en dernier : l'ordre du tableau est l'ordre d'empilement, les étiquettes doivent
 // coiffer l'ombrage et le calque des sentiers.
 export const FICHE_OVERLAYS = ["noms"];
@@ -747,7 +757,7 @@ const rasterSpec = (name) => {
   };
 };
 
-export function createFicheMap(container, { inert = false, attribution = false, layer = "rando", maxPitch, stack = false } = {}) {
+export function createFicheMap(container, { inert = false, layer = "rando", maxPitch, stack = false } = {}) {
   const base = TILE_TEMPLATES[layer] ? layer : "rando";
   const sources = {};
   const layers = [];
@@ -760,7 +770,7 @@ export function createFicheMap(container, { inert = false, attribution = false, 
     for (const n of FICHE_BASES) {
       if (TILE_TEMPLATES[n].style) {
         Object.assign(sources, randoSources());
-        layers.push(...randoLayers("fb-", n === base));
+        layers.push(...randoLayers("fb-", n === base, TILE_TEMPLATES[n].dark));
         continue;
       }
       sources[`fb-${n}`] = rasterSpec(n);
@@ -789,13 +799,15 @@ export function createFicheMap(container, { inert = false, attribution = false, 
     }
   } else if (TILE_TEMPLATES[base].style) {
     Object.assign(sources, randoSources());
-    layers.push(...randoLayers("", true));
+    layers.push(...randoLayers("", true, TILE_TEMPLATES[base].dark));
     // Petites cartes sans calque « Noms » réglable : les noms font partie du fond.
     layers.push(...NAME_LAYERS.map((l) => {
       const spec = nameLayerSpec(l, "mi-noms");
       spec.layout.visibility = "visible";
-      spec.paint["text-color"] = INK[l.id] || "#2b2a26";
-      spec.paint["text-halo-color"] = PAPER;
+      if (!TILE_TEMPLATES[base].dark) {
+        spec.paint["text-color"] = INK[l.id] || "#2b2a26";
+        spec.paint["text-halo-color"] = PAPER;
+      }
       return spec;
     }));
   } else {
@@ -807,7 +819,7 @@ export function createFicheMap(container, { inert = false, attribution = false, 
   }
   const m = new maplibregl.Map({
     container,
-    attributionControl: attribution ? { compact: true } : false,
+    attributionControl: false,
     // Avec la pile complète, le plafond suit le calque le plus fin (satellite/plan, natif
     // 19) ; le `maxzoom` de chaque source fait le sur-agrandissement pour les autres.
     maxZoom: (stack ? 19 : 17) + OVERZOOM - ZOOM_OFFSET,
@@ -815,7 +827,6 @@ export function createFicheMap(container, { inert = false, attribution = false, 
     refreshExpiredTiles: false,
     style: { version: 8, glyphs: NAMES_GLYPHS, sources, layers },
   });
-  if (attribution) foldAttribution(m);
   if (inert) {
     m.dragPan.disable();
     m.scrollZoom.disable();
@@ -831,8 +842,10 @@ export function createFicheMap(container, { inert = false, attribution = false, 
 
 // Fond actif d'une carte de fiche montée avec `stack: true` — un seul à la fois.
 export function setFicheBase(m, name) {
-  for (const { id } of randoLayers("fb-")) {
-    if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", name === "rando" ? "visible" : "none");
+  for (const [base, dark] of [["rando", false], ["nuit", true]]) {
+    for (const { id } of randoLayers("fb-", false, dark)) {
+      if (m.getLayer(id)) m.setLayoutProperty(id, "visibility", name === base ? "visible" : "none");
+    }
   }
   toneNames(m, "fo-noms", name === "rando");
   for (const n of FICHE_BASES) {
@@ -896,7 +909,7 @@ function paintLayer(name) {
   const cfg = layersConfig[name];
   whenMapReady(() => {
     if (TILE_TEMPLATES[name].style) {
-      paintRando(map, (cfg.op / 100) * dimFactor, cfg.on);
+      paintRando(map, (cfg.op / 100) * dimFactor, cfg.on, TILE_TEMPLATES[name].dark);
       return;
     }
     if (TILE_TEMPLATES[name].vector) {
@@ -1631,24 +1644,9 @@ export function toggleLayers(on = !overlayOpen("calques")) {
   if (on) openOverlay("calques", () => toggleLayers(false)); else closeOverlay("calques");
 }
 
-// MapLibre ouvre le crédit compact au chargement : on le replie, le ⓘ le rouvre.
-function foldAttribution(m) {
-  const fold = () => {
-    const el = m.getContainer().querySelector(".maplibregl-ctrl-attrib.maplibregl-compact-show");
-    if (!el) return;
-    el.classList.remove("maplibregl-compact-show");
-    el.removeAttribute("open");
-    m.off("sourcedata", fold);
-  };
-  m.on("sourcedata", fold);
-}
-
 export function initMap() {
   // Pas de NavigationControl : les boutons +/− sont retirés (pincement / molette suffisent) ;
-  // la boussole a son propre bouton (#btn-compass). Le crédit des données (obligatoire)
-  // tient dans un ⓘ replié.
-  map.addControl(new maplibregl.AttributionControl({ compact: true }), "bottom-left");
-  foldAttribution(map);
+  // la boussole a son propre bouton (#btn-compass). Le crédit des données est dans les Réglages.
   // Relief 3D : incliner franchement (défaut MapLibre plafonné à 60°) donne la vue rasante
   // qui fait lire une vallée.
   map.setMaxPitch(80);

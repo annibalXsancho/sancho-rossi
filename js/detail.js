@@ -552,10 +552,10 @@ export function openFullMap(t, restore = null) {
   document.getElementById("fm-3d")?.classList.remove("active");
   document.getElementById("fm-3d")?.setAttribute("aria-pressed", "false");
 
-  // `attribution:true` affiche le crédit OSM (obligatoire). `stack:true` déclare tous les
+  // `stack:true` déclare tous les
   // fonds d'un coup : le sélecteur de calques bascule ensuite des visibilités, sans jamais
   // reconstruire le style (donc sans perdre tracé, repères ni relief).
-  fullMap = createFicheMap("fullmap", { attribution: true, stack: true, layer: fullBase, maxPitch: 80 });
+  fullMap = createFicheMap("fullmap", { stack: true, layer: fullBase, maxPitch: 80 });
   fullMap.once("style.load", () => {
     if (!isFullMapOpen()) return; // fermé pendant le chargement du style
     applyFullOverlays();

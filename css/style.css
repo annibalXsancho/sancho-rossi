@@ -928,7 +928,7 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 .overlay-row.active .lp-ic { background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--accent); }
 
 /* Fonds de carte : une rangée de puces. */
-.layer-cards { display: grid; grid-template-columns: repeat(4, 1fr); gap: var(--sp-2); }
+.layer-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--sp-2); }
 .layer-card { display: flex; flex-direction: column; }
 .layer-card .chip { width: 100%; padding-inline: 0; justify-content: center; }
 

@@ -686,9 +686,16 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   /* Feuille réduite : aucun bandeau, seuls « Créer » et « ⋯ » flottent au-dessus du dock. */
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) { background: none; box-shadow: none; -webkit-backdrop-filter: none; backdrop-filter: none; pointer-events: none; }
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) :is(.sheet-grip, .sheet-scroll) { visibility: hidden; }
-  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top { justify-content: center; }
+  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top { justify-content: flex-end; align-items: center; }
   .explorer-sheet.sheet-collapsed:not(.sheet-dragging) .sheet-top > * { flex: none; pointer-events: auto; box-shadow: var(--elev-2); }
-  .explorer-sheet.sheet-collapsed:not(.sheet-dragging) #sheet-planner { min-width: 160px; }
+  /* Créer : un rond blanc, un + noir, à droite. */
+  .sheet-top { justify-content: flex-end; }
+  .sheet-top #sheet-planner { order: 2; flex: none; width: var(--ctl-lg); height: var(--ctl-lg); padding: 0; justify-content: center; border-radius: var(--radius-full); background: #fff; color: #000; }
+  #sheet-planner span { display: none; }
+  /* Feuille dépliée : le + se range à droite des trois actions, sans rangée à lui. */
+  .explorer-sheet:not(.sheet-collapsed) .sheet-top { position: absolute; top: var(--sp-4); right: var(--sp-1); z-index: 1; }
+  .explorer-sheet:not(.sheet-collapsed) .sheet-actions { padding-top: var(--sp-3); padding-right: calc(var(--ctl-lg) + var(--sp-5)); min-height: calc(var(--ctl-lg) + var(--sp-4)); }
+  #sheet-planner .ic { width: 26px; height: 26px; }
   #sheet-more.has-count { width: auto; padding: 0 var(--sp-4); }
   #sheet-more.has-count svg { display: none; }
   #sheet-more { flex: none; width: var(--ctl); padding: 0; justify-content: center; background: var(--menu-fade); -webkit-backdrop-filter: var(--menu-blur); backdrop-filter: var(--menu-blur); }
@@ -699,3 +706,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #loops-bar:not(.hidden), #trail-preview:not(.hidden))) .header,
   body:has(:is(#detail-panel, #depart-panel, #bilan-panel):not(.hidden)) .header { display: none; }
 }
+
+.map-credits { max-width: var(--content-w); margin: var(--sp-3) auto; font-size: var(--fs-sm); color: var(--text-soft); line-height: 1.5; }
+.map-credits a { color: inherit; }
