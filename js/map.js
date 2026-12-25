@@ -11,7 +11,6 @@ import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
 import { photoOf, photoStyle } from "./photos.js";
 import { planner, plannerMapClick, plannerCanvasClick } from "./planner.js";
-import { loops, setStart as setLoopStart } from "./loops.js";
 import { renderList } from "./trails.js";
 import { renderDetail } from "./detail.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
@@ -571,7 +570,7 @@ export function boundsZoomL(bounds, padding = 40) {
 // ---------- Primitives de dessin ----------
 // Cercle géodésique : `L.circle` de Leaflet prenait un rayon en MÈTRES, alors que le
 // `circle-radius` de MapLibre est en pixels (il ne suivrait pas le zoom). On produit donc
-// un vrai polygone. Sert au cercle de précision GPS, et à l'anneau des boucles au sprint B.
+// un vrai polygone. Sert au cercle de précision GPS.
 export function circlePolygon(lat, lon, radiusM, steps = 72) {
   const dLat = radiusM / 111320;
   const dLon = radiusM / (111320 * Math.cos((lat * Math.PI) / 180) || 1);
@@ -1278,7 +1277,6 @@ export function addMarker(trail) {
       plannerMapClick({ lat: trail.center[0], lng: trail.center[1] }, trail.name);
       return;
     }
-    if (loops.active) { setLoopStart({ lat: trail.center[0], lng: trail.center[1] }); return; }
     showPreview(trail);
     const card = document.getElementById("trail-preview");
     if (!card.classList.contains("anchored")) revealPoint(trail.center, card);
@@ -1752,7 +1750,6 @@ export function initMap() {
         showAccuracy(lat, lon, accuracy);
         flyToL(lat, lon, Math.min(15, mapZoom() > 15 ? mapZoom() : 15), { duration: 900 });
         savePos(pos);
-        if (loops.active) setLoopStart({ lat, lng: lon }); // « ma position » = départ de la boucle
       },
       (err) => toast(err.code === 1 ? "Localisation non autorisée." : "Position introuvable.", { type: "error" }),
       { enableHighAccuracy: true, timeout: 15000 }
@@ -1761,18 +1758,16 @@ export function initMap() {
   requestLocate = runLocate; // exposé à promptGeolocation (invite d'ouverture d'Explorer)
   document.getElementById("btn-locate").addEventListener("click", runLocate);
 
-  // Clic sur la carte : point de passage si le planificateur est ouvert, départ de
-  // boucle si le générateur l'est
+  // Clic sur la carte : point de passage si le planificateur est ouvert
   map.on("click", (e) => {
     // Les calques se referment au premier toucher, sans poser de point dessous.
     if (overlayOpen("calques")) { toggleLayers(false); return; }
-    // En navigation, un tap carte ne modifie ni brouillon ni boucle (masqués).
+    // En navigation, un tap carte ne modifie pas le brouillon (masqué).
     if (inNav()) return;
     // Clic sur le canevas : le planificateur décide seul entre poser un point en bout de
     // course et INSÉRER sur le tracé (hit-test de la couche de tracé), d'où le passage de
     // l'événement entier — `e.point` sert au queryRenderedFeatures.
-    if (planner.active) { plannerCanvasClick(e); return; }
-    if (loops.active) setLoopStart(e.lngLat);
+    if (planner.active) plannerCanvasClick(e);
   });
 
   // Clic droit (desktop) / appui long (mobile) : épingle le point pointé

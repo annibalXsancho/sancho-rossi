@@ -828,7 +828,7 @@ export function startNavigation(id, { resume = null, retour = null } = {}) {
 
   switchTab("carte");
   // Seul un brouillon d'itinéraire est gardé dessous.
-  for (const key of ["lieu", "gare", "trains", "boucle", "accueil"]) closeOverlay(key);
+  for (const key of ["lieu", "gare", "trains", "accueil"]) closeOverlay(key);
   openOverlay("navigation", () => !nav.active || confirmStop()); // retour : la question, jamais une sortie
   setTimeout(() => selectTrail(id, { openDetail: false }), 80);
   document.body.classList.add("nav-active");

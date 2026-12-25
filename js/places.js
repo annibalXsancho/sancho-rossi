@@ -21,7 +21,6 @@ import { toast } from "./toast.js";
 import { switchTab } from "./ui.js";
 import { touchPlaces, tombstone } from "./sync.js";
 import { planner } from "./planner.js";
-import { loops } from "./loops.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
 
 const byId = new Map();       // id → lieu
@@ -403,7 +402,7 @@ export function initPlaces() {
   // qu'importé par map.js : c'est places.js qui dépend de la carte, pas l'inverse.
   setPinHandler((lngLat) => {
     // Pendant un dessin, un doigt posé trop longtemps ne doit rien ouvrir.
-    if (planner.active || loops.active) return;
+    if (planner.active) return;
     showPin(lngLat.lat, lngLat.lng);
     openSheet({ lat: lngLat.lat, lon: lngLat.lng });
   });

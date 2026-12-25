@@ -77,12 +77,11 @@ function keep(a, b, leg) {
   return leg;
 }
 
-async function computeLeg(a, b, { signal, local }) {
+async function computeLeg(a, b, { signal }) {
   let found;
   try {
     found = await net.leg(a, b);
   } catch (err) {
-    if (local) throw err;
     const { track, ways } = await brouterRoute([a, b], { signal }).catch(() => { throw err; });
     return { track, ways, rated: true };
   }
@@ -118,11 +117,10 @@ export function legsAlong(points) {
  * `own` : fait entièrement ici, le même calcul le redonnera à l'identique. Les altitudes
  * viennent ensuite (`elevationsAlong`) : le tracé s'affiche sans les attendre. Lève une erreur
  * si un tronçon n'a pas pu être calculé (réseau) ; les autres sont gardés.
- * `local` : ne jamais solliciter le serveur (essais nombreux de « Boucle »).
  */
-export async function trailRoute(points, { signal, local } = {}) {
+export async function trailRoute(points, { signal } = {}) {
   const got = await Promise.allSettled(pairs(points).map(async ([a, b]) =>
-    knownLeg(a, b) || keep(a, b, await computeLeg(a, b, { signal, local }))));
+    knownLeg(a, b) || keep(a, b, await computeLeg(a, b, { signal }))));
   const failed = got.find((g) => g.status === "rejected");
   if (failed) throw failed.reason;
   const track = [];

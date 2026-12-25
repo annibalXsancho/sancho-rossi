@@ -749,15 +749,6 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 }
 .map-cursor-lg { width: 14px; height: 14px; }
 
-/* Départ d'une boucle générée : gros point rouge cerclé de blanc. */
-.loop-start {
-  width: 16px; height: 16px;
-  border-radius: var(--radius-full);
-  background: var(--trail);
-  box-shadow: 0 0 0 2.5px #fff, 0 2px 8px rgba(0, 0, 0, 0.5);
-  cursor: pointer;
-}
-
 @media (max-width: 700px) {
   /* Règle de la charte : aucun bouton flottant en bas d'écran sur mobile — le pincement
      suffit à zoomer. Le contrôle reste au desktop, où il ne gêne rien. (S-V2-EXPLORER-B
@@ -1088,41 +1079,11 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
 
 .builder-foot { display: flex; align-items: center; gap: 8px; }
 
-/* ============ Générateur de boucle ============ */
-/* Barre ancrée en haut à gauche (et non centrée) pour ne pas masquer la boucle. */
-.loops-bar { border-top-color: var(--accent); left: 12px; transform: none; width: min(360px, calc(100vw - 24px)); }
-.loops-start { font-size: var(--fs-base); font-weight: 600; margin-bottom: 12px; }
-.loops-start:not(.muted) { color: var(--text); font-variant-numeric: tabular-nums; }
-.loops-controls { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
-.loops-controls input {
-  width: 84px;
-  font: inherit;
-  font-size: var(--fs-md);
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-  padding: 8px 12px;
-  border: none;
-  border-radius: var(--radius);
-  background: var(--surface-2);
-  color: var(--text);
-}
-.loops-unit { font-size: var(--fs-sm); font-weight: 700; color: var(--text-soft);flex: 1; }
 .loops-status { font-size: var(--fs-sm); line-height: 1.4; margin-bottom: 8px; }
 .loops-status.hidden { display: none; }
-.loops-result.hidden { display: none; }
-.loops-result { box-shadow: inset 0 1px 0 var(--hairline); padding-top: 12px; margin-bottom: 12px; }
-.loops-metrics { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 12px; }
-.loops-metric { text-align: center; padding: 8px 4px; border-left: 1px solid var(--border); }
-.loops-metric:first-child { border-left: none; }
-.loops-metric span { display: block; font-size: var(--fs-lg); font-weight: 700; font-variant-numeric: tabular-nums; }
-.loops-metric.big span { font-size: var(--fs-2xl); }
-.loops-metric label { font-size: var(--fs-sm); font-weight: 700;color: var(--text-soft); }
-.loops-actions { display: flex; gap: 8px; }
-.loops-actions .btn { flex: 1; }
-
-/* Mode boucle / planificateur : la carte reste visible, les panneaux d'exploration
+/* Mode trains / planificateur : la carte reste visible, les panneaux d'exploration
    s'effacent (sinon la liste des résultats surgit par-dessus la carte → écran
-   instable). Partagé par #loops-bar et #plan-bar. */
+   instable). Partagé par #train-panel et #plan-bar. */
 .loops-active .map-search-dock,
 .loops-active .results-panel, .loops-active .panel-edge-toggle { display: none; }
 .builder-stats { flex: 1; font-size: var(--fs-base); font-weight: 700; font-variant-numeric: tabular-nums; }

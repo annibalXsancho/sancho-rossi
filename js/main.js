@@ -9,7 +9,6 @@ import { initTrails, renderAll, renderFavCount } from "./trails.js";
 import { initDetail } from "./detail.js";
 import { initCatalog, hydrateCatalog } from "./catalog.js";
 import { initPlanner } from "./planner.js";
-import { initLoops } from "./loops.js";
 import { initSecurity, checkWatch } from "./security.js";
 import { initStopBoard } from "./stopboard.js";
 import { initMedia } from "./media.js";
@@ -52,7 +51,6 @@ function initModules() {
   initDetail();
   initCatalog();
   initPlanner();
-  initLoops();
   initSecurity();
   initStopBoard();
   initMedia();

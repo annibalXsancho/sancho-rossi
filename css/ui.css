@@ -439,8 +439,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .plan-row, .annot-row { min-height: var(--ctl); padding: 0 var(--sp-3); background: var(--fill); }
 .builder-bar { padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .builder-head { margin-bottom: 0; }
-.loops-controls { gap: var(--sp-2); }
-.loops-unit { font-size: var(--fs-base); font-weight: 500; }
 
 /* ============ Feuilles d'action ============ */
 .mark-card, .pack-sheet, .nogps-card { padding: var(--sp-4) var(--sp-4) calc(var(--sp-4) + var(--safe-b)); }
@@ -520,7 +518,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .results-panel, .plan-panel { top: var(--edge); bottom: auto; max-height: calc(100% - 2 * var(--edge)); }
   .plan-panel { padding: var(--sp-3) var(--sp-4); }
   .panel-edge-toggle { top: calc(var(--edge) + var(--sp-1)); transform: none; }
-  .loops-bar { top: var(--edge); width: var(--panel-w); }
   /* Calques ouverts : la recherche et la météo se rangent à leur gauche. */
   #view-carte:has(#layers-panel:not(.hidden)) :is(.map-search-dock, .meteo-bar) {
     right: calc(var(--ctl) + 320px + 5 * var(--edge));
@@ -578,7 +575,7 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .loops-active .map-scale { top: calc(var(--row) + 28px); }
   .nav-active #map .maplibregl-ctrl-bottom-left { top: auto; bottom: calc(200px + var(--safe-b)); }
   .plan-loop-fab, .plan-loop-fab:hover, .plan-loop-fab:active { left: var(--edge); top: calc(var(--edge) + var(--safe-t)); transform: none; }
-  /* Planificateur, trains, boucle : la recherche est rangée, la pile remonte. */
+  /* Planificateur, trains : la recherche est rangée, la pile remonte. */
   .loops-active .map-stack:not(.fullmap-stack) { top: calc(var(--edge) + var(--safe-t)); }
   .meteo-bar { top: var(--row); left: var(--edge); right: calc(48px + var(--edge) + var(--sp-2)); }
   body:has(.meteo-bar:not(.hidden)) .map-scale, .search-open .map-scale { visibility: hidden; }
@@ -614,7 +611,6 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   .filters-modal, .pack-modal { padding: 0; }
   .filters-sheet, .pack-sheet, .mark-card, .builder-bar, .trail-preview, .nogps-card { border-radius: var(--radius-lg) var(--radius-lg) 0 0; }
   .filters-sheet { width: 100%; max-height: 86vh; max-height: 86dvh; }
-  .loops-bar { left: 0; width: 100%; top: auto; }
 
   /* Plein écran de fiche : la croix, puis la pile. */
   .fullmap-close { top: calc(var(--edge) + var(--safe-t)); right: var(--edge); }
@@ -701,9 +697,9 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
   #sheet-more { flex: none; width: var(--ctl); padding: 0; justify-content: center; background: var(--menu-fade); -webkit-backdrop-filter: var(--menu-blur); backdrop-filter: var(--menu-blur); }
   .explorer-sheet:not(.sheet-collapsed) #sheet-more { display: none; }
   /* Une feuille ouverte descend jusqu'au bord : le dock s'efface. */
-  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #loops-bar:not(.hidden), #trail-preview:not(.hidden))),
+  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #trail-preview:not(.hidden))),
   body:has(:is(#detail-panel, #depart-panel, #bilan-panel):not(.hidden)) { --tabbar-h: 0px; }
-  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #loops-bar:not(.hidden), #trail-preview:not(.hidden))) .header,
+  body:has(#view-carte:not(.hidden) :is(.explorer-sheet:not(.sheet-collapsed), #layers-panel:not(.hidden), #plan-bar:not(.hidden), #train-panel:not(.hidden), #trail-preview:not(.hidden))) .header,
   body:has(:is(#detail-panel, #depart-panel, #bilan-panel):not(.hidden)) .header { display: none; }
 }
 

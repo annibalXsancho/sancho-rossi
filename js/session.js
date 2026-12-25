@@ -1,5 +1,5 @@
 // Sancho Rossi — « rester où l'on était » au rafraîchissement : onglet, volet de la carte et son
-// contenu (brouillon d'itinéraire, boucle, gare…), filtres, fiche, plein écran, « Avant de partir »,
+// contenu (brouillon d'itinéraire, gare…), filtres, fiche, plein écran, « Avant de partir »,
 // défilement. La position de la carte principale est gardée par map.js (`sr-map`) et ses calques
 // par `sr-layers`. L'historique suit tout seul : rouvrir un écran suffit (overlay.js).
 // L'état est RELEVÉ au moment utile (départ de la page, mise en arrière-plan, gestes) plutôt
@@ -12,7 +12,6 @@ import { overlayOpen } from "./overlay.js";
 import { openHome, showTrains, trainsState } from "./explorer.js";
 import { getPreviewId, showPreview, toggleLayers } from "./map.js";
 import { plannerState, resumePlanner } from "./planner.js";
-import { loopsState, resumeLoops } from "./loops.js";
 import { placeState, resumePlace } from "./places.js";
 import { filtersState, restoreFilters, openFilters } from "./filters.js";
 import { departState, openDepart } from "./depart.js";
@@ -30,7 +29,6 @@ const SCROLLERS = ["#view-itineraires", "#view-securite", "#view-reglages", "#re
 // Volets de la carte : ce qu'on garde de chacun, et comment le rouvrir.
 const PANELS = {
   plan: [plannerState, resumePlanner],
-  loop: [loopsState, resumeLoops],
   trains: [trainsState, ({ stop }) => showTrains(stop)],
   preview: [getPreviewId, (id) => { const t = getTrail(id); if (t) showPreview(t); }],
   place: [placeState, resumePlace],
@@ -149,7 +147,7 @@ export async function restoreSession() {
       $("#panel-edge-toggle")?.classList.toggle("collapsed", s.sheet.collapsed);
     } else if (!s.sheet.low) openHome();
   }
-  for (const name of ["plan", "loop", "trains"]) await reopen(name, s);
+  for (const name of ["plan", "trains"]) await reopen(name, s);
   if (view === "reglages") switchTab(VIEWS.includes(s.before) ? s.before : "carte");
   switchTab(view);
   for (const name of ["preview", "place"]) await reopen(name, s); // après l'onglet, qui les fermerait
