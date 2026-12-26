@@ -75,6 +75,48 @@ export function openCompassView(opts = {}) {
   }
 }
 
+const HOLD_MS = 500;
+
+/**
+ * Le geste d'un bouton boussole : un toucher remet le nord (`tap`), un appui maintenu (ou un
+ * clic droit) ouvre la boussole avec la position.
+ */
+export function bindCompass(btn, { tap, orientation } = {}) {
+  if (!btn) return;
+  let timer = null, held = false, from = null;
+  const cancel = () => { clearTimeout(timer); timer = null; };
+  const open = () => {
+    cancel();
+    held = true;
+    navigator.vibrate?.(10);
+    openCompassView({ orientation });
+  };
+  // Au relâchement : iOS n'accorde le capteur que dans un geste, et le clic qui suit un appui
+  // long ne doit rien toucher sur l'écran qui vient de s'ouvrir sous le doigt.
+  const release = () => {
+    cancel();
+    if (!held) return;
+    if (isCompassOpen()) startCompass(onHeading);
+    const swallow = (e) => { e.stopPropagation(); e.preventDefault(); };
+    window.addEventListener("click", swallow, { capture: true, once: true });
+    setTimeout(() => window.removeEventListener("click", swallow, { capture: true }), 350);
+  };
+  btn.addEventListener("pointerdown", (e) => {
+    held = false;
+    if (e.button !== 0) return;
+    from = [e.clientX, e.clientY];
+    cancel();
+    timer = setTimeout(open, HOLD_MS);
+    window.addEventListener("pointerup", release, { once: true });
+  });
+  btn.addEventListener("pointermove", (e) => {
+    if (timer && Math.hypot(e.clientX - from[0], e.clientY - from[1]) > 10) cancel();
+  });
+  btn.addEventListener("pointercancel", cancel);
+  btn.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!held) open(); });
+  btn.addEventListener("click", () => { if (!held) tap?.(); });
+}
+
 export function initCompassView() {
   $("compass-view-close").addEventListener("click", () => closeOverlay("compass"));
   $("compass-view-share").addEventListener("click", shareSosPosition);

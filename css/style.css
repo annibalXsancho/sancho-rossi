@@ -587,6 +587,8 @@ main { position: fixed; inset: var(--header-h) 0 0 0; }
    suit le nord de la carte, la barre fine suit l'orientation physique du téléphone
    (capteur) — masquée tant qu'aucun cap capteur n'est reçu. */
 #btn-compass, #nav-heading { position: relative; }
+/* L'appui maintenu ouvre la boussole : ni menu système ni sélection. */
+#btn-compass, #nav-heading, #fm-compass { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; touch-action: none; }
 .compass-device-bar {
   position: absolute;
   top: 6px;

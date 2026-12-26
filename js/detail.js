@@ -13,6 +13,7 @@ import {
   FICHE_BASES, FICHE_OVERLAYS, setFicheBase, setFicheOverlay, enableTerrainOn, baseHasOwnLabels,
 } from "./map.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
+import { bindCompass } from "./compassview.js";
 import { renderList, selectTrail, toggleFavorite, downloadGPX, deleteImported, updateImported } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { hasPack, buildPack, packInfo, packWarning } from "./offline.js";
@@ -1398,12 +1399,14 @@ export function initDetail() {
 
   document.getElementById("fm-3d")?.addEventListener("click", () => setFull3D(!full3D));
 
-  document.getElementById("fm-compass")?.addEventListener("click", () => {
-    if (!fullMap) return;
-    startCompass(onFmHeading); // geste utilisateur : couvre la demande de permission iOS
-    if (Math.abs(fullMap.getBearing()) > 0.5 || fullMap.getPitch() > 0.5) {
-      fullMap.easeTo({ bearing: 0, pitch: full3D ? 62 : 0, duration: 300 });
-    }
+  bindCompass(document.getElementById("fm-compass"), {
+    tap: () => {
+      if (!fullMap) return;
+      startCompass(onFmHeading); // geste utilisateur : couvre la demande de permission iOS
+      if (Math.abs(fullMap.getBearing()) > 0.5 || fullMap.getPitch() > 0.5) {
+        fullMap.easeTo({ bearing: 0, pitch: full3D ? 62 : 0, duration: 300 });
+      }
+    },
   });
 
   document.getElementById("fm-edit")?.addEventListener("click", async () => {

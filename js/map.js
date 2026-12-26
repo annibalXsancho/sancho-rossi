@@ -15,7 +15,7 @@ import { renderList } from "./trails.js";
 import { renderDetail } from "./detail.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { savePos } from "./security.js";
-import { openCompassView, initCompassView } from "./compassview.js";
+import { initCompassView, bindCompass } from "./compassview.js";
 import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 import { RANDO_TILEJSON, randoSources, randoLayers, paintRando } from "./basemap.js";
 
@@ -1498,8 +1498,8 @@ function initScale() {
 // suit l'orientation PHYSIQUE réelle du téléphone (capteur, compass.js — repli sur le
 // bearing carte si le capteur est indisponible). Un anneau pointillé apparaît AUTOUR du
 // bouton seulement quand la carte est pivotée, avec un repère rouge qui indique où est
-// le nord de la carte sur cet anneau. Le toucher ouvre la boussole plein écran
-// (compassview.js), qui propose de remettre la carte au nord quand elle est pivotée.
+// le nord de la carte sur cet anneau. Le toucher remet le nord ; l'appui maintenu ouvre la
+// boussole plein écran (compassview.js), avec la position.
 let mapNeedleDeg = 0;
 let mapSensorHeading = null;
 
@@ -1527,12 +1527,16 @@ function initCompass() {
 
   map.on("rotate", () => { paintNeedle(); paintRing(); });
   map.on("rotateend", () => { paintNeedle(); paintRing(); });
-  btn.addEventListener("click", () => {
-    startCompass(onMapHeading); // geste utilisateur : couvre la permission iOS
-    openCompassView({ orientation: {
+  const north = () => map.easeTo({ bearing: 0, pitch: terrain3d ? map.getPitch() : 0, duration: 300 });
+  bindCompass(btn, {
+    tap: () => {
+      startCompass(onMapHeading); // geste utilisateur : couvre la permission iOS
+      north();
+    },
+    orientation: {
       label: () => (Math.abs(map.getBearing()) > 0.5 ? "Remettre la carte au nord" : ""),
-      toggle: () => map.jumpTo({ bearing: 0, pitch: 0 }),
-    } });
+      toggle: north,
+    },
   });
   startCompass(onMapHeading); // marche directement sur Android, sans geste requis
   paintNeedle();

@@ -30,7 +30,7 @@ import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { beginOuting, finishOuting } from "./outings.js";
 import { openBilan } from "./bilan.js";
 import { startRecording, recordFix, stopRecording, setRecPaused, recPaused, recStats } from "./recorder.js";
-import { openCompassView } from "./compassview.js";
+import { bindCompass } from "./compassview.js";
 import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
@@ -1185,10 +1185,13 @@ export function initNav() {
   document.getElementById("primal-full").addEventListener("click", () => setPrimal(false));
   document.getElementById("nav-recenter").addEventListener("click", recenter);
   // La boussole s'ouvre en grand ; l'orientation de la carte se change depuis cet écran.
-  document.getElementById("nav-heading").addEventListener("click", () => openCompassView({ orientation: {
-    label: () => (nav.headingUp ? "Carte : nord en haut" : "Carte : sens de la marche"),
-    toggle: toggleHeading,
-  } }));
+  bindCompass(document.getElementById("nav-heading"), {
+    tap: toggleHeading, // nord en haut, puis de nouveau le sens de la marche
+    orientation: {
+      label: () => (nav.headingUp ? "Carte : nord en haut" : "Carte : sens de la marche"),
+      toggle: toggleHeading,
+    },
+  });
   document.getElementById("nav-layers")?.addEventListener("click", () => toggleLayers());
   document.addEventListener("visibilitychange", onVisibility);
 
