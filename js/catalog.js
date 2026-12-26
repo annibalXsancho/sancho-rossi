@@ -38,7 +38,7 @@ function setStatus(html) {
 // Réseaux de marche curatés (waymarked) : international / national / régional / local.
 const WALK_NETWORKS = new Set(["iwn", "nwn", "rwn", "lwn"]);
 
-function isQualityRoute(rel, trail) {
+export function isQualityRoute(rel, trail) {
   const tags = rel.tags || {};
   // 1. Nommée : les relations anonymes sont des tronçons techniques / non vérifiés.
   if (!tags.name) return false;
@@ -65,7 +65,7 @@ function isQualityRoute(rel, trail) {
 }
 
 // Relation OSM Overpass → objet tracé de l'app (géométrie chaînée).
-function parseRelation(rel) {
+export function parseRelation(rel) {
   const segments = (rel.members || [])
     .filter((m) => m.type === "way" && m.geometry)
     .map((m) => m.geometry.map((g) => [g.lat, g.lon]));

@@ -254,5 +254,6 @@ Règles : une idée = une ligne, ajoutée ici dès qu'elle est exprimée, sans d
 
 - [x] **S-CONNUS — GR, tours et grands classiques dans l'appli.** *(25/12/2026)* 96 itinéraires, 29 libellés de pays. Liste dans « Mes randos » (bouton « Connus » depuis la carte) : recherche, pays, étapes quand OSM les découpe. Données OSM (ODbL) pré-fabriquées dans `data/itineraires/`.
 - [x] **S-CONNUS-2 — Randos d'un à deux jours.** *(26/12/2026)* 1 177 randos balisées sur 26 massifs français, jauges bornées distance et D+ avec histogramme ; GR 5 des Alpes assemblé.
+- [x] **S-CONNUS-3 — Onglet « Monde ».** Un lieu cherché partout, ses randos balisées demandées à OpenStreetMap (réseau requis), mêmes jauges ; D+ mesuré dans le téléphone.
 - [ ] Massif des Cévennes (refusé par Overpass) ; Tour des Glaciers de la Vanoise (tracé du parc sans licence ouverte, à reconstituer sur OSM).
 - [ ] Compléter les absents (randos à la journée sans relation OSM) ; sources officielles complémentaires (Geotrek des parcs, Espagne FEDME, Irlande, Luxembourg), licences à vérifier sur leurs pages.

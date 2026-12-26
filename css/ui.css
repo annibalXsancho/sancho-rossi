@@ -455,6 +455,12 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .known-rando > em { grid-row: 2; color: var(--text-soft); font-size: var(--fs-sm); }
 .known-rando i { font-style: normal; font-weight: 400; color: var(--text-soft); }
 .known-gauges[hidden] { display: none; }
+.known-tools[hidden], .known-world[hidden] { display: none; }
+.known-world { margin-bottom: var(--sp-2); }
+.known-world input { width: 100%; }
+/* Les propositions vivent dans le volet, sous le champ (cf. clavier). */
+#known-suggest { position: static; inset: auto; max-height: 40vh; margin-top: var(--sp-2); overflow-y: auto; }
+#known-suggest.hidden { display: none; }
 .known-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .known-tools > * { flex: 1 1 160px; min-width: 0; }
 .known-list { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }

@@ -1,7 +1,9 @@
 // Sancho Rossi — itinéraires connus (GR, tours, grands classiques) livrés avec l'appli.
 // data/itineraires/ est fabriqué par scripts/build_itineraires.py à partir d'OpenStreetMap
 // (ODbL). L'index se lit à la première ouverture de l'onglet, chaque tracé à la demande.
-// Deux listes : les randos d'un à deux jours (data/randos/, distance et D+ connus pour
+// Troisième vue, « Monde » : un lieu cherché partout, ses randos demandées à OpenStreetMap
+// sur le moment (il faut le réseau), D+ mesuré dans le téléphone.
+// Deux listes livrées : les randos d'un à deux jours (data/randos/, distance et D+ connus pour
 // toutes, donc filtrables) et les grands itinéraires (data/itineraires/).
 import { esc } from "./escape.js";
 import { state, normalizeOsmTrail, chainedDistanceKm } from "./state.js";
@@ -10,6 +12,11 @@ import { switchTab } from "./ui.js";
 import { selectTrail } from "./trails.js";
 import { putCatalogTrails } from "./storage.js";
 import { toast } from "./toast.js";
+import { createGeoSuggest } from "./geosearch.js";
+import { parseRelation, isQualityRoute } from "./catalog.js";
+import { overpassFetch } from "./api.js";
+import { elevationsAlong } from "./dem.js";
+import { computeGain } from "./metrics.js";
 
 const DIR = "data/itineraires";
 const DAYS = "data/randos";
@@ -21,7 +28,10 @@ let openRel = null;  // itinéraire dont les étapes sont dépliées
 let loading = null;  // lecture de l'index en cours
 const geos = new Map();
 let randos = [];       // index des randos d'un à deux jours
-let mode = "jours";    // "jours" | "longs"
+let mode = "jours";    // "jours" | "longs" | "monde"
+let world = [];        // randos autour du lieu cherché
+let worldState = "";   // message de la vue « Monde » (recherche, échec, lieu)
+let worldSeq = 0;      // un nouveau lieu abandonne le précédent
 const massifs = new Map(); // fichier → { rel: tracé }
 
 async function getJSON(url) {
@@ -59,6 +69,16 @@ async function openRando(r) {
   if (!massifs.has(r.file)) massifs.set(r.file, await getJSON(`${DAYS}/${r.file}.json`));
   show({ rel: r.rel, name: r.name, location: r.area, distance: r.km, elevationGain: r.gain,
     segments: [massifs.get(r.file)[r.rel]] });
+}
+
+// Une rando trouvée en « Monde » est déjà un tracé de l'app.
+function openFound({ trail }) {
+  trail.known = true; // gardée en cache, comme celles de la liste
+  state.catalog.set(trail.id, trail);
+  addMarker(trail);
+  putCatalogTrails([trail]).catch(() => {});
+  switchTab("carte");
+  selectTrail(trail.id);
 }
 
 function show({ rel, name, location, distance, elevationGain, ref, segments }) {
@@ -142,33 +162,77 @@ function range2(key, unit, values) {
   return (v) => v >= from && v <= to;
 }
 
+// Randos autour d'un lieu, n'importe où. Une vingtaine de kilomètres de part et d'autre.
+async function searchPlace(place) {
+  const seq = ++worldSeq;
+  world = [];
+  worldState = "Recherche…";
+  render();
+  const bbox = [place.lat - 0.15, place.lon - 0.2, place.lat + 0.15, place.lon + 0.2].map((v) => v.toFixed(3)).join();
+  try {
+    const data = await overpassFetch(`[out:json][timeout:25];relation["route"~"^(hiking|foot)$"]["name"](${bbox});out geom 300;`);
+    if (seq !== worldSeq) return;
+    for (const rel of data.elements || []) {
+      const trail = parseRelation(rel);
+      if (!trail || !isQualityRoute(rel, trail)) continue;
+      const line = trail.mainline || trail.track;
+      const [a, b] = [line[0], line[line.length - 1]];
+      world.push({ rel: rel.id, name: trail.name, area: place.name, km: trail.distance, gain: null, trail,
+        loop: Math.abs(a[0] - b[0]) < 0.003 && Math.abs(a[1] - b[1]) < 0.004, center: trail.center });
+    }
+    worldState = "";
+  } catch {
+    if (seq !== worldSeq) return;
+    worldState = navigator.onLine === false ? "Hors connexion." : "Serveur indisponible. Relancez la recherche.";
+  }
+  render();
+  // Le dénivelé arrive ensuite, une rando à la fois.
+  let done = 0;
+  for (const r of [...world]) {
+    const eles = await elevationsAlong(r.trail.mainline || r.trail.track).catch(() => null);
+    if (seq !== worldSeq) return;
+    if (!eles) continue;
+    r.gain = r.trail.elevationGain = computeGain(eles);
+    if (++done % 5 === 0) render();
+  }
+  render();
+}
+
 function randoRows(q, area) {
-  const scope = randos.filter((r) => (!area || r.area === area) && (!q || fold(`${r.name} ${r.area}`).includes(q)));
+  const all = mode === "monde" ? world : randos;
+  const scope = all.filter((r) => (!area || r.area === area) && (!q || fold(`${r.name} ${r.area}`).includes(q)));
   const okKm = range2("dist", "km", scope.map((r) => r.km));
-  const okGain = range2("gain", "m", scope.map((r) => r.gain));
+  const okGain = range2("gain", "m", scope.filter((r) => r.gain != null).map((r) => r.gain));
+  // Un D+ pas encore mesuré ne passe que si la jauge ne borne rien.
+  const gainOpen = el("known-gain").querySelector("b").textContent === "Toutes";
   const here = map.getCenter(); // les plus proches de la carte d'abord
   const flat = Math.cos((here.lat * Math.PI) / 180);
   const far = (r) => (r.center[0] - here.lat) ** 2 + ((r.center[1] - here.lng) * flat) ** 2;
-  const list = scope.filter((r) => okKm(r.km) && okGain(r.gain)).sort((a, b) => far(a) - far(b));
+  const list = scope.filter((r) => okKm(r.km) && (r.gain == null ? gainOpen : okGain(r.gain))).sort((a, b) => far(a) - far(b));
   el("known-count").textContent = `${num(list.length)} rando${list.length > 1 ? "s" : ""}`;
   return list.slice(0, SHOWN).map((r) =>
     `<button type="button" class="known-row known-rando" data-rando="${r.rel}">
       <span>${esc(r.name)}</span><small>${esc(r.area)}${r.loop ? " · boucle" : ""}</small>
-      <b>${num(r.km)}<i> km</i></b><em>↗ ${num(r.gain)}<i> m</i></em>
+      <b>${num(r.km)}<i> km</i></b><em>↗ ${r.gain == null ? "…" : num(r.gain)}<i> m</i></em>
     </button>`).join("");
 }
 
 function render() {
   const q = fold(el("known-search").value.trim());
   const where = el("known-country").value;
-  const days = mode === "jours";
-  el("known-gauges").hidden = !days;
-  const html = days
+  const days = mode === "jours", abroad = mode === "monde";
+  el("known-gauges").hidden = !(days || (abroad && world.length));
+  el("known-tools").hidden = abroad;
+  el("known-world").hidden = !abroad;
+  const html = abroad
+    ? (worldState ? `<p class="muted">${esc(worldState)}</p>` : world.length ? randoRows("", "") : "")
+    : days
     ? randoRows(q, where)
     : routes.filter((r) =>
         (!where || r.country.split("/").includes(where)) &&
         (!q || fold(`${r.name} ${r.osmName} ${r.ref} ${r.country}`).includes(q))).map(rowHTML).join("");
-  el("known-list").innerHTML = html || `<p class="muted">Aucun itinéraire.</p>`;
+  // En « Monde », rien à dire tant qu'aucun lieu n'a été cherché.
+  el("known-list").innerHTML = html || (abroad && !worldSeq ? "" : `<p class="muted">Aucun itinéraire.</p>`);
 }
 
 // Le second menu liste les massifs ou les pays, selon la vue.
@@ -214,6 +278,7 @@ async function onClick(e) {
   const { stage, rando } = row.dataset;
   const route = routes.find((r) => r.rel === Number(row.dataset.rel));
   try {
+    if (rando && mode === "monde") return openFound(world.find((r) => r.rel === Number(rando)));
     if (rando) return await openRando(randos.find((r) => r.rel === Number(rando)));
     if (stage === undefined && route.stages) {
       if (openRel !== route.rel) await geometry(route.rel);
@@ -232,6 +297,17 @@ export function renderKnown() {
 }
 
 export function initKnown() {
+  createGeoSuggest({
+    input: el("known-place"),
+    box: el("known-suggest"),
+    container: el("known-world"),
+    onPick: (place) => {
+      el("known-place").value = place.name;
+      el("known-suggest").classList.add("hidden");
+      el("known-place").blur();
+      searchPlace(place);
+    },
+  });
   el("known-list").addEventListener("click", onClick);
   el("known-search").addEventListener("input", () => routes && render());
   el("known-country").addEventListener("change", () => routes && render());
