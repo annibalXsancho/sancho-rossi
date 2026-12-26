@@ -52,8 +52,8 @@
   --ctl-sm: 32px;
   --ctl-lg: 56px;
 
-  --radius: 12px;                 /* champs, lignes, petits blocs */
-  --radius-lg: 20px;              /* cartes, panneaux, feuilles */
+  --radius: 10px;                 /* champs, lignes, petits blocs */
+  --radius-lg: 14px;              /* cartes, panneaux, feuilles */
   --radius-full: 999px;           /* boutons, puces, recherche */
 
   --header-h: 58px;
@@ -808,3 +808,24 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 
 .map-credits { max-width: var(--content-w); margin: var(--sp-3) auto; font-size: var(--fs-sm); color: var(--text-soft); line-height: 1.5; }
 .map-credits a { color: inherit; }
+
+/* ============ Façon iOS (demande du propriétaire, 26/12/2026) ============ */
+/* Fonds unis : la hiérarchie tient aux surfaces, pas à la texture. */
+.view:not(#view-carte), .detail-panel, .sos-panel, .compass-view, .prealert { background-image: none; }
+.view-title { font-size: var(--fs-3xl); letter-spacing: -0.02em; }
+/* En-tête de section : petites capitales grises. */
+.settings-group > h3, .filter-row > span, .results-head { font-size: var(--fs-sm); font-weight: 500; text-transform: uppercase; letter-spacing: 0.04em; color: var(--text-soft); }
+#known-group > h3 { font-size: var(--fs-3xl); text-transform: none; }
+.filter-row > span b { font-size: var(--fs-md); font-weight: 400; text-transform: none; letter-spacing: 0; }
+.settings-row, .contact-row, .pack-row { min-height: 48px; font-weight: 400; }
+.settings-row, .contact-row, .pack-row, .overlay-row + .overlay-row { box-shadow: inset 0 0.5px 0 var(--hairline); }
+.settings-row:first-of-type { box-shadow: none; }
+/* Choix exclusifs : contrôle segmenté. */
+.filter-row .filter-group { gap: 0; padding: 2px; border-radius: 10px; background: var(--fill); }
+.filter-row .filter-group .chip { min-height: 36px; border-radius: 8px; background: none; font-weight: 500; }
+.filter-row .filter-group .chip.active { background: var(--surface-4); color: var(--text); font-weight: 600; box-shadow: 0 3px 8px rgb(0 0 0 / 0.24); }
+/* Interrupteur aux proportions iOS. */
+.switch { width: 51px; height: 31px; }
+.slider-sw::before { width: 27px; height: 27px; top: 2px; left: 2px; bottom: auto; background: #fff; box-shadow: 0 3px 8px rgb(0 0 0 / 0.25); }
+.switch input:checked + .slider-sw::before { transform: translateX(20px); }
+.switch input:checked + .slider-sw { background: var(--text-soft); }

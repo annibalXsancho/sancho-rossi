@@ -10,7 +10,8 @@
 
 html, body {
   height: 100%;
-  font-family: "Inter", system-ui, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", system-ui, sans-serif;
+  letter-spacing: -0.01em;
   color: var(--text);
   background: var(--bg);
   /* Sur fond noir, le rendu sous-pixel par défaut engraisse les lettres et fait
@@ -1572,44 +1573,42 @@ input[type="date"], input[type="time"], input[type="datetime-local"], input[type
 input[type="range"] {
   -webkit-appearance: none;
   appearance: none;
-  height: 20px;
+  height: 28px;
   margin: 0;
   background: transparent;
   cursor: pointer;
 }
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 2px;
   border-radius: var(--radius-full);
   background: var(--surface-4);
 }
 input[type="range"]::-moz-range-track {
-  height: 4px;
+  height: 2px;
   border-radius: var(--radius-full);
   background: var(--surface-4);
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 16px;
-  height: 16px;
-  margin-top: -6px;
+  width: 24px;
+  height: 24px;
+  margin-top: -11px;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--text);
-  box-shadow: var(--elev-1);
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 3px 8px rgb(0 0 0 / 0.3);
   transition: transform var(--dur-1) var(--ease), background var(--dur-1) var(--ease);
 }
 input[type="range"]::-moz-range-thumb {
-  width: 16px;
-  height: 16px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: var(--radius-full);
-  background: var(--text);
-  box-shadow: var(--elev-1);
+  background: #fff;
+  box-shadow: 0 0 0 0.5px rgb(0 0 0 / 0.08), 0 3px 8px rgb(0 0 0 / 0.3);
 }
-input[type="range"]:hover::-webkit-slider-thumb { transform: scale(1.12); }
-input[type="range"]:active::-webkit-slider-thumb { background: var(--accent); }
-input[type="range"]:active::-moz-range-thumb { background: var(--accent); }
+input[type="range"]:active::-webkit-slider-thumb { transform: scale(1.15); }
 input[type="range"]:focus-visible { outline: none; box-shadow: var(--focus-ring); border-radius: var(--radius-full); }
 @media (prefers-reduced-motion: reduce) {
   input[type="range"]::-webkit-slider-thumb { transition: none; }
