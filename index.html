@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=917" />
-  <link rel="stylesheet" href="css/ui.css?v=917" />
+  <link rel="stylesheet" href="css/ui.css?v=918" />
   <script type="importmap">
     {
       "imports": {
@@ -65,12 +65,12 @@
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=915",
         "./js/vigie.js": "./js/vigie.js?v=902",
-        "./js/ui.js": "./js/ui.js?v=917",
+        "./js/ui.js": "./js/ui.js?v=918",
         "./js/offline.js": "./js/offline.js?v=909",
         "./js/packdialog.js": "./js/packdialog.js?v=909",
         "./js/zoneselect.js": "./js/zoneselect.js?v=909",
         "./js/explorer.js": "./js/explorer.js?v=914",
-        "./js/known.js": "./js/known.js?v=917",
+        "./js/known.js": "./js/known.js?v=918",
         "./js/fiche3d.js": "./js/fiche3d.js?v=913",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=902",
@@ -479,9 +479,15 @@
       </div>
       <div class="settings-group" id="known-group">
         <h3>Itinéraires connus</h3>
+        <div class="known-mode filter-group" id="known-mode"><button class="chip active" type="button" aria-pressed="true" data-value="jours">1–2 jours</button><button class="chip" type="button" aria-pressed="false" data-value="longs">Longue distance</button></div>
         <div class="known-tools">
-          <input id="known-search" type="search" placeholder="GR 20, Alta Via…" aria-label="Chercher un itinéraire connu" />
+          <input id="known-search" type="search" placeholder="Nom" aria-label="Chercher un itinéraire connu" />
           <select id="known-country" aria-label="Pays"><option value="">Tous les pays</option></select>
+        </div>
+        <div id="known-gauges" class="known-gauges">
+          <label class="filter-row"><span>Distance<b id="known-dist-value"></b></span><input id="known-dist" type="range" min="5" max="40" step="1" value="40" /></label>
+          <label class="filter-row"><span>Dénivelé<b id="known-gain-value"></b></span><input id="known-gain" type="range" min="100" max="2000" step="100" value="2000" /></label>
+          <small id="known-count" class="muted"></small>
         </div>
         <div id="known-list" class="known-list"></div>
         <a class="known-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© les contributeurs d'OpenStreetMap, ODbL</a>
@@ -972,6 +978,6 @@
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=917"></script>
+  <script type="module" src="js/main.js?v=918"></script>
 </body>
 </html>

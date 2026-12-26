@@ -425,6 +425,10 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .card-fav { position: static; width: var(--ctl); height: var(--ctl); background: none; color: var(--text-soft); -webkit-backdrop-filter: none; backdrop-filter: none; }
 
 /* ============ Itinéraires connus ============ */
+.known-mode { display: flex; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.known-mode .chip { flex: 1; justify-content: center; }
+.known-gauges { display: flex; flex-direction: column; gap: var(--sp-2); margin-bottom: var(--sp-2); }
+.known-gauges[hidden] { display: none; }
 .known-tools { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-bottom: var(--sp-2); }
 .known-tools > * { flex: 1 1 160px; min-width: 0; }
 .known-list { max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }

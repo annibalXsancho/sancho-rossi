@@ -494,5 +494,19 @@
   "rel": 51855,
   "name": "Lycian Way",
   "country": "Turquie"
+ },
+ {
+  "rel": 18308154,
+  "name": "GR 5 Grande Traversée des Alpes (Léman - Nice)",
+  "country": "France",
+  "parts": [
+   20617652,
+   20620145,
+   20623407,
+   20623406,
+   20623405,
+   20623404,
+   18813517
+  ]
  }
 ]

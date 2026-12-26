@@ -1,21 +1,28 @@
 // Sancho Rossi — itinéraires connus (GR, tours, grands classiques) livrés avec l'appli.
 // data/itineraires/ est fabriqué par scripts/build_itineraires.py à partir d'OpenStreetMap
 // (ODbL). L'index se lit à la première ouverture de l'onglet, chaque tracé à la demande.
+// Deux listes : les randos d'un à deux jours (data/randos/, distance et D+ connus pour
+// toutes, donc filtrables) et les grands itinéraires (data/itineraires/).
 import { esc } from "./escape.js";
 import { state, normalizeOsmTrail, chainedDistanceKm } from "./state.js";
-import { addMarker } from "./map.js";
+import { addMarker, map } from "./map.js";
 import { switchTab } from "./ui.js";
 import { selectTrail } from "./trails.js";
 import { putCatalogTrails } from "./storage.js";
 import { toast } from "./toast.js";
 
 const DIR = "data/itineraires";
+const DAYS = "data/randos";
+const SHOWN = 60; // lignes affichées : au-delà, on resserre les jauges
 const el = (id) => document.getElementById(id);
 
 let routes = null;   // entrées de l'index
 let openRel = null;  // itinéraire dont les étapes sont dépliées
 let loading = null;  // lecture de l'index en cours
 const geos = new Map();
+let randos = [];       // index des randos d'un à deux jours
+let mode = "jours";    // "jours" | "longs"
+const massifs = new Map(); // fichier → { rel: tracé }
 
 async function getJSON(url) {
   const res = await fetch(url);
@@ -35,25 +42,44 @@ const km = (v) => `${v.toLocaleString("fr-FR")} km`;
 async function openRoute(route, stageIndex = null) {
   const geo = await geometry(route.rel);
   const stage = stageIndex == null ? null : geo.stages[stageIndex];
-  const segments = stage ? stage.segments : [...geo.segments, ...geo.stages.filter((s) => !s.side).flatMap((s) => s.segments)];
-  const id = `osm-${stage ? stage.rel : route.rel}`;
+  const segments = stage ? stage.segments
+    : [...geo.segments, ...geo.stages.filter((s) => !s.side).flatMap((s) => s.segments)];
+  show({
+    rel: stage ? stage.rel : route.rel,
+    name: stage ? stage.name : route.name,
+    location: stage ? route.name : route.country,
+    distance: stage ? stage.km : route.km,
+    elevationGain: null,
+    ref: route.ref,
+    segments,
+  });
+}
+
+async function openRando(r) {
+  if (!massifs.has(r.file)) massifs.set(r.file, await getJSON(`${DAYS}/${r.file}.json`));
+  show({ rel: r.rel, name: r.name, location: r.area, distance: r.km, elevationGain: r.gain,
+    segments: [massifs.get(r.file)[r.rel]] });
+}
+
+function show({ rel, name, location, distance, elevationGain, ref, segments }) {
+  const id = `osm-${rel}`;
   const trail = normalizeOsmTrail({
     id,
     osm: true,
     known: true,
-    name: stage ? stage.name : route.name,
-    location: stage ? route.name : route.country,
+    name,
+    location,
     region: "Itinéraires connus",
     difficulty: "non renseignée",
     type: "balisé",
     days: null,
     bivouac: false,
-    distance: stage ? stage.km : route.km,
-    elevationGain: null,
+    distance,
+    elevationGain,
     altMax: null,
     duration: "—",
     gradient: "linear-gradient(135deg, #222224, #6a6a70)",
-    description: `Itinéraire balisé issu d'OpenStreetMap${route.ref ? ` (réf. ${route.ref})` : ""}.`,
+    description: `Itinéraire balisé issu d'OpenStreetMap${ref ? ` (réf. ${ref})` : ""}.`,
     eau: "—",
     bivouacSpot: "—",
     periode: "—",
@@ -82,26 +108,73 @@ function rowHTML(r) {
   return `<button type="button" class="known-row" data-rel="${r.rel}"${r.stages ? ` aria-expanded="${open}"` : ""}><span>${esc(r.name)}</span><small>${esc(meta)}</small></button>${stages}`;
 }
 
+// Au bout de la course, une jauge ne filtre plus.
+function gauge(id, unit) {
+  const input = el(id);
+  const max = input.value === input.max ? Infinity : Number(input.value);
+  el(`${id}-value`).textContent = max === Infinity ? "Toutes" : `≤ ${max.toLocaleString("fr-FR")} ${unit}`;
+  return max;
+}
+
+function randoRows(q, area) {
+  const maxKm = gauge("known-dist", "km");
+  const maxGain = gauge("known-gain", "m");
+  const here = map.getCenter(); // les plus proches de la carte d'abord
+  const flat = Math.cos((here.lat * Math.PI) / 180);
+  const far = (r) => (r.center[0] - here.lat) ** 2 + ((r.center[1] - here.lng) * flat) ** 2;
+  const list = randos
+    .filter((r) => r.km <= maxKm && r.gain <= maxGain && (!area || r.area === area) &&
+      (!q || fold(`${r.name} ${r.area}`).includes(q)))
+    .sort((a, b) => far(a) - far(b));
+  el("known-count").textContent = `${list.length.toLocaleString("fr-FR")} randos`;
+  return list.slice(0, SHOWN).map((r) => {
+    const meta = [r.area, km(r.km), `D+ ${r.gain.toLocaleString("fr-FR")} m`, r.loop ? "boucle" : ""];
+    return `<button type="button" class="known-row" data-rando="${r.rel}"><span>${esc(r.name)}</span><small>${esc(meta.filter(Boolean).join(" · "))}</small></button>`;
+  }).join("");
+}
+
 function render() {
   const q = fold(el("known-search").value.trim());
-  const country = el("known-country").value;
-  const list = routes.filter((r) =>
-    (!country || r.country.split("/").includes(country)) &&
-    (!q || fold(`${r.name} ${r.osmName} ${r.ref} ${r.country}`).includes(q)));
-  el("known-list").innerHTML = list.map(rowHTML).join("") || `<p class="muted">Aucun itinéraire.</p>`;
+  const where = el("known-country").value;
+  const days = mode === "jours";
+  el("known-gauges").hidden = !days;
+  const html = days
+    ? randoRows(q, where)
+    : routes.filter((r) =>
+        (!where || r.country.split("/").includes(where)) &&
+        (!q || fold(`${r.name} ${r.osmName} ${r.ref} ${r.country}`).includes(q))).map(rowHTML).join("");
+  el("known-list").innerHTML = html || `<p class="muted">Aucun itinéraire.</p>`;
+}
+
+// Le second menu liste les massifs ou les pays, selon la vue.
+function fillWhere() {
+  const days = mode === "jours";
+  const names = days ? randos.map((r) => r.area) : routes.flatMap((r) => r.country.split("/"));
+  el("known-country").innerHTML = `<option value="">${days ? "Tous les massifs" : "Tous les pays"}</option>` +
+    [...new Set(names)].sort((a, b) => a.localeCompare(b, "fr")).map((c) => `<option>${esc(c)}</option>`).join("");
+}
+
+function setMode(next) {
+  mode = next;
+  for (const chip of el("known-mode").children) {
+    chip.classList.toggle("active", chip.dataset.value === mode);
+    chip.setAttribute("aria-pressed", String(chip.dataset.value === mode));
+  }
+  openRel = null;
+  fillWhere();
+  render();
 }
 
 async function readIndex() {
   try {
-    routes = (await getJSON(`${DIR}/index.json`)).routes;
+    const [long, short] = await Promise.all([getJSON(`${DIR}/index.json`), getJSON(`${DAYS}/index.json`)]);
+    routes = long.routes;
+    randos = short.routes;
   } catch {
     el("known-list").innerHTML = `<p class="muted">Liste indisponible hors connexion.</p>`;
     return;
   }
-  const countries = [...new Set(routes.flatMap((r) => r.country.split("/")))].sort((a, b) => a.localeCompare(b, "fr"));
-  el("known-country").innerHTML = `<option value="">Tous les pays</option>` +
-    countries.map((c) => `<option>${esc(c)}</option>`).join("");
-  render();
+  setMode(mode);
 }
 
 function load() {
@@ -113,9 +186,10 @@ function load() {
 async function onClick(e) {
   const row = e.target.closest(".known-row");
   if (!row) return;
+  const { stage, rando } = row.dataset;
   const route = routes.find((r) => r.rel === Number(row.dataset.rel));
-  const { stage } = row.dataset;
   try {
+    if (rando) return await openRando(randos.find((r) => r.rel === Number(rando)));
     if (stage === undefined && route.stages) {
       if (openRel !== route.rel) await geometry(route.rel);
       openRel = openRel === route.rel ? null : route.rel;
@@ -128,13 +202,20 @@ async function onClick(e) {
 }
 
 export function renderKnown() {
-  load();
+  // Rouvrir l'onglet retrie selon la carte.
+  load().then(() => routes && render());
 }
 
 export function initKnown() {
   el("known-list").addEventListener("click", onClick);
   el("known-search").addEventListener("input", () => routes && render());
   el("known-country").addEventListener("change", () => routes && render());
+  el("known-dist").addEventListener("input", () => routes && render());
+  el("known-gain").addEventListener("input", () => routes && render());
+  el("known-mode").addEventListener("click", (e) => {
+    const chip = e.target.closest(".chip");
+    if (chip && routes) setMode(chip.dataset.value);
+  });
   el("sheet-known").addEventListener("click", () => {
     switchTab("itineraires");
     // La liste d'abord : sans ses lignes, la page est trop courte pour défiler jusqu'à elle.

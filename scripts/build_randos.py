@@ -1,0 +1,193 @@
+#!/usr/bin/env python3
+"""Fabrique data/randos/ : les randos balisées d'un à deux jours, massif par massif.
+
+    python3 scripts/build_randos.py [--cache DOSSIER]
+
+Tracés : relations OpenStreetMap (ODbL). Distance et dénivelé sont calculés ici, sur les
+mêmes tuiles d'altitude que l'appli (Terrarium), pour que chaque rando ait les deux et se
+filtre. Ce qui est troué ou hors gabarit est écarté. HTTP par curl, sans dépendance.
+"""
+import argparse
+import datetime
+import json
+import math
+import pathlib
+import struct
+import subprocess
+import sys
+import zlib
+
+sys.dont_write_bytecode = True
+from build_itineraires import ROOT, chain, km, length, request, simplify  # noqa: E402
+
+LIST = ROOT / "scripts" / "massifs.json"
+OUT = ROOT / "data" / "randos"
+DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
+Z = 12
+HYST_M = 4            # même hystérésis que js/metrics.js
+KM_MIN, KM_MAX = 4, 40
+GAIN_MAX = 3000       # au-delà, ce n'est plus deux jours
+WHOLE = 0.92          # part du fil principal : en dessous, le tracé est troué
+SKIP_NAMES = ("variante", "liaison", "accès", "raccordement", "alternative", "variant")
+
+
+# ---------- Altitude ----------
+def png_rows(raw):
+    """PNG 8 bits RVB/RVBA non entrelacé → (lignes d'octets, octets par pixel)."""
+    pos, data, bpp, width = 8, b"", 3, 0
+    while pos < len(raw):
+        size, kind = struct.unpack(">I4s", raw[pos:pos + 8])
+        body = raw[pos + 8:pos + 8 + size]
+        if kind == b"IHDR":
+            width, _, depth, color = struct.unpack(">IIBB", body[:10])
+            assert depth == 8 and color in (2, 6) and body[12] == 0, "PNG inattendu"
+            bpp = 3 if color == 2 else 4
+        elif kind == b"IDAT":
+            data += body
+        pos += 12 + size
+    flat, stride = zlib.decompress(data), width * bpp
+    rows, prev = [], bytes(stride)
+    for y in range(len(flat) // (stride + 1)):
+        f, line = flat[y * (stride + 1)], bytearray(flat[y * (stride + 1) + 1:(y + 1) * (stride + 1)])
+        for i in range(stride):
+            a = line[i - bpp] if i >= bpp else 0
+            b, c = prev[i], prev[i - bpp] if i >= bpp else 0
+            if f == 1:
+                line[i] = (line[i] + a) & 255
+            elif f == 2:
+                line[i] = (line[i] + b) & 255
+            elif f == 3:
+                line[i] = (line[i] + (a + b) // 2) & 255
+            elif f == 4:
+                p = a + b - c
+                pa, pb, pc = abs(p - a), abs(p - b), abs(p - c)
+                line[i] = (line[i] + (a if pa <= pb and pa <= pc else b if pb <= pc else c)) & 255
+        rows.append(line)
+        prev = line
+    return rows, bpp
+
+
+class Terrain:
+    def __init__(self, cache):
+        self.cache, self.mem = cache / "dem", {}
+        self.cache.mkdir(parents=True, exist_ok=True)
+
+    def tile(self, x, y):
+        if (x, y) not in self.mem:
+            path = self.cache / f"{Z}-{x}-{y}.png"
+            if not path.exists():
+                res = subprocess.run(["curl", "-sf", "-m", "60", "--retry", "3", f"{DEM}/{Z}/{x}/{y}.png"],
+                                     capture_output=True)
+                if res.returncode:
+                    raise OSError(f"tuile {x}/{y}")
+                path.write_bytes(res.stdout)
+            rows, bpp = png_rows(path.read_bytes())
+            self.mem[(x, y)] = [[r[i] * 256 + r[i + 1] + r[i + 2] / 256 - 32768 for i in range(0, len(r), bpp)]
+                                for r in rows]
+        return self.mem[(x, y)]
+
+    def at(self, lat, lon):
+        """Altitude par interpolation entre les quatre pixels voisins."""
+        n = 2 ** Z * 256
+        s = math.sin(math.radians(lat))
+        px = (lon + 180) / 360 * n - 0.5
+        py = (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * n - 0.5
+        x0, y0 = int(px), int(py)
+
+        def v(x, y):
+            return self.tile(x // 256, y // 256)[y % 256][x % 256]
+
+        fx, fy = px - x0, py - y0
+        top = v(x0, y0) * (1 - fx) + v(x0 + 1, y0) * fx
+        low = v(x0, y0 + 1) * (1 - fx) + v(x0 + 1, y0 + 1) * fx
+        return top * (1 - fy) + low * fy
+
+
+def profile(terrain, line, step_km=0.05):
+    out = [terrain.at(*line[0])]
+    for a, b in zip(line, line[1:]):
+        n = max(1, int(km(a, b) / step_km))
+        out += [terrain.at(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(1, n + 1)]
+    return out
+
+
+def gain(eles):
+    total, ref = 0, eles[0]
+    for e in eles:
+        if e - ref > HYST_M:
+            total, ref = total + e - ref, e
+        elif ref - e > HYST_M:
+            ref = e
+    return round(total)
+
+
+# ---------- Tracés ----------
+def candidates(data, area):
+    for rel in data["elements"]:
+        tags = rel.get("tags", {})
+        name = tags.get("name:fr") or tags.get("name", "")
+        if rel["type"] != "relation" or not name or any(w in name.lower() for w in SKIP_NAMES):
+            continue
+        if any(m["type"] == "relation" for m in rel.get("members", [])):
+            continue  # itinéraire à étapes : c'est l'affaire de build_itineraires.py
+        ways = [[(g["lat"], g["lon"]) for g in m["geometry"] if g] for m in rel.get("members", [])
+                if m["type"] == "way" and m.get("geometry") and m.get("role", "") in ("", "forward", "backward", "main")]
+        ways = [w for w in ways if len(w) > 1]
+        if not ways:
+            continue
+        chains = chain(ways)
+        total, main = length(chains), length(chains[:1])
+        if not KM_MIN <= main <= KM_MAX or main < WHOLE * total:
+            continue
+        yield rel["id"], name, area, chains[0], main
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--cache", default=str(ROOT / ".cache-itineraires"))
+    args = ap.parse_args()
+    cache = pathlib.Path(args.cache)
+    cache.mkdir(parents=True, exist_ok=True)
+    OUT.mkdir(parents=True, exist_ok=True)
+    terrain = Terrain(cache)
+
+    index, seen, missing = [], set(), []
+    for massif in json.loads(LIST.read_text()):
+        slug, area, bbox = massif["id"], massif["name"], ",".join(map(str, massif["bbox"]))
+        path = cache / f"massif-{slug}.json"
+        if path.exists():
+            data = json.loads(path.read_text())
+        else:
+            data = request('relation["route"="hiking"]["name"]["network"!~"^(iwn|nwn)$"]["ref"!~"^(GR[ 0-9]|E[0-9])"]'
+                           f"({bbox});out geom;", 5)
+            if not data:
+                missing.append(area)
+                print(f"ÉCHEC  {area}", flush=True)
+                continue
+            path.write_text(json.dumps(data, ensure_ascii=False))
+        geo = {}
+        for rel, name, _, line, dist in candidates(data, area):
+            if rel in seen:
+                continue
+            try:
+                up = gain(profile(terrain, line))
+            except OSError as err:
+                print(f"       {err}", flush=True)
+                continue
+            if up > GAIN_MAX:
+                continue
+            seen.add(rel)
+            pts = [[round(a, 5), round(b, 5)] for a, b in simplify(line, 12)]
+            geo[str(rel)] = pts
+            index.append({"rel": rel, "name": name, "area": area, "file": slug, "km": round(dist, 1), "gain": up,
+                          "loop": km(line[0], line[-1]) < 0.3, "center": pts[len(pts) // 2]})
+        (OUT / f"{slug}.json").write_text(json.dumps(geo, separators=(",", ":")))
+        print(f"ok     {area}  {len(geo)} randos", flush=True)
+        # L'index s'écrit au fil de l'eau : un massif refusé ne fait pas perdre les autres.
+        (OUT / "index.json").write_text(json.dumps(
+            {"date": datetime.date.today().isoformat(), "routes": index}, ensure_ascii=False, separators=(",", ":")))
+    print(f"{len(index)} randos, massifs manquants : {', '.join(missing) or 'aucun'}")
+
+
+if __name__ == "__main__":
+    main()

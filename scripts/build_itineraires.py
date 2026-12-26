@@ -59,11 +59,27 @@ def by_parts(rel_id):
     return {"elements": elements}
 
 
-def overpass(rel_id, cache):
+def assembled(entry):
+    """Itinéraire sans relation propre : ses tronçons OSM, dans l'ordre donné par la liste."""
+    root = {"type": "relation", "id": entry["rel"], "tags": {"type": "superroute", "name": entry["name"]},
+            "members": [{"type": "relation", "ref": r, "role": ""} for r in entry["parts"]]}
+    elements = [root]
+    for part in entry["parts"]:
+        sub = request(f"relation({part});(._;rel(r););out geom;")
+        if not sub or not sub.get("elements"):
+            return None  # jamais d'itinéraire troué
+        elements += sub["elements"]
+    return {"elements": elements}
+
+
+def overpass(rel_id, cache, entry=None):
     path = cache / f"{rel_id}.json"
     if path.exists():
         return json.loads(path.read_text())
-    data = request(f"relation({rel_id});(._;rel(r);rel(r););out geom;", 4) or by_parts(rel_id)
+    if entry and "parts" in entry:
+        data = assembled(entry)
+    else:
+        data = request(f"relation({rel_id});(._;rel(r);rel(r););out geom;", 4) or by_parts(rel_id)
     if data:
         path.write_text(json.dumps(data, ensure_ascii=False))
     return data
@@ -191,7 +207,8 @@ def build(entry, data):
                 chains = chain(ways)
                 stages.append({
                     "rel": sub["id"],
-                    "name": t.get("name:fr") or t.get("name") or f"Étape {len(stages) + 1}",
+                    "name": t.get("name:fr") or t.get("name")
+                    or (f"{t['from']} → {t['to']}" if t.get("from") and t.get("to") else f"Étape {len(stages) + 1}"),
                     "km": round(length(chains), 1),
                     "segments": pack(chains, tol),
                     **({"side": True} if sub["id"] in side else {}),
@@ -235,7 +252,7 @@ def main():
     for entry in json.loads(LIST.read_text()):
         if args.force:
             (cache / f"{entry['rel']}.json").unlink(missing_ok=True)
-        data = overpass(entry["rel"], cache)
+        data = overpass(entry["rel"], cache, entry)
         built = data and build(entry, data)
         if not built:
             failed.append(entry)
