@@ -431,24 +431,23 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 .known-count { color: var(--text-soft); font-size: var(--fs-sm); font-weight: 600; }
 .range2-head { display: flex; justify-content: space-between; align-items: baseline; font-size: var(--fs-base); font-weight: 600; color: var(--text-soft); }
 .range2-head b { color: var(--text); font-size: var(--fs-md); font-variant-numeric: tabular-nums; }
-.range2-bars { display: flex; align-items: flex-end; gap: 2px; height: 24px; margin: var(--sp-2) 9px 0; }
+.range2-bars { display: flex; align-items: flex-end; gap: 2px; height: 24px; margin: var(--sp-2) 12px 0; }
 .range2-bars i { flex: 1; border-radius: var(--radius-full); background: var(--fill); transition: background var(--dur-1) var(--ease), height var(--dur-2) var(--ease); }
 .range2-bars i.on { background: var(--text-soft); }
 /* Deux curseurs superposés : seules les poignées reçoivent le doigt. */
 .range2-track { position: relative; height: 40px; margin-top: -16px; }
 .range2-track::before, .range2-track > i { content: ""; position: absolute; top: 19px; height: 2px; border-radius: var(--radius-full); }
-.range2-track::before { left: 9px; right: 9px; background: var(--surface-4); }
-.range2-track > i { left: calc(9px + (100% - 18px) * var(--fa, 0)); width: calc((100% - 18px) * (var(--fb, 1) - var(--fa, 0))); background: var(--accent); }
+.range2-track::before { left: 12px; right: 12px; background: var(--surface-4); }
+.range2-track > i { left: calc(12px + (100% - 24px) * var(--fa, 0)); width: calc((100% - 24px) * (var(--fb, 1) - var(--fa, 0))); background: var(--accent); }
 .range2-track input[type=range] { position: absolute; inset: 0; width: 100%; height: 40px; margin: 0; padding: 0; background: none; appearance: none; -webkit-appearance: none; pointer-events: none; }
 .range2-track input[type=range]::-webkit-slider-runnable-track { height: 40px; background: none; }
 .range2-track input[type=range]::-moz-range-track { background: none; }
-.range2-track input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; margin-top: 11px; border: 0; border-radius: 50%; background: var(--accent); box-shadow: var(--elev-2); cursor: grab; pointer-events: auto; transform: none; }
-.range2-track input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border: 0; border-radius: 50%; background: var(--accent); box-shadow: var(--elev-2); cursor: grab; pointer-events: auto; }
-.range2-track input[type=range]:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--accent); outline-offset: 3px; }
-/* Au doigt, la poignée reste fine à voir mais plus large à saisir. */
-@media (pointer: coarse) {
-  .range2-track input[type=range]::-webkit-slider-thumb { width: 26px; height: 26px; margin-top: 7px; border: 4px solid transparent; background-clip: padding-box; box-shadow: none; }
-}
+/* Poignée : une petite barre verticale aux angles à peine arrondis. La zone saisissable
+   (24 × 32) est plus large que la barre ; le masque garde la couleur du thème. */
+.range2-track input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 32px; margin-top: 4px; border: 0; border-radius: 0; background: var(--accent); box-shadow: none; transform: none; cursor: grab; pointer-events: auto; -webkit-mask: var(--range2-grip) center / 6px 20px no-repeat; mask: var(--range2-grip) center / 6px 20px no-repeat; }
+.range2-track input[type=range]::-moz-range-thumb { width: 24px; height: 32px; border: 0; border-radius: 0; background: var(--accent); cursor: grab; pointer-events: auto; mask: var(--range2-grip) center / 6px 20px no-repeat; }
+.range2-track input[type=range]:focus-visible::-webkit-slider-thumb { background: var(--text-soft); }
+.range2 { --range2-grip: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='6' height='20'%3E%3Crect width='6' height='20' rx='2'/%3E%3C/svg%3E"); }
 .known-row.known-rando { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--sp-3); align-items: center; }
 .known-rando > span, .known-rando > small { grid-column: 1; }
 .known-rando > b, .known-rando > em { grid-column: 2; justify-self: end; font-style: normal; font-variant-numeric: tabular-nums; white-space: nowrap; }
