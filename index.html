@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=917" />
-  <link rel="stylesheet" href="css/ui.css?v=919" />
+  <link rel="stylesheet" href="css/ui.css?v=920" />
   <script type="importmap">
     {
       "imports": {
@@ -65,12 +65,12 @@
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=915",
         "./js/vigie.js": "./js/vigie.js?v=902",
-        "./js/ui.js": "./js/ui.js?v=919",
+        "./js/ui.js": "./js/ui.js?v=920",
         "./js/offline.js": "./js/offline.js?v=909",
         "./js/packdialog.js": "./js/packdialog.js?v=909",
         "./js/zoneselect.js": "./js/zoneselect.js?v=909",
         "./js/explorer.js": "./js/explorer.js?v=914",
-        "./js/known.js": "./js/known.js?v=919",
+        "./js/known.js": "./js/known.js?v=920",
         "./js/fiche3d.js": "./js/fiche3d.js?v=913",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=902",
@@ -481,10 +481,11 @@
         <h3>Itinéraires connus</h3>
         <div class="known-mode filter-group" id="known-mode"><button class="chip active" type="button" aria-pressed="true" data-value="jours">1–2 jours</button><button class="chip" type="button" aria-pressed="false" data-value="longs">Longue distance</button></div>
         <div class="known-tools">
-          <input id="known-search" type="search" placeholder="Nom" aria-label="Chercher un itinéraire connu" />
+          <div class="known-search"><svg class="ic-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg><input id="known-search" type="search" placeholder="Rechercher" aria-label="Chercher un itinéraire connu" /></div>
           <select id="known-country" aria-label="Pays"><option value="">Tous les pays</option></select>
         </div>
         <div id="known-gauges" class="known-gauges">
+          <div class="known-card">
           <div class="range2" id="known-dist">
             <div class="range2-head"><span>Distance</span><b></b></div>
             <div class="range2-bars" aria-hidden="true"></div>
@@ -502,6 +503,7 @@
               <input type="range" min="0" max="2500" step="50" value="0" aria-label="Dénivelé minimum" />
               <input type="range" min="0" max="2500" step="50" value="2500" aria-label="Dénivelé maximum" />
             </div>
+          </div>
           </div>
           <small id="known-count" class="known-count"></small>
         </div>
@@ -994,6 +996,6 @@
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=919"></script>
+  <script type="module" src="js/main.js?v=920"></script>
 </body>
 </html>

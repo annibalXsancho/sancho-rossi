@@ -108,7 +108,7 @@ function rowHTML(r) {
   return `<button type="button" class="known-row" data-rel="${r.rel}"${r.stages ? ` aria-expanded="${open}"` : ""}><span>${esc(r.name)}</span><small>${esc(meta)}</small></button>${stages}`;
 }
 
-const BINS = 28;
+const BINS = 36;
 const num = (v) => v.toLocaleString("fr-FR");
 
 // Jauge double : une borne posée au bout de sa course ne filtre plus. Au-dessus, la
@@ -175,7 +175,7 @@ function render() {
 function fillWhere() {
   const days = mode === "jours";
   const names = days ? randos.map((r) => r.area) : routes.flatMap((r) => r.country.split("/"));
-  el("known-country").innerHTML = `<option value="">${days ? "Tous les massifs" : "Tous les pays"}</option>` +
+  el("known-country").innerHTML = `<option value="">${days ? "Massifs" : "Pays"}</option>` +
     [...new Set(names)].sort((a, b) => a.localeCompare(b, "fr")).map((c) => `<option>${esc(c)}</option>`).join("");
 }
 
