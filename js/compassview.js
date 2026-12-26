@@ -5,6 +5,7 @@ import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { savePos, shareSosPosition, fmtAge } from "./security.js";
 import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 import { toast } from "./toast.js";
+import { tick } from "./haptic.js";
 
 const CARDINALS_FR = ["N", "NE", "E", "SE", "S", "SO", "O", "NO"];
 export const cardinalFr = (deg) => CARDINALS_FR[Math.round((((deg % 360) + 360) % 360) / 45) % 8];
@@ -114,7 +115,7 @@ export function bindCompass(btn, { tap, orientation } = {}) {
   });
   btn.addEventListener("pointercancel", cancel);
   btn.addEventListener("contextmenu", (e) => { e.preventDefault(); if (!held) open(); });
-  btn.addEventListener("click", () => { if (!held) tap?.(); });
+  btn.addEventListener("click", () => { if (!held) { tick(); tap?.(); } });
 }
 
 export function initCompassView() {

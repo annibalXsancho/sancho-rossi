@@ -1,4 +1,5 @@
 // Sancho Rossi — coquille UI : thème, navigation par onglets, réglages
+import { tick } from "./haptic.js";
 import { renderKnown } from "./known.js";
 import { esc } from "./escape.js";
 import { state } from "./state.js";
@@ -216,7 +217,7 @@ export function initUi() {
   themeSelect.addEventListener("change", () => applyTheme(themeSelect.value));
 
   document.querySelectorAll(".tab-nav-btn").forEach((b) =>
-    b.addEventListener("click", () => switchTab(b.dataset.view))
+    b.addEventListener("click", () => { tick(); switchTab(b.dataset.view); })
   );
   document.getElementById("go-home").addEventListener("click", () => switchTab("carte"));
   document.querySelectorAll("[data-open-settings]").forEach((b) =>

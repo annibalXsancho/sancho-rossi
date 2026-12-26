@@ -12,6 +12,7 @@ import { switchTab } from "./ui.js";
 import { selectTrail } from "./trails.js";
 import { putCatalogTrails } from "./storage.js";
 import { toast } from "./toast.js";
+import { tick } from "./haptic.js";
 import { createGeoSuggest } from "./geosearch.js";
 import { parseRelation, isQualityRoute } from "./catalog.js";
 import { overpassFetch } from "./api.js";
@@ -311,7 +312,10 @@ export function initKnown() {
   el("known-list").addEventListener("click", onClick);
   el("known-search").addEventListener("input", () => routes && render());
   el("known-country").addEventListener("change", () => routes && render());
-  el("known-gauges").addEventListener("input", () => routes && render());
+  el("known-gauges").addEventListener("input", () => {
+    tick(); // un cran de la jauge
+    if (routes) render();
+  });
   el("known-mode").addEventListener("click", (e) => {
     const chip = e.target.closest(".chip");
     if (chip && routes) setMode(chip.dataset.value);
