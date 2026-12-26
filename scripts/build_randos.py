@@ -126,7 +126,7 @@ def candidates(data, area):
     for rel in data["elements"]:
         tags = rel.get("tags", {})
         name = tags.get("name:fr") or tags.get("name", "")
-        if rel["type"] != "relation" or not name or any(w in name.lower() for w in SKIP_NAMES):
+        if rel["type"] != "relation" or not name or "_" in name or any(w in name.lower() for w in SKIP_NAMES):
             continue
         if any(m["type"] == "relation" for m in rel.get("members", [])):
             continue  # itinéraire à étapes : c'est l'affaire de build_itineraires.py

@@ -20,7 +20,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="css/style.css?v=917" />
-  <link rel="stylesheet" href="css/ui.css?v=918" />
+  <link rel="stylesheet" href="css/ui.css?v=919" />
   <script type="importmap">
     {
       "imports": {
@@ -65,12 +65,12 @@
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=915",
         "./js/vigie.js": "./js/vigie.js?v=902",
-        "./js/ui.js": "./js/ui.js?v=918",
+        "./js/ui.js": "./js/ui.js?v=919",
         "./js/offline.js": "./js/offline.js?v=909",
         "./js/packdialog.js": "./js/packdialog.js?v=909",
         "./js/zoneselect.js": "./js/zoneselect.js?v=909",
         "./js/explorer.js": "./js/explorer.js?v=914",
-        "./js/known.js": "./js/known.js?v=918",
+        "./js/known.js": "./js/known.js?v=919",
         "./js/fiche3d.js": "./js/fiche3d.js?v=913",
         "./js/syncmerge.js": "./js/syncmerge.js?v=700",
         "./js/sync.js": "./js/sync.js?v=902",
@@ -485,9 +485,25 @@
           <select id="known-country" aria-label="Pays"><option value="">Tous les pays</option></select>
         </div>
         <div id="known-gauges" class="known-gauges">
-          <label class="filter-row"><span>Distance<b id="known-dist-value"></b></span><input id="known-dist" type="range" min="5" max="40" step="1" value="40" /></label>
-          <label class="filter-row"><span>Dénivelé<b id="known-gain-value"></b></span><input id="known-gain" type="range" min="100" max="2000" step="100" value="2000" /></label>
-          <small id="known-count" class="muted"></small>
+          <div class="range2" id="known-dist">
+            <div class="range2-head"><span>Distance</span><b></b></div>
+            <div class="range2-bars" aria-hidden="true"></div>
+            <div class="range2-track">
+              <i></i>
+              <input type="range" min="4" max="40" step="1" value="4" aria-label="Distance minimum" />
+              <input type="range" min="4" max="40" step="1" value="40" aria-label="Distance maximum" />
+            </div>
+          </div>
+          <div class="range2" id="known-gain">
+            <div class="range2-head"><span>Dénivelé</span><b></b></div>
+            <div class="range2-bars" aria-hidden="true"></div>
+            <div class="range2-track">
+              <i></i>
+              <input type="range" min="0" max="2500" step="50" value="0" aria-label="Dénivelé minimum" />
+              <input type="range" min="0" max="2500" step="50" value="2500" aria-label="Dénivelé maximum" />
+            </div>
+          </div>
+          <small id="known-count" class="known-count"></small>
         </div>
         <div id="known-list" class="known-list"></div>
         <a class="known-credit" href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© les contributeurs d'OpenStreetMap, ODbL</a>
@@ -978,6 +994,6 @@
   </section>
 
   <script src="https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.js"></script>
-  <script type="module" src="js/main.js?v=918"></script>
+  <script type="module" src="js/main.js?v=919"></script>
 </body>
 </html>
