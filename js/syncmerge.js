@@ -115,3 +115,73 @@ export function conflictCopy(t) {
 
 // Vrai si la suppression `deleted[id]` l'emporte sur la dernière modification du tracé.
 export const isDeleted = (t, deleted) => t.id in deleted && deleted[t.id] >= (t.updatedAt || 0);
+
+// ---------- Photos, plans et traces : un fichier chacun (files.js) ----------
+const enc = encodeURIComponent;
+export const photoPath = (id) => `photos/${id}.jpg`;
+export const planPath = (trailId, id) => `plans/${enc(trailId)}/${id}.jpg`;
+export const shotPath = (oid, id) => `outings/${enc(oid)}/${id}.jpg`;
+export const trackPath = (oid) => `outings/${enc(oid)}/track.gpx`;
+
+// Ce que désigne un chemin, ou null : le coffre peut contenir autre chose.
+export function parsePath(path) {
+  const [, id] = path.match(/^photos\/([a-z0-9]+)\.jpg$/) || [];
+  if (id) return { kind: "photo", id };
+  const [, dir, owner, name, ext] = path.match(/^(plans|outings)\/([^/]+)\/([a-z0-9-]+)\.(jpg|gpx)$/) || [];
+  if (!dir) return null;
+  try {
+    const of = decodeURIComponent(owner);
+    if (dir === "plans") return ext === "jpg" ? { kind: "plan", trailId: of, id: name } : null;
+    if (ext === "jpg") return { kind: "shot", oid: of, id: name };
+    return name === "track" ? { kind: "track", oid: of } : null;
+  } catch {
+    return null;
+  }
+}
+
+// Une trace ne fait que s'allonger. `n` : points ici ; `mark` : { n, sha } au dernier échange.
+// « Recevoir » fusionne point par point ; ce qu'on a en plus repart à l'échange suivant.
+export function trackMove(n, sha, mark) {
+  if (!sha) return n ? "send" : null;
+  if (!mark || mark.sha !== sha || n < mark.n) return "receive";
+  return n > mark.n ? "send" : null;
+}
+
+// Ce qu'il faut échanger. `here` : Map chemin → nombre de points (1 pour une image) ; `there` :
+// Map chemin → { sha }. Une image ne change jamais : absente d'un côté, elle y est copiée.
+// Rien ne disparaît sans suppression explicite, de l'élément (`deleted`) ou de sa sortie
+// (`gone`, si elle n'est plus dans `outings`). `skip` : sortie en cours d'enregistrement.
+export function planFiles(here, there, { marks = new Map(), deleted = {}, outings = new Set(), gone = {}, skip = null } = {}) {
+  const out = { send: [], receive: [], dropHere: [], dropThere: [] };
+  for (const path of new Set([...here.keys(), ...there.keys()])) {
+    const at = parsePath(path);
+    if (!at) continue;
+    const n = here.get(path) || 0, sha = there.get(path)?.sha;
+    const orphan = !!at.oid && !outings.has(at.oid);
+    if (path in deleted || (orphan && at.oid in gone)) {
+      if (n) out.dropHere.push(path);
+      if (sha) out.dropThere.push(path);
+      continue;
+    }
+    if (orphan || (at.oid && at.oid === skip)) continue; // sortie inconnue : ni perdue, ni montrée
+    const move = at.kind === "track" ? trackMove(n, sha, marks.get(path)) : !sha ? "send" : n ? null : "receive";
+    // Les traces d'abord : légères, et nulle part ailleurs.
+    if (move) out[move][at.kind === "track" ? "unshift" : "push"](path);
+  }
+  return out;
+}
+
+// Nom d'une image restaurée. Supprimée auparavant, elle en change : la suppression vaut pour
+// l'ancien. Le même à chaque restauration, pour ne pas la dédoubler.
+export function restoredPath(path, deleted) {
+  const { kind, id, trailId, oid } = parsePath(path);
+  if (kind === "track") return path;
+  // `i` : deux suppressions successives ne peuvent pas ramener au même nom.
+  for (let i = 0; path in deleted; i++) {
+    const mark = Math.round(deleted[path] + i).toString(36).slice(-4);
+    if (kind === "photo") path = photoPath(id.slice(0, -4) + mark);
+    else if (kind === "plan") path = planPath(trailId, id.slice(0, -4) + mark);
+    else path = shotPath(oid, `${id.split("-").slice(0, 2).join("-")}-${mark}`);
+  }
+  return path;
+}

@@ -1,5 +1,5 @@
 import { test, eq, ok, near } from "./harness.js";
-import { readExif, noGpsReason } from "../js/exif.js";
+import { readExif, noGpsReason, writeExif, withExif } from "../js/exif.js";
 
 // JPEG minimal avec un bloc EXIF : IFD0 → pointeur GPS → latitude et longitude.
 function jpeg({ le = true, latRef = "N", lonRef = "E", lat = [45, 55, 2532], lon = [6, 52, 990], gps = true } = {}) {
@@ -38,4 +38,34 @@ test("EXIF : pas de position, et pourquoi", () => {
   eq(readExif(jpeg({ lat: [0, 0, 0], lon: [0, 0, 0] })).gps, null);
   eq(readExif(jpeg().slice(0, 40)).gps, null); // tronqué : aucune erreur levée
   eq(readExif(new ArrayBuffer(0)).jpeg, false);
+});
+
+const pixels = [0xff, 0xda, ...Array(30).fill(7), 0xff, 0xd9];
+const jfif = [0xff, 0xe0, 0, 16, 0x4a, 0x46, 0x49, 0x46, 0, 1, 1, 0, 0, 72, 0, 72, 0, 0];
+const file = (...parts) => new Blob([Uint8Array.from([0xff, 0xd8, ...parts.flat()])]);
+const read = async (blob) => readExif(await blob.arrayBuffer());
+
+test("EXIF : une image sauvegardée garde position, altitude, date et nom", async () => {
+  for (const gps of [{ lat: 46.0072113, lon: 8.3326498, alt: 1312 }, { lat: -0.0000004, lon: -179.9999999, alt: -12 }, { lat: 45, lon: 6, alt: null }]) {
+    const out = await read(await withExif(file(jfif, pixels), { gps, date: "2026-08-12T14:05", name: "Refuge de l’Étendard" }));
+    near(out.gps.lat, gps.lat, 1e-9);
+    near(out.gps.lon, gps.lon, 1e-9);
+    eq([out.gps.alt, out.date, out.name], [gps.alt, "2026-08-12T14:05", "Refuge de l’Étendard"]);
+  }
+  const plan = await read(await withExif(file(jfif, pixels), { name: "A" }));
+  eq([plan.gps, plan.date, plan.name], [null, null, "A"]);
+});
+
+test("EXIF : les pixels ne bougent pas, un ancien bloc est remplacé", async () => {
+  const info = { gps: { lat: 46, lon: 8, alt: null }, date: null };
+  const safari = [...writeExif({ name: "bloc du navigateur" })];
+  for (const blob of [file(pixels), file(jfif, pixels), file(jfif, safari, pixels)]) {
+    const once = await withExif(blob, info), twice = await withExif(once, info);
+    eq((await read(once)).name, null);
+    eq(once.size, twice.size);
+    const bytes = [...new Uint8Array(await once.arrayBuffer())];
+    eq(bytes.slice(-pixels.length), pixels);
+    eq(bytes.length, 2 + (blob.size > pixels.length + 2 ? jfif.length : 0) + writeExif(info).length + pixels.length);
+  }
+  eq((await withExif(new Blob(["png"]), info)).size, 3); // pas un JPEG : inchangé
 });

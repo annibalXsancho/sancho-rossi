@@ -1,5 +1,5 @@
-// Sancho Rossi — ce qui reste SUR L'APPAREIL : trace parcourue et photos de sortie. Base
-// IndexedDB à part, que la synchronisation ne lit jamais (seul `outings` part au coffre).
+// Sancho Rossi — trace parcourue et photos de sortie : base IndexedDB à part, trop lourde pour le
+// fichier des sorties. Le coffre et la sauvegarde les prennent un par un (files.js).
 let dbPromise = null;
 
 function openDb() {
@@ -33,8 +33,13 @@ const ofOuting = (oid) => IDBKeyRange.bound([oid], [oid, []]);
 
 // Une écriture par point : un arrêt brutal ne perd que le dernier.
 export const putPoint = (p) => run("points", "readwrite", (s) => s.put(p));
+export const putPoints = (list) => run("points", "readwrite", (s) => { for (const p of list) s.put(p); });
+export const countPoints = (oid) => run("points", "readonly", (s) => s.count(ofOuting(oid)));
+export const delPoints = (oid) => run("points", "readwrite", (s) => s.delete(ofOuting(oid)));
 export const loadPoints = (oid) => run("points", "readonly", (s) => s.getAll(ofOuting(oid)));
 export const putPhoto = (p) => run("photos", "readwrite", (s) => s.put(p));
+export const getPhoto = (oid, id) => run("photos", "readonly", (s) => s.get([oid, id]));
+export const photoKeys = () => run("photos", "readonly", (s) => s.getAllKeys());
 export const loadPhotos = (oid) => run("photos", "readonly", (s) => s.getAll(ofOuting(oid)));
 export const delPhoto = (oid, id) => run("photos", "readwrite", (s) => s.delete([oid, id]));
 

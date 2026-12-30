@@ -60,3 +60,13 @@ ${segXml}
   </trk>
 </gpx>`;
 }
+
+// Relit une trace écrite par buildRecordedGPX : mêmes points, mêmes tronçons (`g: 1` en tête).
+export function readRecordedGPX(xml) {
+  return [...xml.matchAll(/<trkseg>([\s\S]*?)<\/trkseg>/g)].flatMap(([, seg]) =>
+    [...seg.matchAll(/<trkpt lat="([^"]+)" lon="([^"]+)">(?:<ele>([^<]*)<\/ele>)?<time>([^<]*)<\/time>/g)]
+      .map(([, lat, lon, ele, time], i) => ({
+        t: Date.parse(time), lat: +lat, lon: +lon, ele: ele == null ? null : +ele, acc: null, g: i ? 0 : 1,
+      })))
+    .filter((p) => Number.isFinite(p.t) && Number.isFinite(p.lat) && Number.isFinite(p.lon));
+}

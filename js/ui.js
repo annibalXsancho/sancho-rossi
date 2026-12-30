@@ -7,16 +7,17 @@ import { map, layersConfig, applyLayer, addMarker, markers, promptGeolocation, t
 import { renderAll, renderFavCount } from "./trails.js";
 import { closeDetail } from "./detail.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
-import { renderSafety, saveContacts } from "./security.js";
+import { renderSafety } from "./security.js";
 import { loadWikiPhotos } from "./photos.js";
-import { saveTraces, putMeta, clearAll } from "./storage.js";
+import { putMeta, clearAll } from "./storage.js";
 import { listPacks, deletePack, deleteAllPacks, storageEstimate, listPending, delPending, resumeZonePack, resumePack, packWarning } from "./offline.js";
 import { toast } from "./toast.js";
-import { initSync, renderSyncStatus, scheduleSync } from "./sync.js";
+import { initSync, renderSyncStatus, scheduleSync, getSyncConfig } from "./sync.js";
 import { renderOutingsBlock } from "./outings.js";
 import { clearRecords } from "./recstore.js";
 import { closeBilan, renderPastOutings } from "./bilan.js";
 import { forgetSession } from "./session.js";
+import { localDay } from "./sortie.js";
 
 // Surface approximative d'une bbox, en km² (équirectangulaire — largement suffisant pour
 // une étiquette de pack de zone).
@@ -246,51 +247,55 @@ export function initUi() {
     loadWikiPhotos();
   });
 
-  document.getElementById("btn-export-data").addEventListener("click", () => {
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      favorites: [...state.favorites],
-      notes: state.notes,
-      gpx: state.imported,
-      contacts: state.contacts,
-    };
-    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = "sancho-rossi-backup.json";
-    a.click();
-    URL.revokeObjectURL(a.href);
-  });
+  // Sauvegarde et restauration : le bouton dit où l'on en est.
+  const withSteps = async (btn, job) => {
+    const label = btn.textContent;
+    btn.disabled = true;
+    try {
+      await job((done, total) => { btn.textContent = `${done} sur ${total}`; });
+    } finally {
+      btn.disabled = false;
+      btn.textContent = label;
+    }
+  };
+
+  const exportBtn = document.getElementById("btn-export-data");
+  exportBtn.addEventListener("click", () => withSteps(exportBtn, async (onStep) => {
+    try {
+      const { backup } = await import("./archive.js");
+      const { blob, failed } = await backup(onStep);
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = `sancho-rossi-${localDay()}.zip`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000); // le temps d'écrire un gros fichier
+      if (failed) toast(`Sauvegarde faite, sauf ${failed} fichier${failed > 1 ? "s" : ""} illisible${failed > 1 ? "s" : ""}.`, { type: "error" });
+    } catch (err) {
+      toast(`Sauvegarde impossible : ${err.message}`, { type: "error" });
+    }
+  }));
 
   const dataInput = document.getElementById("data-file-input");
-  document.getElementById("btn-import-data").addEventListener("click", () => dataInput.click());
-  dataInput.addEventListener("change", async () => {
+  const importBtn = document.getElementById("btn-import-data");
+  importBtn.addEventListener("click", () => dataInput.click());
+  dataInput.addEventListener("change", () => withSteps(importBtn, async (onStep) => {
     try {
-      const payload = JSON.parse(await dataInput.files[0].text());
-      (payload.favorites || []).forEach((id) => state.favorites.add(id));
-      Object.assign(state.notes, payload.notes || {});
-      const known = new Set(state.imported.map((t) => t.id));
-      (payload.gpx || []).forEach((t) => {
-        // Horodaté à la restauration : prime sur une suppression antérieure déjà synchronisée.
-        if (!known.has(t.id)) { t.updatedAt = Date.now(); state.imported.push(t); addMarker(t); }
-      });
-      const knownContacts = new Set(state.contacts.map((c) => c.id));
-      (payload.contacts || []).forEach((c) => { if (!knownContacts.has(c.id)) state.contacts.push(c); });
-      localStorage.setItem("sr-favorites", JSON.stringify([...state.favorites]));
-      localStorage.setItem("sr-notes", JSON.stringify(state.notes));
-      saveContacts();
-      renderAll();
-      renderFavCount();
-      await saveTraces(state.imported);
-      toast("Données restaurées.", { type: "success" });
+      const { restore } = await import("./archive.js");
+      const { failed, paths, trails } = await restore(dataInput.files[0], onStep);
+      trails.forEach(addMarker);
+      refreshAll();
+      window.dispatchEvent(new CustomEvent("sr-files-changed", { detail: paths }));
+      scheduleSync();
+      toast(failed ? `Données restaurées, sauf ${failed} fichier${failed > 1 ? "s" : ""}.` : "Données restaurées.", { type: failed ? "error" : "success" });
     } catch (err) {
-      toast(`Fichier invalide : ${err.message}`, { type: "error" });
+      toast(`Restauration impossible : ${err.name === "QuotaExceededError" ? "stockage plein" : err.message}`, { type: "error" });
     }
     dataInput.value = "";
-  });
+  }));
 
   document.getElementById("btn-reset-data").addEventListener("click", async () => {
-    if (!confirm("Effacer favoris, notes, randos enregistrées, GPX importés, contacts et caches ? Cette action est définitive.")) return;
+    if (!confirm(`Effacer de cet appareil les itinéraires, sorties, traces, photos, plans, notes, contacts et cartes hors-ligne ? ${
+      getSyncConfig().configured ? "Le coffre GitHub n'est pas effacé : son contenu reviendra à la prochaine synchro." : "Cette action est définitive."}`)) return;
     ["sr-favorites", "sr-notes", "sr-gpx", "sr-photos", "sr-baselayer", "sr-elev", "sr-contacts", "sr-lastpos", "sr-theme", "sr-map"]
       .forEach((k) => localStorage.removeItem(k));
     forgetSession();
@@ -311,9 +316,13 @@ export function initUi() {
       markers.delete(id);
     }
     state.imported.forEach(addMarker);
-    renderAll();
-    renderFavCount();
-    renderOutingsBlock();
-    renderPastOutings();
+    refreshAll();
   });
+}
+
+function refreshAll() {
+  renderAll();
+  renderFavCount();
+  renderOutingsBlock();
+  renderPastOutings();
 }

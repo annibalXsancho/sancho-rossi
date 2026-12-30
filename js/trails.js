@@ -11,6 +11,7 @@ import { toast } from "./toast.js";
 import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { touchPrefs, tombstoneTrace } from "./sync.js";
+import { dropPlans } from "./media.js";
 import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
 import { emptyState, icon } from "./icons.js";
 import { buildGPX } from "./gpx.js";
@@ -372,6 +373,7 @@ export function deleteImported(id) {
   state.imported = state.imported.filter((t) => t.id !== id);
   saveTraces(state.imported);
   tombstoneTrace(id);
+  dropPlans(id).catch((err) => console.warn("Plans non supprimés :", err));
   markers.get(id)?.remove();
   markers.delete(id);
   state.favorites.delete(id);

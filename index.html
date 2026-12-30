@@ -19,7 +19,7 @@
   <style>@import url("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css") layer(vendor); @layer vendor, legacy, ui;</style>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=927" />
+  <link rel="stylesheet" href="css/style.css?v=929" />
   <link rel="stylesheet" href="css/ui.css?v=925" />
   <script type="importmap">
     {
@@ -27,7 +27,7 @@
         "./js/escape.js": "./js/escape.js?v=700",
         "./js/geo.js": "./js/geo.js?v=700",
         "./js/state.js": "./js/state.js?v=909",
-        "./js/storage.js": "./js/storage.js?v=909",
+        "./js/storage.js": "./js/storage.js?v=929",
         "./js/net.js": "./js/net.js?v=501",
         "./js/toast.js": "./js/toast.js?v=502",
         "./js/api.js": "./js/api.js?v=917",
@@ -39,8 +39,8 @@
         "./js/basemap.js": "./js/basemap.js?v=913",
         "./js/compass.js": "./js/compass.js?v=902",
         "./js/filters.js": "./js/filters.js?v=909",
-        "./js/trails.js": "./js/trails.js?v=909",
-        "./js/gpx.js": "./js/gpx.js?v=900",
+        "./js/trails.js": "./js/trails.js?v=929",
+        "./js/gpx.js": "./js/gpx.js?v=929",
         "./js/sharecodec.js": "./js/sharecodec.js?v=909",
         "./js/detail.js": "./js/detail.js?v=927",
         "./js/share.js": "./js/share.js?v=909",
@@ -65,7 +65,7 @@
         "./js/astro.js": "./js/astro.js?v=575",
         "./js/conditions.js": "./js/conditions.js?v=915",
         "./js/vigie.js": "./js/vigie.js?v=902",
-        "./js/ui.js": "./js/ui.js?v=928",
+        "./js/ui.js": "./js/ui.js?v=929",
         "./js/offline.js": "./js/offline.js?v=909",
         "./js/packdialog.js": "./js/packdialog.js?v=909",
         "./js/zoneselect.js": "./js/zoneselect.js?v=909",
@@ -73,8 +73,8 @@
         "./js/haptic.js": "./js/haptic.js?v=928",
         "./js/known.js": "./js/known.js?v=928",
         "./js/fiche3d.js": "./js/fiche3d.js?v=913",
-        "./js/syncmerge.js": "./js/syncmerge.js?v=700",
-        "./js/sync.js": "./js/sync.js?v=902",
+        "./js/syncmerge.js": "./js/syncmerge.js?v=929",
+        "./js/sync.js": "./js/sync.js?v=929",
         "./js/outings.js": "./js/outings.js?v=915",
         "./js/importgpx.js": "./js/importgpx.js?v=909",
         "./js/dem.js": "./js/dem.js?v=909",
@@ -86,18 +86,22 @@
         "./js/icons.js": "./js/icons.js?v=916",
         "./js/sortie.js": "./js/sortie.js?v=900",
         "./js/recorder.js": "./js/recorder.js?v=900",
-        "./js/recstore.js": "./js/recstore.js?v=900",
+        "./js/recstore.js": "./js/recstore.js?v=929",
         "./js/rectrace.js": "./js/rectrace.js?v=900",
-        "./js/bilan.js": "./js/bilan.js?v=913",
+        "./js/bilan.js": "./js/bilan.js?v=929",
         "./js/planmarch.js": "./js/planmarch.js?v=902",
         "./js/session.js": "./js/session.js?v=914",
         "./js/compassview.js": "./js/compassview.js?v=928",
         "./js/overlay.js": "./js/overlay.js?v=909",
         "./js/emergency.js": "./js/emergency.js?v=900",
         "./js/stopboard.js": "./js/stopboard.js?v=900",
-        "./js/exif.js": "./js/exif.js?v=902",
-        "./js/media.js": "./js/media.js?v=902",
-        "./js/viewer.js": "./js/viewer.js?v=900"
+        "./js/exif.js": "./js/exif.js?v=929",
+        "./js/media.js": "./js/media.js?v=929",
+        "./js/viewer.js": "./js/viewer.js?v=900",
+        "./js/files.js": "./js/files.js?v=929",
+        "./js/syncfiles.js": "./js/syncfiles.js?v=929",
+        "./js/archive.js": "./js/archive.js?v=929",
+        "./js/zip.js": "./js/zip.js?v=929"
       }
     }
   </script>
@@ -640,11 +644,11 @@
       <div class="settings-group">
         <h3>Mes données</h3>
         <div class="settings-row">
-          Favoris, notes, contacts et tracés GPX importés
+          Itinéraires, sorties, traces, photos, plans, notes et contacts
           <span>
             <button class="btn" id="btn-export-data">Exporter</button>
             <button class="btn" id="btn-import-data">Importer</button>
-            <input id="data-file-input" type="file" accept=".json" hidden />
+            <input id="data-file-input" type="file" accept=".zip,.json,application/zip,application/json" hidden />
           </span>
         </div>
         <div class="settings-row">
@@ -665,6 +669,9 @@
         </div>
         <div class="settings-row">
           <span id="sync-status" class="muted">Non configuré.</span>
+        </div>
+        <div class="settings-row">
+          <span id="sync-files" class="muted"></span>
         </div>
         <div class="settings-row">
           <span id="sync-last" class="muted"></span>

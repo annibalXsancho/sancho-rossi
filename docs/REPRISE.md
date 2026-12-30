@@ -1,11 +1,13 @@
-# Reprise — état au 24/12/2026
+# Reprise — état au 30/12/2026
 
 À lire en début de session, avec `CLAUDE.md` et `docs/CDC.md`.
 
 ## En ligne
 https://annibalxsancho.github.io/sancho-rossi/ (GitHub Pages depuis `main`).
 Mise en page harmonisée et écran carte épuré : PR 2, fusionnée le 24/12/2026.
-Corrections de défauts par-dessus : branche `claude/corrections-defauts` (PR vers `main`).
+Corrections de défauts par-dessus : PR 3, fusionnée le 24/12/2026.
+Sauvegarde des photos, plans et traces : branche `claude/corrections-defauts` (30/12/2026), à fusionner
+avec l'accord du propriétaire.
 `claude/refonte-pro` est abandonnée : ne pas la fusionner.
 Version précédente de l'appli (avant refonte) : commit `7d97fc2`.
 
@@ -36,6 +38,16 @@ sommets, import de photos et de plans, textes épurés.
 - Téléphone couché : volets à gauche, carte libre à droite (Créer, navigation, plein écran).
 - Punaises et position au bon endroit, relief 3D cadré, tracé effacé après « Terminer ».
 
+**Sauvegarde du 30/12/2026** (essayée entre plusieurs téléphones simulés et un faux GitHub, jamais avec
+le vrai coffre) :
+- Photos, plans et traces partent dans le coffre, un fichier chacun, l'un après l'autre : reprise là où ça
+  s'est arrêté, rien pendant une navigation, rien vers un dépôt public. Un téléphone neuf récupère tout.
+  L'état est dans Paramètres, sous la connexion au coffre.
+- « Mes données » : un seul ZIP avec tout, lisible sans l'appli ; l'import complète sans rien écraser et
+  accepte les anciennes sauvegardes `.json`.
+- Les itinéraires antérieurs à la synchro, et ceux déjà envoyés à un autre coffre, n'étaient jamais
+  envoyés : corrigé.
+
 ## À faire, dans l'ordre
 1. **Retours du propriétaire après essai sur son téléphone** : « Créer », SMS, partage, boussole,
    wake-lock, mode avion.
@@ -57,7 +69,7 @@ sommets, import de photos et de plans, textes épurés.
   comparés ; les autres suivent aussi de vrais sentiers). La difficulté est estimée d'après la pente
   tant que le serveur n'a pas répondu.
 - « Sancho Rossinante v2.0.0 » dans les réglages.
-- Photos, plans et traces : ni synchronisés ni dans l'export — risque de perte si le téléphone est perdu.
+- iPhone : l'enregistrement du ZIP depuis l'appli installée n'a pas pu être essayé.
 
 ## Impossible sans changer d'architecture (décision du propriétaire)
 Suivi écran éteint (appli native) ; alerte si le téléphone est éteint (serveur, ou envoi différé ntfy
@@ -68,5 +80,9 @@ passer par leurs exports GPX).
 - Tests : `node --test "tests/*.test.js"` (ou `tests/index.html` dans un navigateur).
 - Toute modification d'un fichier de la coquille : incrémenter `SHELL_CACHE` (sw.js) et les `?v=`.
 - Après mise en ligne, mettre à jour **tous** les appareils avant de synchroniser.
+- Coffre : `photos/<id>.jpg`, `plans/<itinéraire>/<id>.jpg`, `outings/<sortie>/<id>.jpg` et `track.gpx`,
+  suppressions dans `media.json`. Une image supprimée quitte le coffre mais reste dans l'historique du
+  dépôt GitHub.
+- Essais de la synchro : toujours simuler `api.github.com`, ne jamais toucher au vrai coffre ni au jeton.
 - Vraies cartes dans une session cloud : environnement « sancho-rossi » ; Chromium avec
   `proxy: {server: process.env.HTTPS_PROXY, bypass: '127.0.0.1'}`.

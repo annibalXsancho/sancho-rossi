@@ -108,7 +108,7 @@ let loadFailed = false;
 export const storageDegraded = () => loadFailed;
 
 let lastWriteWarning = 0;
-function reportWriteError(err) {
+export function reportWriteError(err) {
   console.warn("Écriture IndexedDB échouée :", err);
   if (Date.now() - lastWriteWarning < 10000) return;
   lastWriteWarning = Date.now();

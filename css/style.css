@@ -3351,7 +3351,7 @@ body.primal-active .nav-fabs { display: none; }
 }
 
 .settings-group h3 + .settings-row, .settings-group h3 + p, .settings-group h3 + div { border-top: none; }
-.danger-text { color: var(--accent); }
+.danger-text, .muted.danger-text { color: var(--accent); }
 
 /* ---- Packs offline (S5) ---- */
 .offline-gauge { margin: 4px 0 16px; display: flex; flex-direction: column; gap: 8px; }

@@ -2,13 +2,14 @@
 //
 // Un dépôt GitHub PRIVÉ sert de coffre JSON, lu/écrit via l'API Contents avec un jeton à
 // portée restreinte collé dans Réglages sur chaque appareil (jamais dans le code, jamais
-// committé, jamais inclus dans l'export/import JSON de « Mes données »).
+// committé, jamais inclus dans la sauvegarde de « Mes données »).
 //
 // Structure du coffre :
 //   itineraries/<id>.json  — un fichier par tracé de state.imported (id encodé en URI).
 //   deleted.json           — { trails: { id: date } } : suppressions d'itinéraires.
 //   marks.json / outings.json / places.json — { updatedAt, <tableau>, deleted: { id: date } }.
 //   prefs.json             — { updatedAt, favorites, notes, contacts, meta, deleted }.
+//   photos/ plans/ outings/ media.json — images et traces, un fichier chacune (syncfiles.js).
 //
 // Règles (fonctions pures dans syncmerge.js) : fusion élément par élément, une suppression
 // n'est appliquée que si elle est EXPLICITE, un itinéraire modifié des deux côtés laisse
@@ -22,19 +23,20 @@ import { loadFieldOutings } from "./outings.js";
 import { loadSavedPlaces } from "./places.js";
 import { toast } from "./toast.js";
 import { canon, mergeDeleted, mergeRows, mergePrefs, prefsEntries, reconcileTrail, isDeleted } from "./syncmerge.js";
+import { syncFiles, filesDone, renderFilesStatus } from "./syncfiles.js";
 
 const API = "https://api.github.com";
 const CFG_REPO = "sr-sync-repo";
 const CFG_TOKEN = "sr-sync-token";
 const LAST_SYNC_KEY = "sr-sync-last";
 const TOMBSTONES_KEY = "sr-sync-tombstones";
-const DELETED_KEY = "sr-sync-deleted";          // { marks: {id: date}, outings, places }
+const DELETED_KEY = "sr-sync-deleted";          // { marks: {id: date}, outings, places, media }
 const PREFS_META_KEY = "sr-sync-prefs-meta";    // { meta: {clé: date}, deleted: {clé: date} }
 const PREFS_PUSHED = "sr-sync-prefs-pushed";    // dernière synchro réussie des préférences
 const PREFS_TOUCHED = "sr-sync-prefs-touched";
 const TOUCHED = (kind) => `sr-sync-${kind}-touched`;
 
-class SyncAuthError extends Error {}
+export class SyncAuthError extends Error {}
 
 // ---------- Configuration ----------
 export function getSyncConfig() {
@@ -54,19 +56,22 @@ const readJsonKey = (key, fallback) => {
 };
 const writeJsonKey = (key, value) => localStorage.setItem(key, JSON.stringify(value));
 
-const touch = (kind) => localStorage.setItem(TOUCHED(kind), String(Date.now()));
+function touch(kind) {
+  localStorage.setItem(TOUCHED(kind), String(Date.now()));
+  scheduleSync();
+}
 export const touchMarks = () => touch("marks");
 export const touchOutings = () => touch("outings");
 export const touchPlaces = () => touch("places");
 
-// Suppression explicite d'un repère, d'une sortie ou d'un lieu.
+// Suppression explicite d'un repère, d'une sortie, d'un lieu ou d'une image (« media »).
 export function tombstone(kind, id) {
   const all = readJsonKey(DELETED_KEY, {});
   all[kind] = { ...all[kind], [id]: Date.now() };
   writeJsonKey(DELETED_KEY, all);
 }
-const loadDeleted = (kind) => readJsonKey(DELETED_KEY, {})[kind] || {};
-function saveDeleted(kind, map) {
+export const loadDeleted = (kind) => readJsonKey(DELETED_KEY, {})[kind] || {};
+export function saveDeleted(kind, map) {
   writeJsonKey(DELETED_KEY, { ...readJsonKey(DELETED_KEY, {}), [kind]: map });
 }
 
@@ -132,21 +137,32 @@ function onAuthError() {
   });
 }
 
-async function gh(path, opts = {}) {
+// Deux écritures à la fois se gênent (chacune déplace la branche) : chacune son tour.
+let writing = Promise.resolve();
+function inTurn(write) {
+  const mine = writing.then(write);
+  writing = mine.catch(() => {});
+  return mine;
+}
+
+export async function gh(path, opts = {}) {
   const { repo, token } = getSyncConfig();
   const url = path ? `${API}/repos/${repo}/${path}` : `${API}/repos/${repo}`;
-  const res = await fetchRetry(url, {
+  const ask = () => fetchRetry(url, {
     cache: "no-store", // un sha servi par le cache HTTP ferait travailler sur une version périmée
-    ...opts,
     retries: 2,
     timeout: 15000,
+    ...opts,
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: "application/vnd.github+json",
       ...(opts.headers || {}),
     },
   });
-  const rateLimited = res.status === 403 && res.headers.get("x-ratelimit-remaining") === "0";
+  const res = await (opts.method ? inTurn(ask) : ask());
+  // 403 veut aussi dire « trop de requêtes » : ne pas accuser le jeton.
+  const rateLimited = res.status === 403 && (res.headers.get("x-ratelimit-remaining") === "0"
+    || res.headers.has("retry-after") || /rate limit/i.test(await res.clone().text()));
   if ((res.status === 401 || res.status === 403) && !rateLimited) {
     onAuthError();
     throw new SyncAuthError(`GitHub ${res.status}`);
@@ -200,14 +216,15 @@ async function testConnection() {
   const res = await gh("");
   if (res.status === 404) throw new Error("dépôt introuvable, ou jeton sans accès à ce dépôt");
   if (!res.ok) throw new Error(`GitHub ${res.status}`);
+  if (!(await res.json()).private) throw new Error("dépôt public, il en faut un privé");
 }
 
 // ---------- Lecture → fusion → écriture d'un fichier JSON du coffre ----------
-const isConflict = (err) => err.status === 409 || err.status === 422;
+export const isConflict = (err) => err.status === 409 || err.status === 422;
 
 // `merge(distant | null)` applique la fusion en local et renvoie ce qu'il faut écrire, ou
 // null si le distant est à jour. Toute erreur de lecture (ou JSON illisible) remonte AVANT.
-async function syncJson(path, message, merge) {
+export async function syncJson(path, message, merge) {
   for (let attempt = 0; ; attempt++) {
     const remote = await ghGetFile(path);
     const out = await merge(remote ? JSON.parse(remote.content) : null);
@@ -317,6 +334,8 @@ async function syncItineraries(ctx, attempt = 0) {
   // 2. Fusion, d'un bloc (aucune attente) sur la liste telle qu'elle est maintenant.
   const deleted = loadTrailDeleted();
   const before = state.imported;
+  // Créés avant la synchro, donc sans date : la plus ancienne, toute autre version l'emporte.
+  for (const t of before) t.updatedAt ||= 1;
   let next = [...before];
   const metas = [];
   const removeRemote = [];
@@ -369,11 +388,11 @@ async function syncItineraries(ctx, attempt = 0) {
   let raced = false;
   const listed = new Set(list.map((e) => `itineraries/${e.name}`));
   for (const t of state.imported) {
-    if (!t.updatedAt) continue; // jamais touché depuis l'introduction du sync
     const path = trailFile(t.id);
-    // Le nom listé par GitHub est la référence ; un fichier disparu se recrée sans sha.
+    // Le nom listé par GitHub est la référence ; un fichier absent (disparu, ou coffre changé)
+    // se recrée sans sha, même si l'itinéraire n'a pas bougé depuis son dernier envoi.
     const inList = listed.has(path);
-    if (t.updatedAt <= Number((await idbGet("meta", pushedKey(path))) || 0)) continue;
+    if (inList && t.updatedAt <= Number((await idbGet("meta", pushedKey(path))) || 0)) continue;
     const sha = inList ? await idbGet("meta", shaKey(path)) : undefined;
     try {
       const newSha = await ghPutFile(path, JSON.stringify(t), sha, `sync : ${t.name || t.id}`);
@@ -435,6 +454,7 @@ export function runSync() {
     try {
       let ok;
       do { again = false; ok = await syncOnce(); } while (again && ok);
+      if (!authFailed) syncFiles(); // à part : un envoi de photos ne retient pas la synchro
       return ok;
     } finally {
       running = null;
@@ -463,6 +483,7 @@ function relTime(ts) {
 }
 
 export function renderSyncStatus() {
+  renderFilesStatus();
   const { repo, configured } = getSyncConfig();
   const repoEl = document.getElementById("sync-repo");
   if (repoEl && document.activeElement !== repoEl) repoEl.value = repo;
@@ -492,6 +513,10 @@ export function renderSyncStatus() {
 
 export function initSync() {
   window.addEventListener("online", () => runSync());
+  // Échange coupé quand l'appli est passée en arrière-plan : il reprend au retour.
+  document.addEventListener("visibilitychange", async () => {
+    if (!document.hidden && !(await filesDone())) scheduleSync();
+  });
 
   const repoEl = document.getElementById("sync-repo");
   const tokenEl = document.getElementById("sync-token");
@@ -524,7 +549,7 @@ export function initSync() {
   nowBtn?.addEventListener("click", async () => {
     if (!getSyncConfig().configured) { toast("Synchronisation non configurée.", { type: "error" }); return; }
     nowBtn.disabled = true;
-    const ok = await runSync();
+    const ok = (await runSync()) && (await filesDone());
     if (ok) toast("Synchronisation terminée.", { type: "success" });
     else if (!navigator.onLine) toast("Hors ligne : synchronisation reportée.");
     else if (!authFailed) toast("Synchronisation incomplète.", { type: "error" });

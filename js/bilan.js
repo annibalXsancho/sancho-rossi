@@ -4,9 +4,13 @@ import { icon, emptyState } from "./icons.js";
 import { esc } from "./escape.js";
 import { state } from "./state.js";
 import { getOuting, saveOuting, deleteOuting, finishOuting } from "./outings.js";
-import { isDone, stateOf, durations, fitSize } from "./sortie.js";
+import { isDone, stateOf, durations } from "./sortie.js";
 import { segmentsOf, traceStats } from "./rectrace.js";
-import { loadPoints, loadPhotos, putPhoto, delPhoto } from "./recstore.js";
+import { loadPoints, loadPhotos, putPhoto } from "./recstore.js";
+import { prepareImage } from "./files.js";
+import { dropFile } from "./syncfiles.js";
+import { scheduleSync } from "./sync.js";
+import { parsePath, shotPath } from "./syncmerge.js";
 import { toLatLngs, REC_COLOR } from "./recorder.js";
 import { buildRecordedGPX } from "./gpx.js";
 import { createFicheMap, drawTrackOn, TRACK_COLOR } from "./map.js";
@@ -196,32 +200,32 @@ async function paintPhotos(id) {
   }).join("");
   host.querySelectorAll("[data-photo]").forEach((b) => b.addEventListener("click", async () => {
     if (!confirm("Supprimer cette photo ?")) return;
-    await delPhoto(id, b.dataset.photo);
+    await dropFile(shotPath(id, b.dataset.photo));
     paintPhotos(id);
   }));
 }
 
-async function shrink(file) {
-  const img = await createImageBitmap(file, { imageOrientation: "from-image" });
-  const canvas = document.createElement("canvas");
-  [canvas.width, canvas.height] = fitSize(img.width, img.height, PHOTO_MAX);
-  canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
-  img.close();
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("conversion impossible"))), "image/jpeg", 0.82));
-}
+// Photos ou trace arrivées d'un autre appareil pendant que le bilan est ouvert.
+window.addEventListener("sr-files-changed", ({ detail }) => {
+  const mine = isBilanOpen() ? detail.map(parsePath).filter((at) => at.oid === oid) : [];
+  if (!mine.length) return;
+  const typing = document.activeElement?.id === "bl-note";
+  if (!typing && mine.some((at) => at.kind === "track")) { commitNote(); openBilan(oid, { restore: true }); }
+  else paintPhotos(oid);
+});
 
 async function addPhotos(id, files) {
   for (const [i, file] of files.entries()) {
     try {
       const ts = Date.now() + i;
-      await putPhoto({ oid: id, id: `p-${ts.toString(36)}`, ts, blob: await shrink(file) });
+      await putPhoto({ oid: id, id: `p-${ts.toString(36)}`, ts, blob: (await prepareImage(file, PHOTO_MAX)).blob });
     } catch (err) {
       console.warn("Photo non ajoutée :", err);
       toast("Photo non ajoutée : format illisible ou stockage plein.", { type: "error" });
     }
   }
   paintPhotos(id);
+  scheduleSync();
 }
 
 function exportGpx(o, points) {

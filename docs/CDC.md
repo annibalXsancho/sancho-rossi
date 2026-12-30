@@ -27,6 +27,7 @@ Objectif : un ensemble simple, intuitif et fonctionnel. Le fonctionnel prime.
 
 ## Choix retenus
 Rouge réservé au secours et au danger ; thème clair le jour, sombre la nuit ;
-traces parcourues gardées sur l'appareil, hors synchronisation.
+photos, plans et traces parcourues sauvegardés dans le coffre privé et dans « Mes données »
+(30/12/2026 ; auparavant gardés sur le seul appareil).
 
 « Codé » = vérifié dans Chromium avec GPS simulé, pas encore sur téléphone.

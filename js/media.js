@@ -1,8 +1,10 @@
-// Sancho Rossi — photos placées sur la carte et plans d'un itinéraire.
-// Gardés dans le store IndexedDB « meta » (clés `media:`), que la synchro ne lit pas :
-// ces images restent sur l'appareil. Elles sont réduites avant l'enregistrement.
-import { idbGet, idbGetAllKeys, idbDelete, putMeta } from "./storage.js";
+// Sancho Rossi — photos placées sur la carte et plans d'un itinéraire, réduits avant
+// l'enregistrement (store IndexedDB « meta », clés `media:`). Coffre et sauvegarde : files.js.
+import { idbGet, idbGetAllKeys, putMeta } from "./storage.js";
 import { readExif, noGpsReason } from "./exif.js";
+import { PHOTO, PLAN, pathOf, prepareImage } from "./files.js";
+import { dropFile } from "./syncfiles.js";
+import { scheduleSync } from "./sync.js";
 import { openViewer, initViewer } from "./viewer.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
 import { map, domMarker, makeIcon, markerGroup } from "./map.js";
@@ -12,11 +14,8 @@ import { esc } from "./escape.js";
 import { icon, emptyState } from "./icons.js";
 import { toast } from "./toast.js";
 
-const PHOTO = "media:photo:";
-const PLAN = "media:plan:";
 const PHOTO_PX = 1600;
 const PLAN_PX = 3200; // un plan se lit zoomé
-const THUMB_PX = 160;
 
 const $ = (id) => document.getElementById(id);
 const markers = markerGroup();
@@ -33,33 +32,12 @@ function thumbUrl(row) {
   return thumbs.get(row.key);
 }
 
-async function shrink(bitmap, max) {
-  const k = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * k));
-  canvas.height = Math.max(1, Math.round(bitmap.height * k));
-  const ctx = canvas.getContext("2d");
-  ctx.fillStyle = "#fff"; // un PNG transparent deviendrait noir en JPEG
-  ctx.fillRect(0, 0, canvas.width, canvas.height);
-  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error("conversion"))), "image/jpeg", 0.82));
-}
-
-async function prepare(file, max) {
-  const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-  try {
-    return { blob: await shrink(bitmap, max), thumb: await shrink(bitmap, THUMB_PX) };
-  } finally {
-    bitmap.close();
-  }
-}
-
 const newId = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 async function save(key, record) {
   try {
     await putMeta(key, record);
+    scheduleSync();
     return true;
   } catch {
     toast("Image non enregistrée : stockage plein ou indisponible.", { type: "error" });
@@ -77,7 +55,7 @@ async function showPhoto(key) {
   if (!p) return;
   openViewer({
     key, url: URL.createObjectURL(p.blob), caption: fmtDate(p.date),
-    onDelete: () => idbDelete("meta", key).then(renderPhotos),
+    onDelete: () => dropFile(pathOf(key)).then(renderPhotos),
   });
 }
 
@@ -86,7 +64,7 @@ async function showPlan(key) {
   if (!p) return;
   openViewer({
     key, url: URL.createObjectURL(p.blob), caption: p.name,
-    onDelete: () => idbDelete("meta", key).then(() => fillPlans()),
+    onDelete: () => dropFile(pathOf(key)).then(() => fillPlans()),
   });
 }
 
@@ -150,7 +128,7 @@ async function importPhotos(files) {
   for (const file of files) {
     try {
       const info = readExif(await file.slice(0, 256 * 1024).arrayBuffer());
-      const record = { ...(await prepare(file, PHOTO_PX)), date: info.date };
+      const record = { ...(await prepareImage(file, PHOTO_PX)), date: info.date };
       if (info.gps) added += await save(PHOTO + newId(), { ...record, ...info.gps });
       else lost.push({ info, record });
     } catch {
@@ -202,7 +180,7 @@ export function bindPlanSection() {
     for (const file of input.files) {
       try {
         await save(`${PLAN}${box.dataset.trail}:${newId()}`,
-          { ...(await prepare(file, PLAN_PX)), name: file.name, date: new Date().toISOString() });
+          { ...(await prepareImage(file, PLAN_PX)), name: file.name, date: new Date().toISOString() });
       } catch {
         toast(`${file.name} : image illisible par ce navigateur.`, { type: "error" });
       }
@@ -227,4 +205,14 @@ export function initMedia() {
     if (thumb) showPhoto(thumb.dataset.photo);
   });
   renderPhotos().catch((err) => console.warn("Photos :", err));
+  // Images reçues du coffre ou d'une sauvegarde, ou supprimées depuis un autre appareil.
+  window.addEventListener("sr-files-changed", ({ detail }) => {
+    if (detail.some((path) => path.startsWith("photos/"))) renderPhotos();
+    if (detail.some((path) => path.startsWith("plans/"))) fillPlans();
+  });
+}
+
+/** Plans d'un itinéraire supprimé : ils partent avec lui. */
+export async function dropPlans(trailId) {
+  for (const { key } of await list(`${PLAN}${trailId}:`)) await dropFile(pathOf(key));
 }

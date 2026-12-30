@@ -26,6 +26,7 @@
       await import("./exif.test.js");
       await import("./troncon.test.js");
       await import("./sentiers.test.js");
+      await import("./sauvegarde.test.js");
       const { done, results } = await import("./harness.js");
       await done();
       const failed = results.filter((r) => !r.ok).length;
