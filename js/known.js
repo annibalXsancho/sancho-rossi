@@ -17,6 +17,7 @@ import { createGeoSuggest } from "./geosearch.js";
 import { parseRelation, isQualityRoute, measureTrail } from "./catalog.js";
 import { overpassFetch } from "./api.js";
 import { refreshDuration } from "./metrics.js";
+import { range2, num } from "./range2.js";
 
 const DIR = "data/itineraires";
 const DAYS = "data/randos";
@@ -130,39 +131,6 @@ function rowHTML(r) {
   return `<button type="button" class="known-row" data-rel="${r.rel}"${r.stages ? ` aria-expanded="${open}"` : ""}><span>${esc(r.name)}</span><small>${esc(meta)}</small></button>${stages}`;
 }
 
-const BINS = 36;
-const num = (v) => v.toLocaleString("fr-FR");
-
-// Jauge double : une borne posée au bout de sa course ne filtre plus. Au-dessus, la
-// répartition des randos ; les barres retenues sont claires.
-function range2(key, unit, values) {
-  const root = el(`known-${key}`);
-  const [low, high] = root.querySelectorAll("input");
-  const min = Number(low.min), max = Number(low.max);
-  const [a, b] = [Number(low.value), Number(high.value)].sort((x, y) => x - y);
-  const from = a === min ? -Infinity : a;
-  const to = b === max ? Infinity : b;
-  root.querySelector("b").textContent =
-    from === -Infinity && to === Infinity ? "Toutes"
-      : from === -Infinity ? `≤ ${num(to)} ${unit}`
-        : to === Infinity ? `≥ ${num(from)} ${unit}` : `${num(from)} – ${num(to)} ${unit}`;
-  const at = (v) => String((v - min) / (max - min));
-  root.style.setProperty("--fa", at(a));
-  root.style.setProperty("--fb", at(b));
-  // Les deux poignées au bout droit : celle du bas doit rester saisissable.
-  low.style.zIndex = Number(low.value) > (min + max) / 2 ? 2 : 1;
-  high.style.zIndex = 1;
-
-  const bins = new Array(BINS).fill(0);
-  for (const v of values) bins[Math.max(0, Math.min(BINS - 1, Math.floor(((v - min) / (max - min)) * BINS)))] += 1;
-  const top = Math.max(1, ...bins);
-  root.querySelector(".range2-bars").innerHTML = bins.map((n, i) => {
-    const mid = min + ((i + 0.5) / BINS) * (max - min);
-    const on = mid >= from && mid <= to ? ' class="on"' : "";
-    return `<i${on} style="height:${n ? Math.max(8, (n / top) * 100) : 0}%"></i>`;
-  }).join("");
-  return (v) => v >= from && v <= to;
-}
 
 // Randos autour d'un lieu, n'importe où. Une vingtaine de kilomètres de part et d'autre.
 async function searchPlace(place) {
@@ -203,8 +171,8 @@ async function searchPlace(place) {
 function randoRows(q, area) {
   const all = mode === "monde" ? world : randos;
   const scope = all.filter((r) => (!area || r.area === area) && (!q || fold(`${r.name} ${r.area}`).includes(q)));
-  const okKm = range2("dist", "km", scope.map((r) => r.km));
-  const okGain = range2("gain", "m", scope.filter((r) => r.gain != null).map((r) => r.gain));
+  const okKm = range2(el("known-dist"), "km", scope.map((r) => r.km));
+  const okGain = range2(el("known-gain"), "m", scope.filter((r) => r.gain != null).map((r) => r.gain));
   // Un D+ pas encore mesuré ne passe que si la jauge ne borne rien.
   const gainOpen = el("known-gain").querySelector("b").textContent === "Toutes";
   const here = map.getCenter(); // les plus proches de la carte d'abord

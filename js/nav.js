@@ -29,10 +29,12 @@ import { daylightRemainingMin, sunTimes } from "./astro.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { beginOuting, finishOuting } from "./outings.js";
 import { openBilan } from "./bilan.js";
+import { nextTime } from "./planmarch.js";
 import { startRecording, recordFix, stopRecording, setRecPaused, recPaused, recStats } from "./recorder.js";
 import { bindCompass } from "./compassview.js";
 import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
 
+const CAMP_NEAR_KM = 0.1;    // bivouac atteint
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
 const GPS_TIMEOUT_MS = 30000;
@@ -63,6 +65,7 @@ const nav = {
   primal: false,
   trail: null,
   outingId: null,   // la sortie que cette session alimente
+  camp: null,       // nuit prévue : { km, until } (km de la ligne, heure de reprise)
   watchId: null,
   line: null,       // tracé complet : l'écart se mesure à ses segments
   cum: null,        // distances cumulées (km) le long du tracé
@@ -161,9 +164,14 @@ function navMetrics(lat, lon) {
   const m = matchTrack(nav.line, nav.cum, [lat, lon], nav.match);
   nav.match = m.state;
   persistNav(); // la progression survit à un rechargement (retour d'un aller-retour)
+  // Le premier jour, l'arrivée qui compte est le bivouac ; passé ce point ou l'heure de reprise
+  // du lendemain, c'est la fin du parcours.
+  const toCamp = !!nav.camp && m.along < nav.camp.km - CAMP_NEAR_KM && Date.now() < nav.camp.until;
+  const goal = toCamp ? nav.camp.km : nav.total;
   return {
     done: m.along,
-    remaining: Math.max(0, nav.total - m.along),
+    toCamp, goal,
+    remaining: Math.max(0, goal - m.along),
     offM: m.offM,
     // Cap depuis ma position vers le point du tracé le plus proche : la flèche de retour.
     back: bearing([lat, lon], pointAt(nav.line, nav.cum, m.along)),
@@ -306,8 +314,8 @@ function climbAt(cum, doneKm) {
 function remaining(m) {
   const up = climbAt(nav.cumGain, m.done), down = climbAt(nav.cumLoss, m.done);
   if (up == null || down == null) return { gain: null, hours: null };
-  const gain = Math.max(0, nav.cumGain.at(-1) - up);
-  return { gain, hours: hikeHours(m.remaining, gain, Math.max(0, nav.cumLoss.at(-1) - down)) };
+  const gain = Math.max(0, climbAt(nav.cumGain, m.goal) - up);
+  return { gain, hours: hikeHours(m.remaining, gain, Math.max(0, climbAt(nav.cumLoss, m.goal) - down)) };
 }
 
 // Altitude relevée (profil), plus stable que l'altitude GPS bruitée, pour l'écran éco
@@ -544,6 +552,7 @@ const hhmm = (ms) => new Date(ms).toLocaleTimeString("fr-FR", { hour: "2-digit",
 function renderPrimal(m, acc) {
   const set = (id, v) => { const el = document.getElementById(id); if (el) el.textContent = v; };
   set("primal-done", m ? m.done.toFixed(1) : "—");
+  set("primal-goal", m?.toCamp ? "km au bivouac" : "km restants");
   set("primal-remaining", m ? m.remaining.toFixed(1) : "—");
   set("primal-status", primalStatus(acc));
 }
@@ -648,6 +657,12 @@ function renderNavMarks() {
       el.style.pointerEvents = "none";
       nav.planMarkers.push(domMarker(m.lat, m.lon, { element: el }).addTo(map));
     }
+  }
+  if (nav.camp) {
+    const el = makeIcon("plan-annot", `<span class="plan-annot-i">${icon("tent")}</span>`);
+    el.title = "Bivouac";
+    el.style.pointerEvents = "none";
+    nav.planMarkers.push(domMarker(...pointAt(nav.line, nav.cum, nav.camp.km), { element: el }).addTo(map));
   }
 }
 
@@ -787,7 +802,7 @@ function onNavLongPress(lngLat) {
   openMarkSheet({ lat: lngLat.lat, lon: lngLat.lng, label: "Marquer ce point" });
 }
 
-export function startNavigation(id, { resume = null, retour = null, outingId = null } = {}) {
+export function startNavigation(id, { resume = null, retour = null, outingId = null, night } = {}) {
   if (!navigator.geolocation) { toast("Géolocalisation non supportée.", { type: "error" }); return; }
   stopNavigation();
   const t = getTrail(id);
@@ -811,7 +826,8 @@ export function startNavigation(id, { resume = null, retour = null, outingId = n
   nav.startedAt = resume?.startedAt || Date.now();
   startCompass(onNavHeading); // tap utilisateur (btn-follow) ou reprise auto — repli propre si refusé
   ensureSavedCopy(t).catch(() => {}); // un rechargement en marche doit retrouver le tracé
-  nav.outingId = beginOuting(t, { outingId: resume?.outingId || outingId, retour }).id;
+  const outing = beginOuting(t, { outingId: resume?.outingId || outingId, retour, night });
+  nav.outingId = outing.id;
   startRecording(nav.outingId, { paused: !!resume?.paused })?.then(paintRec);
   paintRec();
 
@@ -819,6 +835,9 @@ export function startNavigation(id, { resume = null, retour = null, outingId = n
   nav.line = line;
   nav.cum = cumulative(line);
   nav.total = nav.cum[nav.cum.length - 1];
+  nav.camp = outing.night?.km > 0 && outing.night.km < t.distance
+    ? { km: (outing.night.km / t.distance) * nav.total, until: nextTime(new Date(nav.startedAt).setHours(23, 59, 0, 0), outing.night.time) }
+    : null;
 
   switchTab("carte");
   // Seul un brouillon d'itinéraire est gardé dessous.
@@ -927,6 +946,7 @@ function onNavFix(pos) {
   // Métriques de la feuille
   const { gain: remGain, hours: etaH } = remaining(m);
   document.getElementById("nav-remaining").textContent = fmtKm(m.remaining);
+  document.getElementById("nav-goal").textContent = m.toCamp ? "km au bivouac" : "km restants";
   document.getElementById("nav-done").textContent = fmtKm(m.done);
   document.getElementById("nav-climb").textContent = remGain != null ? `${remGain} m` : "—";
   paintWater(m.done);

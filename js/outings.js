@@ -67,10 +67,11 @@ export function deleteOuting(id) {
 export const getOuting = (id) => state.outings.find((o) => o.id === id) || null;
 
 // Reprend la sortie voulue (reprise après rechargement), sinon celle du jour, sinon la crée.
-export function beginOuting(trail, { outingId = null, retour = null } = {}) {
+export function beginOuting(trail, { outingId = null, retour = null, night } = {}) {
   const found = getOuting(outingId) || pickOuting(state.outings, trail.id, localDay());
   const plan = { name: trail.name, distance: trail.distance || 0, gain: gainOf(trail), hours: estDurationH(trail) };
-  return saveOuting(startedOuting(found && stateOf(found) !== "terminee" ? found : {}, trail, plan, { retour }));
+  const base = found && stateOf(found) !== "terminee" ? found : {};
+  return saveOuting(startedOuting(night === undefined ? base : { ...base, night }, trail, plan, { retour }));
 }
 
 export function finishOuting(id, stats = null, at = undefined) {

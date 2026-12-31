@@ -1,5 +1,5 @@
 import { test, ok, eq } from "./harness.js";
-import { timeline, planText, age } from "../js/planmarch.js";
+import { timeline, planText, age, splitNight, nextTime, halfwayKm } from "../js/planmarch.js";
 
 const at = Date.parse("2026-06-01T08:00:00");
 
@@ -23,4 +23,36 @@ test("plan de marche : position datée avec son âge, aucune promesse d'envoi au
   ok(!txt.includes("undefined"));
   ok(planText({ trail: { name: "T" }, topic: "x", alertH: 5 }).includes("non disponible"));
   eq(age(3 * 3600000 + 5 * 60000), "3 h 05");
+});
+
+// ---------- Une nuit au bivouac ----------
+const flat = { departMs: at, totalKm: 30, hours: 10 };
+
+test("nuit : l'horloge repart de l'heure de reprise le lendemain", () => {
+  const s = splitNight({ ...flat, night: { km: 15, time: "07:30" } });
+  eq([s.h, s.arriveMs], [5, at + 5 * 3600000]);
+  eq(new Date(s.resumeMs).toString().slice(0, 21), "Tue Jun 02 2026 07:30");
+  eq(s.endMs, s.resumeMs + 5 * 3600000);
+  const t = timeline({ ...flat, night: { km: 15, time: "07:30" }, steps: [{ label: "Col", kmEnd: 21 }] });
+  eq(t.map((m) => m.label), ["Bivouac", "Reprise", "Col", "Arrivée"]);
+  eq([t[2].t, t[3].t], [s.resumeMs + 2 * 3600000, s.endMs]);
+});
+
+test("nuit : arrivée après minuit, on repart le matin même ; hors du tracé, pas de nuit", () => {
+  eq(new Date(nextTime(Date.parse("2026-06-02T01:00:00"), "08:00")).getDate(), 2);
+  eq(splitNight({ ...flat, night: { km: 30, time: "08:00" } }), null);
+  eq(splitNight({ ...flat, hours: null, night: { km: 10, time: "08:00" } }), null);
+  eq(splitNight({ ...flat, night: null }), null);
+});
+
+test("nuit : le lieu proposé partage l'effort, pas la distance", () => {
+  eq(halfwayKm(flat), 15);
+  ok(halfwayKm({ ...flat, profile: [{ km: 0, ele: 500 }, { km: 10, ele: 2500 }, { km: 30, ele: 2500 }] }) < 12);
+});
+
+test("plan de marche : la nuit y figure avec son lieu et le jour de chaque étape", () => {
+  const night = { km: 15, time: "08:00" };
+  const txt = planText({ trail: { name: "T", distance: 30 }, departMs: at, retourMs: at + 1, steps: timeline({ ...flat, night }), camp: [45.5, 6.5], topic: "x", alertH: 5 });
+  ok(txt.includes("nuit en bivouac") && txt.includes("Lieu de la nuit : https://maps.google.com/?q=45.50000,6.50000"));
+  ok(txt.includes("lun. 13 h 00 : Bivouac, km 15") && txt.includes("mar. 08 h 00 : Reprise"), txt);
 });

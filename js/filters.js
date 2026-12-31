@@ -1,13 +1,16 @@
 // Sancho Rossi — filtres et tri des itinéraires
-// Rien à saisir : des jauges pour la distance et le dénivelé, des puces pour la forme et le tri. Seules des
+// Rien à saisir : des jauges à deux bornes pour la distance et le dénivelé, des puces pour la forme et le tri. Seules des
 // données que tout tracé possède sont proposées — un critère vide écarterait tout.
 import { state, allTrails, gainOf, trackOf, haversineKm } from "./state.js";
 import { renderAll, renderList } from "./trails.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
 import { map } from "./map.js";
+import { range2, setRange2 } from "./range2.js";
 
-// Jauges « au plus » : tout à droite, aucune limite.
-const GAUGES = { dist: { all: 40, unit: "km", none: "Toutes" }, gain: { all: 2000, unit: "m", none: "Tous" } };
+// Chaque jauge garde ses deux bornes dans l'état ; vide = aucune limite de ce côté.
+const GAUGES = { dist: { min: "distMin", unit: "km", of: (t) => t.distance }, gain: { min: "gainMin", unit: "m", of: gainOf } };
+const BOUNDS = Object.entries(GAUGES).flatMap(([max, g]) => [g.min, max]);
+const gauge = (key) => document.getElementById(`filter-${key}`);
 
 // Boucle = le départ et l'arrivée se rejoignent (à 5 % de la longueur, 150 m au moins).
 const shapes = new WeakMap();
@@ -26,10 +29,10 @@ const fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
 function passesFilters(t, q) {
   if (state.favoritesOnly && !state.favorites.has(t.id)) return false;
-  if (state.dist && t.distance > state.dist) return false;
-  if (state.gain) {
-    const g = gainOf(t);
-    if (g == null || g > state.gain) return false;
+  for (const [max, { min, of }] of Object.entries(GAUGES)) {
+    if (!state[max] && !state[min]) continue;
+    const v = of(t);
+    if (v == null || v < (state[min] || 0) || v > (state[max] || Infinity)) return false;
   }
   if (state.shape && shapeOf(t) !== state.shape) return false;
   if (q && !fold(`${t.name} ${t.location} ${t.region}`).includes(q)) return false;
@@ -56,7 +59,7 @@ export function filteredTrails() {
 }
 
 const CHIPS = { "filter-shape": "shape", "sort-by": "sortBy" };
-const activeCount = () => [state.dist, state.gain, state.shape].filter(Boolean).length;
+const activeCount = () => [state.dist || state.distMin, state.gain || state.gainMin, state.shape].filter(Boolean).length;
 
 let shown = 0; // randos de la liste (zone affichée), le même nombre partout
 export function updateFiltersBadge(resultCount = shown) {
@@ -73,10 +76,17 @@ export function updateFiltersBadge(resultCount = shown) {
     `${resultCount} itinéraire${resultCount > 1 ? "s" : ""}`;
 }
 
+// Les barres montrent la répartition des randos chargées sur la carte.
+function readGauge(key, g) {
+  const { from, to } = range2(gauge(key), g.unit, allTrails().map(g.of).filter((v) => v != null));
+  state[g.min] = Number.isFinite(from) ? from : "";
+  state[key] = Number.isFinite(to) ? to : "";
+}
+
 function showGauges() {
   for (const [key, g] of Object.entries(GAUGES)) {
-    document.getElementById(`filter-${key}`).value = state[key] || g.all;
-    document.getElementById(`filter-${key}-value`).textContent = state[key] ? `≤ ${state[key]} ${g.unit}` : g.none;
+    setRange2(gauge(key), state[g.min], state[key]);
+    readGauge(key, g);
   }
 }
 
@@ -99,11 +109,11 @@ export function openFilters() {
 }
 
 // ---------- Rester où l'on était (session.js) ----------
-export const filtersState = () => Object.fromEntries([...Object.keys(GAUGES), ...Object.values(CHIPS)].map((k) => [k, state[k]]));
+export const filtersState = () => Object.fromEntries([...BOUNDS, ...Object.values(CHIPS)].map((k) => [k, state[k]]));
 
 export function restoreFilters(saved) {
   for (const k of Object.values(CHIPS)) if (typeof saved?.[k] === "string") state[k] = saved[k];
-  for (const k of Object.keys(GAUGES)) state[k] = typeof saved?.[k] === "number" ? saved[k] : "";
+  for (const k of BOUNDS) state[k] = typeof saved?.[k] === "number" ? saved[k] : "";
   markChips();
   renderAll();
 }
@@ -127,16 +137,14 @@ export function initFilters() {
   }
 
   for (const [key, g] of Object.entries(GAUGES)) {
-    document.getElementById(`filter-${key}`).addEventListener("input", (e) => {
-      const v = Number(e.target.value);
-      state[key] = v < g.all ? v : "";
-      showGauges();
+    gauge(key).addEventListener("input", () => {
+      readGauge(key, g);
       renderAll();
     });
   }
 
   document.getElementById("filters-reset").addEventListener("click", () => {
-    Object.assign(state, { dist: "", gain: "", shape: "" });
+    Object.assign(state, { dist: "", distMin: "", gain: "", gainMin: "", shape: "" });
     markChips();
     renderAll();
   });

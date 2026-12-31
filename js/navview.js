@@ -65,7 +65,7 @@ function renderSession() {
       <div class="nav-session-name">${esc(s.name)}</div>
       <div class="nav-session-stats">
         <div><span>${km(s.lastM?.done)}</span><label>km parcourus</label></div>
-        <div><span>${km(s.lastM?.remaining)}</span><label>km restants</label></div>
+        <div><span>${km(s.lastM?.remaining)}</span><label>${s.lastM?.toCamp ? "km au bivouac" : "km restants"}</label></div>
         <div><span>${km(s.total)}</span><label>km au total</label></div>
       </div>
       <div class="nav-session-actions">
