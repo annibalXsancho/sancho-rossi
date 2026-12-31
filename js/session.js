@@ -130,7 +130,7 @@ export function restoreAround(startNav) {
   reopen("plan", s);
   startNav();
   if (s?.layers) toggleLayers(true);
-  if (s?.compass) $("#nav-heading").click(); // par le bouton : elle retrouve son action d'orientation
+  if (s?.compass) $("#nav-heading").dispatchEvent(new MouseEvent("contextmenu")); // par le bouton : elle retrouve son action de vue
   if (s?.sos) openSosPanel();
 }
 

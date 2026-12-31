@@ -1,6 +1,6 @@
 // Sancho Rossi — navigation : vraie vue plein écran (S-V2-NAV)
-// Façon Google Maps / AllTrails : carte suivie et pivotée au CAP DE MARCHE (légère
-// inclinaison), métriques glissables (durée/distance restantes, distance totale,
+// Deux vues de carte (navcam.js) : tout le tracé, ou rapprochée et tournée comme le
+// téléphone ; la boussole passe de l'une à l'autre. Métriques glissables (durée/distance restantes, distance totale,
 // D+ RÉALISÉ enfin tracké), profil altimétrique LIÉ à la carte, alerte d'écart (S6).
 //
 // PRIMAL MODE (S-V2-CAVEMAN) : l'économie d'énergie pour de vrai. Le watchPosition
@@ -33,13 +33,14 @@ import { nextTime } from "./planmarch.js";
 import { startRecording, recordFix, stopRecording, setRecPaused, recPaused, recStats } from "./recorder.js";
 import { bindCompass } from "./compassview.js";
 import { openOverlay, closeOverlay, overlayOpen } from "./overlay.js";
+import {
+  initCam, startCam, stopCam, pauseCam, setCamView, frameCam, camFix, camSensor, camView, camFramed, camDrives, camHeading,
+} from "./navcam.js";
 
 const CAMP_NEAR_KM = 0.1;    // bivouac atteint
 const OFF_REPEAT_MS = 60000; // rappel tant qu'on reste loin du tracé
 const STALE_MS = 30000;      // au-delà : le fix GPS est considéré perdu
 const GPS_TIMEOUT_MS = 30000;
-const NAV_ZOOM = 16;         // zoom de navigation (lit les lacets du sentier)
-const NAV_PITCH = 50;        // inclinaison « cap de marche » (0 = vue du dessus)
 const HEADING_MIN_MS = 0.7;  // sous cette vitesse (m/s), le cap GPS n'est pas fiable
 
 // ---- Primal mode ----
@@ -84,11 +85,7 @@ const nav = {
   staleTimer: null,
   startedAt: 0,      // départ de la session (survit au rechargement via sr-nav)
   lastM: null,       // dernières métriques calculées (carte de session, onglet Navigation)
-  // --- Suivi caméra (S-V2-NAV) ---
-  follow: true,      // la carte suit ma position ; un geste manuel le désarme
-  headingUp: true,   // cap de marche en haut + inclinaison ; sinon nord en haut, à plat
-  navBearing: null,  // cap lissé (deg) ; null = pas encore de fix
-  engaged: false,    // premier cadrage effectué (le suivant s'anime)
+  navBearing: null,  // cap de marche lissé (deg) ; null = pas encore de fix
   lastPos: null,     // dernière position connue {lat, lon}
   // --- D+ réalisé + profil ---
   eles: null,
@@ -124,6 +121,7 @@ function persistNav() {
   localStorage.setItem("sr-nav", JSON.stringify({
     id: nav.trail.id, startedAt: nav.startedAt, primal: nav.primal, match: nav.match,
     outingId: nav.outingId, paused: recPaused(), open: overlayOpen("chiffres"),
+    view: camView(),
   }));
 }
 
@@ -371,79 +369,61 @@ function showProfMarker(lat, lon) {
 }
 function removeProfMarker() { nav.profMarker?.remove(); nav.profMarker = null; }
 
-// ---------- Caméra : suivi + cap de marche + inclinaison ----------
-function cameraOpts(extra = {}) {
-  return {
-    bearing: nav.headingUp ? (nav.navBearing || 0) : 0,
-    pitch: nav.headingUp ? NAV_PITCH : 0,
-    ...extra,
-  };
+// ---------- Vues de la carte (navcam.js) ----------
+function paintView() {
+  document.getElementById("nav-recenter")?.classList.toggle("hidden", camFramed());
+  document.getElementById("nav-heading")?.setAttribute("aria-pressed", String(camView() === "proche"));
 }
 
-function followTick(lat, lon) {
-  if (!nav.follow || nav.primal) return;
-  const opts = cameraOpts({ center: [lon, lat], duration: nav.engaged ? 900 : 0 });
-  if (!nav.engaged) { opts.zoom = NAV_ZOOM; nav.engaged = true; }
-  map.easeTo(opts);
+// La boussole : vue rapprochée, puis de nouveau tout le tracé. Carte déplacée à la main,
+// elle ramène d'abord sur moi.
+function toggleView() {
+  if (!nav.active || nav.primal) return;
+  startCompass(onNavHeading); // iPhone : le capteur ne s'accorde que dans un geste
+  setCamView(camDrives() ? "trace" : "proche");
+  persistNav();
 }
 
-// Un geste manuel (glisser/pivoter/zoomer) désarme le suivi et révèle « Recentrer ». Les
-// easeTo programmatiques n'ont pas d'`originalEvent` → on les ignore, sinon le suivi
-// se couperait lui-même.
-function onUserGesture(e) {
-  if (!nav.active || nav.primal || !nav.follow || !e.originalEvent) return;
-  nav.follow = false;
-  document.getElementById("nav-recenter")?.classList.remove("hidden");
-}
-
-function recenter() {
-  nav.follow = true;
-  nav.engaged = true;
-  document.getElementById("nav-recenter")?.classList.add("hidden");
-  if (nav.lastPos) map.easeTo(cameraOpts({ center: [nav.lastPos.lon, nav.lastPos.lat], zoom: NAV_ZOOM, duration: 600 }));
-}
-
-function toggleHeading() {
-  nav.headingUp = !nav.headingUp;
-  document.getElementById("nav-heading")?.setAttribute("aria-pressed", String(nav.headingUp));
-  if (nav.follow && nav.lastPos) map.easeTo(cameraOpts({ center: [nav.lastPos.lon, nav.lastPos.lat], duration: 450 }));
-  else map.easeTo(cameraOpts({ duration: 450 }));
-  updatePosMarker();
-}
-
-// ---------- Boussole physique (S-V2-BOUSSOLE, révisée le 26/07/2026) ----------
-// Deux indicateurs distincts et indépendants, demandés après retour terrain :
-// l'aiguille pointe toujours vers le nord réel de la CARTE (contre-rotée au bearing,
-// comme avant l'ajout du capteur) ; une barre fine superposée suit en plus
-// l'orientation PHYSIQUE du téléphone (capteur, via compass.js) — visible seulement
-// quand le capteur répond (mobile), les deux peuvent diverger en marchant/pivotant.
-let navSensorHeading = null; // dernier cap capteur reçu ; null = capteur muet, barre masquée
-let navBarDeg = 0;           // angle d'affichage NON borné : évite un tour complet visible au wrap 359°→0°
+// ---------- Boussole ----------
+// L'aiguille montre le nord de la CARTE ; la barre fine, celui que donne le capteur (absente
+// tant qu'il est muet). Angles non bornés : sans cela, passer de 359° à 0° fait un tour complet.
+let navSensorHeading = null;
+let headingFrame = 0;
+let navBarDeg = 0, needleDeg = 0, arrowDeg = 0;
 
 function onNavHeading(h) {
   navSensorHeading = h;
-  requestAnimationFrame(paintNavCompassBar);
+  headingFrame ||= requestAnimationFrame(() => {
+    headingFrame = 0;
+    if (!nav.active || nav.primal || navSensorHeading == null) return;
+    paintNavCompassBar();
+    camSensor(navSensorHeading);
+    paintPosArrow();
+  });
 }
 
 function paintNavCompassBar() {
   const bar = document.querySelector("#nav-heading .compass-device-bar");
-  if (!bar || navSensorHeading == null) return;
+  if (!bar) return;
   bar.classList.remove("hidden");
   navBarDeg = shortestRotate(navBarDeg, -navSensorHeading);
   bar.style.transform = `rotate(${navBarDeg}deg)`;
 }
 
-function updateHeadingNeedle() {
+function onMapRotate() {
+  if (!nav.active) return;
+  needleDeg = shortestRotate(needleDeg, -map.getBearing());
   const n = document.querySelector(".nav-compass-needle");
-  if (n) n.style.transform = `rotate(${-map.getBearing()}deg)`;
+  if (n) n.style.transform = `rotate(${needleDeg}deg)`;
+  paintPosArrow();
 }
 
-// Le marqueur de position est une flèche. En cap-de-marche la carte pivote (la marche est
-// toujours vers le haut de l'écran) → flèche fixe vers le haut ; en nord-en-haut, la flèche
-// s'oriente au cap.
-function updatePosMarker() {
+// La flèche de position montre où pointe le téléphone, quelle que soit la vue.
+function paintPosArrow() {
   const arrow = nav.marker?.getElement().querySelector(".nav-pos-arrow");
-  if (arrow) arrow.style.transform = `rotate(${nav.headingUp ? 0 : (nav.navBearing || 0)}deg)`;
+  if (!arrow) return;
+  arrowDeg = shortestRotate(arrowDeg, (camHeading() ?? 0) - map.getBearing());
+  arrow.style.transform = `rotate(${arrowDeg}deg)`;
 }
 
 function ensureMarker(lat, lon) {
@@ -451,11 +431,11 @@ function ensureMarker(lat, lon) {
     const el = makeIcon("nav-pos");
     el.innerHTML = `<div class="nav-pos-arrow"></div>`;
     nav.marker = domMarker(lat, lon, { element: el }).addTo(map);
-  } else {
+  } else if (!camDrives()) {
     nav.marker.setLngLat([lon, lat]);
   }
   nav.marker.getElement().classList.toggle("is-ping", nav.primal);
-  updatePosMarker();
+  paintPosArrow();
 }
 
 // ================= PRIMAL MODE (S-V2-CAVEMAN) =================
@@ -816,8 +796,6 @@ export function startNavigation(id, { resume = null, retour = null, outingId = n
   nav.match = resume?.match || null;
   nav.lastFixTs = 0;
   nav.lastM = null;
-  nav.follow = true;
-  nav.engaged = false;
   nav.navBearing = null;
   nav.lastPos = null;
   nav.eles = nav.cumDist = nav.cumGain = nav.cumLoss = null;
@@ -843,7 +821,15 @@ export function startNavigation(id, { resume = null, retour = null, outingId = n
   // Seul un brouillon d'itinéraire est gardé dessous.
   for (const key of ["lieu", "gare", "trains", "accueil"]) closeOverlay(key);
   openOverlay("navigation", () => !nav.active || confirmStop()); // retour : la question, jamais une sortie
-  setTimeout(() => selectTrail(id, { openDetail: false }), 80);
+  startCam({
+    line: trackOf(t), start: pointAt(line, nav.cum, nav.match?.along || 0), view: resume?.view,
+    onState: paintView, onDraw: (lat, lon) => nav.marker?.setLngLat([lon, lat]),
+  });
+  setTimeout(() => {
+    if (!nav.active || nav.trail?.id !== id) return;
+    selectTrail(id, { openDetail: false, pan: false });
+    frameCam(0);
+  }, 80);
   document.body.classList.add("nav-active");
   setPlannerHidden(true); // le brouillon est gardé, il revient à la fin de la sortie
   document.getElementById("nav-hud").classList.remove("hidden");
@@ -941,6 +927,7 @@ function onNavFix(pos) {
   const altVal = altGps != null ? altGps : eleDoneAt(m.done);
   const altText = altVal != null ? `${altVal} m` : "—";
 
+  camFix(lat, lon, nav.navBearing);
   ensureMarker(lat, lon);
 
   // Métriques de la feuille
@@ -964,8 +951,6 @@ function onNavFix(pos) {
   paintNight();
   // Profil : curseur = progression (notify:false → ne rappelle pas onHover).
   nav.profile?.setCursorKm(m.done);
-
-  followTick(lat, lon);
 }
 
 export function setPrimal(on) {
@@ -988,6 +973,7 @@ export function setPrimal(on) {
     nav.was3D = is3D();
     if (nav.was3D) set3D(false);
 
+    pauseCam(true);
     // 2. Vue de haut minimale : nord en haut, à plat, au zoom garanti par les packs.
     const view = { bearing: 0, pitch: 0, zoom: PRIMAL_ZOOM - 1 }; // −1 : zoom PROJET → MapLibre
     if (nav.lastPos) view.center = [nav.lastPos.lon, nav.lastPos.lat];
@@ -1021,8 +1007,7 @@ export function setPrimal(on) {
       requestWakeLock();
       startWatch();
       startCompass(onNavHeading); // tap utilisateur (quitter primal) — permission déjà accordée si iOS
-      nav.engaged = false; // le prochain fix recadre proprement (zoom + cap + inclinaison)
-      if (nav.follow && nav.lastPos) followTick(nav.lastPos.lat, nav.lastPos.lon);
+      pauseCam(false); // la vue d'avant revient
     }
     setTimeout(() => map.resize(), 60);
   }
@@ -1038,6 +1023,7 @@ export function stopNavigation() {
   document.querySelector("#nav-heading .compass-device-bar")?.classList.add("hidden");
   closeMarkSheet();   // avant `active = false` : la note en cours part en base
   nav.active = false;
+  stopCam();
   navSheet?.collapse();
   closeOverlay("navigation");
   clearNavMarks();
@@ -1196,13 +1182,13 @@ export function initNav() {
   document.getElementById("primal-stop").addEventListener("click", confirmStop);
   document.getElementById("nav-mode").addEventListener("click", () => setPrimal(true));
   document.getElementById("primal-full").addEventListener("click", () => setPrimal(false));
-  document.getElementById("nav-recenter").addEventListener("click", recenter);
-  // La boussole s'ouvre en grand ; l'orientation de la carte se change depuis cet écran.
+  document.getElementById("nav-recenter").addEventListener("click", () => frameCam());
+  // Un toucher change de vue ; un appui maintenu ouvre la boussole en grand.
   bindCompass(document.getElementById("nav-heading"), {
-    tap: toggleHeading, // nord en haut, puis de nouveau le sens de la marche
+    tap: toggleView,
     orientation: {
-      label: () => (nav.headingUp ? "Carte : nord en haut" : "Carte : sens de la marche"),
-      toggle: toggleHeading,
+      label: () => (camDrives() ? "Voir tout le tracé" : "Vue rapprochée"),
+      toggle: toggleView,
     },
   });
   document.getElementById("nav-layers")?.addEventListener("click", () => toggleLayers());
@@ -1220,9 +1206,7 @@ export function initNav() {
   document.getElementById("mark-note")?.addEventListener("input", onNoteInput);
 
   map.on("click", onPrimalMapClick);
-  map.on("dragstart", onUserGesture);
-  map.on("rotatestart", onUserGesture);
-  map.on("zoomstart", onUserGesture);
-  map.on("rotate", updateHeadingNeedle);
+  map.on("rotate", onMapRotate);
+  initCam();
   initNavSheet();
 }
