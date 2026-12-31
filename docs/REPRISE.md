@@ -1,4 +1,4 @@
-# Reprise — état au 30/12/2026
+# Reprise — état au 31/12/2026
 
 À lire en début de session, avec `CLAUDE.md` et `docs/CDC.md`.
 
@@ -6,8 +6,7 @@
 https://annibalxsancho.github.io/sancho-rossi/ (GitHub Pages depuis `main`).
 Mise en page harmonisée et écran carte épuré : PR 2, fusionnée le 24/12/2026.
 Corrections de défauts par-dessus : PR 3, fusionnée le 24/12/2026.
-Sauvegarde des photos, plans et traces : branche `claude/corrections-defauts` (30/12/2026), à fusionner
-avec l'accord du propriétaire.
+Sauvegarde des photos, plans et traces : fusionnée le 31/12/2026 (coquille v149).
 `claude/refonte-pro` est abandonnée : ne pas la fusionner.
 Version précédente de l'appli (avant refonte) : commit `7d97fc2`.
 
