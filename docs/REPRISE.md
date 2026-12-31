@@ -70,6 +70,11 @@ simulés, jamais sur un vrai téléphone) :
 - Randos de 20 à 40 km : 670 dans 18 pays, contre 54 (`build_randos.py --longues`, serveur Overpass
   souvent saturé : relancer, ce qui est reçu reste en cache). Le menu range les massifs par pays.
 
+**Deux vues en navigation, 31/12/2026** (coquille v152, en pull request, essayé dans Chromium, GPS et
+capteur simulés, jamais sur un vrai téléphone) :
+- Au départ, tout le tracé ; la boussole passe à la vue rapprochée, tournée comme le téléphone, et revient.
+- Carte déplacée à la main : « Recentrer » reprend la vue en cours, la boussole ramène sur soi.
+
 ## À faire, dans l'ordre
 0. **Format visé : 20 à 40 km, une nuit de bivouac possible.** Deux jours dans « Sortie » (où dormir,
    reprise au matin, météo et lumière par jour) ; filtre de distance à deux bornes sur la carte ;

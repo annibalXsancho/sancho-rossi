@@ -484,7 +484,8 @@ export const map = new maplibregl.Map({
   refreshExpiredTiles: false,
 });
 
-map.on("moveend", () => {
+map.on("moveend", (e) => {
+  if (e.follow) return; // suivi de navigation : jusqu'à 30 fois par seconde
   localStorage.setItem("sr-map", JSON.stringify({
     center: map.getCenter().toArray(), zoom: map.getZoom(), bearing: map.getBearing(), pitch: map.getPitch(),
   }));
@@ -1482,7 +1483,7 @@ function initScale() {
 
   // Au téléphone l'échelle ne se montre que pendant un changement de zoom (ui.css).
   let timer;
-  map.on("move", update);
+  map.on("move", (e) => { if (!e.follow) update(); });
   map.on("zoom", (e) => {
     update();
     if (!e.originalEvent) return; // cadrage de l'appli, pas un geste

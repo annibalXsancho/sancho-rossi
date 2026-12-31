@@ -28,6 +28,7 @@ const SHELL_FILES = [
   "js/main.js",
   "js/escape.js",
   "js/geo.js",
+  "js/navcam.js",
   "js/navgeo.js",
   "js/state.js",
   "js/storage.js",
