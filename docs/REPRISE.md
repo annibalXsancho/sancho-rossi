@@ -7,6 +7,7 @@ https://annibalxsancho.github.io/sancho-rossi/ (GitHub Pages depuis `main`).
 Mise en page harmonisée et écran carte épuré : PR 2, fusionnée le 24/12/2026.
 Corrections de défauts par-dessus : PR 3, fusionnée le 24/12/2026.
 Sauvegarde des photos, plans et traces : fusionnée le 31/12/2026 (coquille v149).
+Douze défauts graves corrigés : PR 4, fusionnée le 31/12/2026 (coquille v150).
 `claude/refonte-pro` est abandonnée : ne pas la fusionner.
 Version précédente de l'appli (avant refonte) : commit `7d97fc2`.
 
@@ -47,7 +48,7 @@ le vrai coffre) :
 - Les itinéraires antérieurs à la synchro, et ceux déjà envoyés à un autre coffre, n'étaient jamais
   envoyés : corrigé.
 
-**Évaluation et douze défauts graves, 31/12/2026** (coquille v150, sur `claude/project-thread-6vtymk`,
+**Évaluation et douze défauts graves, 31/12/2026** (coquille v150,
 essayé dans Chromium, réseau coupé ou muet et GPS simulés, jamais sur un vrai téléphone) :
 - Heure d'arrivée avec la descente restante ; marche de nuit reconnue ; montée, descente et sens de
   marche des 1 177 randos remesurés ; altitudes lues dans le téléphone (100 points d'API avant).
@@ -58,6 +59,15 @@ essayé dans Chromium, réseau coupé ou muet et GPS simulés, jamais sur un vra
 - Météo : une seule règle pour la fiche et « Sortie » (orage, pluie, rafales, neige au sol).
 - Urgence : GPS écouté tant que le panneau est ouvert, meilleur relevé gardé, un bouton par contact,
   message avec nom, rando et kilomètre ; veille levée renvoyée tant que le canal n'a pas répondu.
+
+**Sortie de deux jours, 31/12/2026** (coquille v151, en pull request, essayé dans Chromium, GPS et météo
+simulés, jamais sur un vrai téléphone) :
+- « Sortie » : « Nuit en bivouac » place la nuit sur le tracé (moitié de l'effort, ou un repère « Nuit »
+  déjà posé), avec altitude, heure d'arrivée, eau connue la plus proche et heure de reprise. Une carte par
+  jour et une pour la nuit, chacune avec sa météo ; retour, veille et message aux proches suivent.
+- Navigation : le premier jour, distance et arrivée visent le bivouac, tente sur la carte.
+- Filtres de la carte : distance et dénivelé à deux bornes.
+- Reste : 54 randos livrées sur 1 177 font de 20 à 40 km ; en ajouter demande Overpass.
 
 ## À faire, dans l'ordre
 0. **Format visé : 20 à 40 km, une nuit de bivouac possible.** Deux jours dans « Sortie » (où dormir,

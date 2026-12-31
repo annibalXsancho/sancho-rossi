@@ -22,7 +22,7 @@ import { cumulativeKm, cumulativeHours } from "./metrics.js";
 import { wmoInfo } from "./weather.js";
 import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
-import { hazards, hourIndex } from "./hazards.js";
+import { hazards, hourIndex, nightParts } from "./hazards.js";
 
 const MAX_FORECAST_D = 16; // horizon Open-Meteo
 const SNAPSHOT_DAYS = 7;   // horizon embarqué dans un pack offline
@@ -108,6 +108,13 @@ export function buildSamples(tl, cells) {
   return out;
 }
 
+// Le lieu de la nuit, comme point de relevé.
+function campSample(tl, split) {
+  let i = 0;
+  while (i < tl.kms.length - 1 && tl.kms[i] < split.km) i++;
+  return { km: split.km, h: split.h, lat: tl.pts[i][0], lon: tl.pts[i][1], ele: tl.eles ? Math.round(tl.eles[i]) : null };
+}
+
 // Heure de marche au km donné, par interpolation sur la timeline décimée.
 export function hourAtKm(pairs, km) {
   if (km <= pairs[0][0]) return pairs[0][1];
@@ -181,21 +188,29 @@ export function setDepartShared(value) {
 
 /**
  * Résumé de la prévision le long du tracé pour un départ donné. null si aucune donnée
- * (ni réseau ni pack), `outside` si le départ dépasse la fenêtre de prévision.
+ * (ni réseau ni pack), `outside` si le départ dépasse la fenêtre de prévision. Avec une nuit
+ * (`split`, planmarch.js), `parts` porte un résumé par jour et un pour la nuit.
  */
-export async function forecastFor(trail, depart) {
+export async function forecastFor(trail, depart, split = null) {
   const track = trail.mainline || trackOf(trail);
   const eles = trail.eles?.length > 1 ? trail.eles : state.elev[trail.id]?.eles || null;
   const tl = buildTimeline(track, eles, trail.distance, knownHours(trail));
   let samples = buildSamples(tl, 6), wdata, at, offline = false;
+  const camp = split && campSample(tl, split);
+  if (camp) samples.push(camp);
+  const hours = split ? (split.endMs - depart) / 3600000 : tl.totalH;
   try {
-    wdata = await fetchHourly(samples, neededDays(depart, tl.totalH));
+    wdata = await fetchHourly(samples, neededDays(depart, hours));
     at = wdata.at;
   } catch {
     const snap = await getPackMeta(`hw:${trail.id}`).catch(() => null);
     if (!snap) return null;
     ({ samples, wdata, at } = snap);
     offline = true;
+  }
+  if (split) {
+    const parts = nightParts(samples, wdata, depart, split, camp, tl.totalH);
+    return { at, offline, parts: parts.map((p) => (p.covered ? p : { outside: true })) };
   }
   const h = hazards(samples, wdata, depart, tl.totalH);
   return h.covered ? { at, offline, ...h } : { at, offline, outside: true };

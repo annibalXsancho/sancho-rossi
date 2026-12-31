@@ -1,11 +1,13 @@
 // Sancho Rossi — l'écran « Sortie » : tout ce qui prépare une journée, sur une seule page.
-// Quand, la journée heure par heure, sur place, sécurité, à emporter. L'heure de départ n'est
+// Quand, où dormir s'il y a une nuit, chaque jour heure par heure, sur place, sécurité, à emporter. L'heure de départ n'est
 // saisie qu'ici. « Démarrer » reste toujours actif : l'écran informe, il ne retient personne.
 import { icon } from "./icons.js";
 import { esc } from "./escape.js";
 import { state, getTrail, trackOf, gainOf, estDurationH, outingsFor } from "./state.js";
-import { statusLine, hm, lightInfo, weatherLine, waterLine, offlineLine } from "./ready.js";
-import { timeline } from "./planmarch.js";
+import { statusLine, hm, lightInfo, weatherLines, waterLine, waterKm, offlineLine } from "./ready.js";
+import { timeline, splitNight, halfwayKm, NIGHT_RESUME } from "./planmarch.js";
+import { trackLocator, ANNOT_NEAR_M } from "./annotations.js";
+import { trailMarks } from "./fieldmarks.js";
 import { fmtDuration } from "./metrics.js";
 import { emergencyHtml } from "./emergency.js";
 import { ensureSavedCopy } from "./trails.js";
@@ -24,6 +26,8 @@ let trail = null;
 let depart = null;      // Date
 let retour = null;      // Date | null
 let retourEdited = false;
+let night = null;       // bivouac : { km, time (reprise) } | null
+let waterKms = [];      // points d'eau connus sur le tracé
 let prepared = null;    // à qui le plan a été préparé : { key, name }
 let outingId = null;    // la sortie enregistrée que cet écran modifie, s'il y en a une
 let seq = 0;
@@ -33,7 +37,7 @@ const localInput = (d) => {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
 };
-const planKey = () => `${trail.id}|${retour?.getTime()}`;
+const planKey = () => `${trail.id}|${retour?.getTime()}|${night?.km}|${night?.time}`;
 const el = (sel) => panel.querySelector(sel);
 
 // Sans date choisie : maintenant s'il reste assez de jour pour finir, sinon demain 8 h.
@@ -50,13 +54,13 @@ function defaultStart() {
 
 // Retour proposé : arrivée estimée + 1 h, arrondie aux 5 minutes. Vide si la durée est inconnue.
 function suggestRetour() {
-  const { arrival } = lightInfo(trail, depart);
-  return arrival ? new Date(Math.ceil((arrival.getTime() + 3600000) / 300000) * 300000) : null;
+  const end = splitOf()?.endMs ?? lightInfo(trail, depart).arrival?.getTime();
+  return end ? new Date(Math.ceil((end + 3600000) / 300000) * 300000) : null;
 }
 
 export function departState() {
   if (!isDepartOpen()) return null;
-  return { depart: depart.getTime(), retour: retour?.getTime() ?? null, retourEdited, prepared, outingId };
+  return { depart: depart.getTime(), retour: retour?.getTime() ?? null, retourEdited, prepared, outingId, night };
 }
 
 // La sortie à venir la plus proche sur ce tracé (ou celle en cours), sinon rien.
@@ -76,6 +80,9 @@ export function openDepart(id, restore = null) {
   const planned = outing?.date && outing.date >= localDay() ? new Date(`${outing.date}T${outing.time || "08:00"}`) : null;
   const chosen = getDepartChosen();
   depart = planned || (chosen && new Date(chosen) > new Date() ? new Date(chosen) : defaultStart());
+  night = (restore?.night !== undefined ? restore.night : outing?.night) || null;
+  if (!(night?.km < trail.distance)) night = null; // tracé raccourci depuis
+  waterKms = [];
   retourEdited = false;
   retour = suggestRetour();
   prepared = null;
@@ -110,13 +117,12 @@ export function openDepart(id, restore = null) {
       <p class="so-facts">${facts}</p>
       <section class="so-card so-when">
         <label class="st-depart">Départ<input type="datetime-local" id="dp-depart" value="${localInput(depart)}" /></label>
+        <div class="so-bivouac" id="dp-night"></div>
         <label class="st-depart">Retour prévu<input type="datetime-local" id="dp-retour" value="${localInput(retour)}" /></label>
       </section>
       <div class="so-ready">
         <p class="so-count" id="dp-summary" aria-live="polite">Vérification…</p>
-        ${card("La journée", `
-          <div id="dp-weather">${statusLine({ ic: "cloud", level: "unknown", title: "Météo", sub: "Chargement…" })}</div>
-          <ol class="so-day" id="dp-day"></ol>`)}
+        <div id="dp-days"></div>
         ${card("Sur place", `<div id="dp-water"></div><div class="em-list">${emergencyHtml(trackOf(trail))}</div>`)}
         ${card("Sécurité", `<div id="dp-contact"></div><div id="dp-watch"></div>`)}
         ${card("À emporter", `<div id="dp-pack"></div><div id="dp-battery"></div>`)}
@@ -155,7 +161,7 @@ export function openDepart(id, restore = null) {
     const back = retour?.getTime() ?? null;
     closeDetail();
     initNav();
-    startNavigation(tid, { retour: back, outingId });
+    startNavigation(tid, { retour: back, outingId, night });
   });
   paint();
 }
@@ -180,27 +186,97 @@ function summarize() {
   ].filter(Boolean).join(" · ");
 }
 
-// La journée dans l'ordre des heures : départ, étapes, arrivée, et la nuit à sa place.
-function paintDay() {
-  const { hours, sunset, arrival, night, marginMin } = lightInfo(trail, depart);
-  const start = depart.getTime();
+// ---------- La nuit ----------
+const kmText = (v) => `km ${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}`;
+const walk = () => ({ departMs: depart.getTime(), totalKm: trail.distance, hours: lightInfo(trail, depart).hours, profile: profileOf(trail) });
+const splitOf = () => splitNight({ ...walk(), night });
+
+// Le lieu proposé : un repère « Nuit / bivouac » posé sur le tracé, sinon la moitié de l'effort.
+function proposedKm() {
+  const locate = trackLocator(trail.mainline || trackOf(trail), trail.distance);
+  const spot = trailMarks(trail).filter((m) => m.kind === "sleep").map((m) => locate?.(m.lat, m.lon))
+    .find((l) => l && l.offM <= ANNOT_NEAR_M && l.km > 0.5 && l.km < trail.distance - 0.5);
+  return Math.round((spot ? spot.km : halfwayKm(walk())) * 10) / 10;
+}
+
+function campFacts() {
+  const split = splitOf();
+  if (!split) return "";
+  const profile = profileOf(trail);
+  const ele = profile?.reduce((a, b) => (Math.abs(b.km - night.km) < Math.abs(a.km - night.km) ? b : a)).ele;
+  const water = waterKms.length
+    ? waterKms.reduce((a, b) => (Math.abs(b - night.km) < Math.abs(a - night.km) ? b : a)) : null;
+  return [kmText(night.km), ele != null ? `${Math.round(ele).toLocaleString("fr-FR")} m` : "", hm(split.arriveMs),
+    water != null ? `eau ${kmText(water)}` : ""].filter(Boolean).join(" · ");
+}
+
+function setNight(next) {
+  night = next;
+  if (!retourEdited) { retour = suggestRetour(); el("#dp-retour").value = localInput(retour); }
+  const o = outingId && getOuting(outingId);
+  if (o) saveOuting({ id: o.id, night });
+  paint();
+}
+
+function paintNight() {
+  const box = el("#dp-night");
+  box.hidden = lightInfo(trail, depart).hours == null || !(trail.distance > 1);
+  if (box.hidden) return;
+  box.innerHTML = `
+    <label class="st-depart">Nuit en bivouac<span class="switch"><input type="checkbox" id="dp-bivouac"${night ? " checked" : ""} /><span class="slider-sw"></span></span></label>
+    ${night ? `
+      <p class="so-camp" id="dp-camp" aria-live="polite">${esc(campFacts())}</p>
+      <input type="range" id="dp-camp-km" min="0.5" max="${(trail.distance - 0.1).toFixed(1)}" step="0.1" value="${night.km}" aria-label="Kilomètre du bivouac" />
+      <label class="st-depart">Reprise<input type="time" id="dp-resume" value="${esc(night.time)}" /></label>` : ""}`;
+  el("#dp-bivouac").addEventListener("change", (e) => {
+    setNight(e.target.checked ? { km: proposedKm(), time: NIGHT_RESUME } : null);
+    el("#dp-bivouac").focus();
+  });
+  el("#dp-camp-km")?.addEventListener("input", (e) => {
+    night = { ...night, km: Number(e.target.value) };
+    el("#dp-camp").textContent = campFacts();
+  });
+  el("#dp-camp-km")?.addEventListener("change", () => { setNight(night); el("#dp-camp-km").focus(); });
+  el("#dp-resume")?.addEventListener("change", (e) => { if (e.target.value) setNight({ ...night, time: e.target.value }); });
+}
+
+// La marche dans l'ordre des heures : départ, étapes, arrivée, et la nuit à sa place. Avec un
+// bivouac, une carte par jour et une pour la nuit, chacune avec sa météo.
+function paintDays() {
+  const split = splitOf(), start = depart.getTime(), whole = lightInfo(trail, depart);
   const steps = outingsFor(trail.id).find((o) => o.id === outingId)?.steps || null;
-  const km = (v) => `km ${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}`;
-  const long = trail.bivouac || hours > 14;
-  const rows = [{ t: start, label: "Départ" }];
-  for (const m of timeline({ departMs: start, totalKm: trail.distance, hours, profile: profileOf(trail), steps })) {
-    const last = m.label === "Arrivée";
-    const late = last && !long && (night || marginMin < 60);
-    const margin = last && !long && !night && marginMin != null
+  const marks = timeline({ ...walk(), steps, night });
+  const cut = marks.findIndex((m) => m.resume);
+  const date = (ms) => {
+    const t = new Date(ms).toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" });
+    return t[0].toUpperCase() + t.slice(1);
+  };
+  const parts = split
+    ? [{ title: date(start), list: dayRows({ t: start, label: "Départ" }, marks.slice(0, cut), lightInfo(trail, depart, new Date(split.arriveMs))) },
+       { title: "Nuit au bivouac", list: "" },
+       { title: date(split.resumeMs), list: dayRows(marks[cut], marks.slice(cut + 1), lightInfo(trail, new Date(split.resumeMs), new Date(split.endMs))) }]
+    : [{ title: "La journée", list: dayRows({ t: start, label: "Départ" }, marks, whole, trail.bivouac || whole.hours > 14) }];
+  el("#dp-days").innerHTML = parts.map((p) => `<h2 class="so-h">${p.title}</h2><section class="so-card">
+      <div class="dp-weather">${statusLine({ ic: "cloud", level: "unknown", title: "Météo", sub: "Chargement…" })}</div>
+      ${p.list && `<ol class="so-day">${p.list}</ol>`}</section>`).join("");
+}
+
+// `long` : trop long pour une journée, sans nuit prévue ; la marge de jour n'aurait pas de sens.
+function dayRows(first, marks, { sunset, arrival, night: dawn, marginMin }, long = false) {
+  const rows = [first.resume ? { ...first, sub: kmText(first.km) } : first];
+  marks.forEach((m, i) => {
+    const last = i === marks.length - 1;
+    const late = last && !long && (dawn || marginMin < 60);
+    const margin = last && !long && !dawn && marginMin != null
       ? `${marginMin < 0 ? "dépassement" : "marge"} ${fmtDuration(Math.abs(marginMin) / 60)}` : "";
-    rows.push({ t: m.t, label: m.label, sub: margin ? `${margin} hors pauses` : km(m.km), late });
-  }
+    rows.push({ t: m.t, label: m.label, sub: margin ? `${m.camp ? `${kmText(m.km)} · ` : ""}${margin} hors pauses` : kmText(m.km), late });
+  });
   if (!arrival) rows.push({ t: null, label: "Arrivée inconnue", sub: "Dénivelé manquant" });
-  if (night) rows.push({ t: night.getTime(), label: "Lever du soleil" });
+  if (dawn) rows.push({ t: dawn.getTime(), label: "Lever du soleil" });
   else if (sunset) rows.push({ t: sunset.getTime(), label: "Coucher du soleil", night: true });
   rows.sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity));
-  const day = depart.toDateString();
-  el("#dp-day").innerHTML = rows.map((r) => {
+  const day = new Date(first.t).toDateString();
+  return rows.map((r) => {
     const other = r.t && new Date(r.t).toDateString() !== day
       ? new Date(r.t).toLocaleDateString("fr-FR", { weekday: "short" }) : "";
     return `<li class="${r.night ? "so-night" : ""}${r.late ? " so-late" : ""}">
@@ -212,6 +288,11 @@ function paintDay() {
 
 // Eau : ce qu'on sait, sinon « inconnue » — jamais un silence qui rassure.
 function paintWater(run) {
+  waterKm(trail).then((kms) => {
+    if (run !== seq) return;
+    waterKms = kms;
+    if (night) el("#dp-camp").textContent = campFacts();
+  }).catch(() => {});
   waterLine(trail).then((html) => {
     if (run !== seq) return;
     el("#dp-water").innerHTML = html || statusLine({ ic: "drop", level: "unknown", title: "Eau inconnue",
@@ -232,7 +313,7 @@ function paintOuting() {
     : statusLine({ ic: "calendar", title: "Pas encore enregistrée", action: button("dp-keep", "Enregistrer") });
   el("#dp-keep")?.addEventListener("click", () => {
     ensureSavedCopy(trail).catch(() => {}); // la sortie garde son tracé, même catalogue vidé
-    outingId = saveOuting({ trailId: trail.id, date: localDay(depart.getTime()), time: localTime(depart.getTime()) }).id;
+    outingId = saveOuting({ trailId: trail.id, date: localDay(depart.getTime()), time: localTime(depart.getTime()), night }).id;
     paintOuting();
   });
   el("#dp-edit")?.addEventListener("click", () => {
@@ -240,7 +321,7 @@ function paintOuting() {
     openOutingForm(trail, { existing: getOuting(outingId) }).then((rec) => {
       if (!isDepartOpen() || trail.id !== tid) return;
       // Date changée ou sortie supprimée dans le formulaire : l'écran se relit.
-      openDepart(tid, rec ? null : { depart: depart.getTime(), retour: retour?.getTime() ?? null, retourEdited, prepared });
+      openDepart(tid, rec ? null : { depart: depart.getTime(), retour: retour?.getTime() ?? null, retourEdited, prepared, night });
     });
   });
 }
@@ -248,15 +329,16 @@ function paintOuting() {
 function paint() {
   const run = ++seq;
   paintPack();
-  paintDay();
+  paintNight();
+  paintDays();
   paintWater(run);
   paintOuting();
   paintContact();
   paintWatch();
   summarize();
-  weatherLine(trail, depart).then((html) => {
+  weatherLines(trail, depart, splitOf()).then((rows) => {
     if (run !== seq) return;
-    el("#dp-weather").innerHTML = html;
+    panel.querySelectorAll(".dp-weather").forEach((box, i) => { box.innerHTML = rows[i]; });
     summarize();
   });
   paintBattery(run);
@@ -287,7 +369,7 @@ function paintContact() {
 
   // Le message est bâti tout de suite : les liens sont prêts avant le clic, et le
   // partage système part dans le geste, sans attente.
-  const msg = retour ? preparePlan(trail.id, retour, depart) : "";
+  const msg = retour ? preparePlan(trail.id, retour, depart, night) : "";
   const mark = (name) => {
     prepared = { key: planKey(), name };
     setTimeout(() => { paintContact(); summarize(); }, 0);
@@ -327,7 +409,7 @@ function paintWatch() {
             sub: limits, action: retour ? button("Armer") : "" });
   el("#dp-arm")?.addEventListener("click", () => {
     if (on && !here && !confirm(`Une veille est armée pour « ${w.trailName} » (retour ${hourLabel(w.retour)}). La remplacer par celle-ci ?`)) return;
-    preparePlan(trail.id, retour, depart);
+    preparePlan(trail.id, retour, depart, night);
     armWatch();
     paintWatch(); summarize();
   });

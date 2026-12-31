@@ -64,3 +64,25 @@ export function hazards(samples, wdata, depart, totalH) {
   out.gusty = (out.gustMax ?? 0) >= GUST_KMH;
   return out;
 }
+
+/** Relevé d'une sortie coupée par une nuit : [jour 1, nuit sur place, jour 2]. */
+export function nightParts(samples, wdata, depart, split, camp, totalH) {
+  // Le bivouac borne les deux jours ; sans relevé à son altitude (prévision enregistrée), on
+  // prend l'échantillon le plus proche, ramené à son altitude (0,65 °C pour 100 m).
+  let k = samples.length - 1;
+  if (samples[k].h !== camp.h) samples.forEach((s, i) => { if (Math.abs(s.h - camp.h) < Math.abs(samples[k].h - camp.h)) k = i; });
+  const pick = (keep, from) => {
+    const ids = samples.map((_, i) => i).filter((i) => keep(samples[i].h) || i === k);
+    return [ids.map((i) => ({ ...samples[i], h: Math.max(0, samples[i].h - from) })), ids.map((i) => wdata[i])];
+  };
+  const night = hazards([{ ...samples[k], h: 0 }], [wdata[k]], new Date(split.arriveMs), (split.resumeMs - split.arriveMs) / 3600000);
+  if (samples[k].ele != null && camp.ele != null && night.tMin != null) {
+    const dt = (samples[k].ele - camp.ele) * 0.0065;
+    night.tMin += dt; night.tMax += dt;
+  }
+  return [
+    hazards(...pick((h) => h <= camp.h, 0), depart, camp.h),
+    night,
+    hazards(...pick((h) => h >= camp.h, camp.h), new Date(split.resumeMs), totalH - camp.h),
+  ];
+}

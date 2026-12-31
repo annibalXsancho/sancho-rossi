@@ -2,7 +2,9 @@
 // Indissociables : planMessage/showPrealert lisent watchTopic + state.contacts.
 import { esc } from "./escape.js";
 import { state, storedJSON, BASE_TRAILS as TRAILS, catalogTrails, getTrail, trackOf, gainOf, estDurationH, outingsFor } from "./state.js";
-import { timeline, planText } from "./planmarch.js";
+import { timeline, planText, splitNight } from "./planmarch.js";
+import { cumulative, pointAt } from "./navgeo.js";
+import { localDay } from "./sortie.js";
 import { cumulativeKm } from "./metrics.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
@@ -497,7 +499,9 @@ export function contactHref(c, text, subject = "Plan de marche — Sancho Rossi"
 // Remplit le plan de marche (mêmes champs que l'onglet Sécurité) et renvoie le message.
 let planDepart = null; // départ complet (jour et heure) venu d'« Avant de partir »
 
-export function preparePlan(trailId, retour, depart = null) {
+let planNight;         // nuit de l'écran « Sortie » (null = aucune) ; undefined : celle de la sortie enregistrée
+
+export function preparePlan(trailId, retour, depart = null, night = undefined) {
   renderSafety(); // peuple la liste des itinéraires
   const sel = document.getElementById("plan-trail");
   if (![...sel.options].some((o) => o.value === trailId)) sel.add(new Option(getTrail(trailId)?.name, trailId));
@@ -506,6 +510,7 @@ export function preparePlan(trailId, retour, depart = null) {
   document.getElementById("plan-date").value = `${retour.getFullYear()}-${p(retour.getMonth() + 1)}-${p(retour.getDate())}`;
   document.getElementById("plan-retour").value = `${p(retour.getHours())}:${p(retour.getMinutes())}`;
   planDepart = depart?.getTime() ?? null;
+  planNight = night;
   if (depart) document.getElementById("plan-depart").value = `${p(depart.getHours())}:${p(depart.getMinutes())}`;
   renderPlanPreview();
   return document.getElementById("plan-preview").value;
@@ -518,6 +523,12 @@ export function profileOf(t) {
   if (t.eles?.length === track.length) return cumulativeKm(track).map((km, i) => ({ km, ele: t.eles[i] }));
   const eles = state.elev[t.id]?.eles;
   return eles?.length > 1 ? eles.map((ele, i) => ({ km: (t.distance * i) / (eles.length - 1), ele })) : null;
+}
+
+/** Position au kilomètre annoncé (la distance de la fiche, pas celle de la ligne dessinée). */
+export function pointAtKm(t, km) {
+  const line = t.mainline || trackOf(t), cum = cumulative(line);
+  return pointAt(line, cum, (km / (t.distance || cum.at(-1))) * cum.at(-1));
 }
 
 function planMessage() {
@@ -533,10 +544,14 @@ function planMessage() {
   if (departMs && retourMs && departMs > retourMs) departMs -= 86400000; // parti la veille
   const gain = gainOf(t);
   const hours = t.distance > 0 ? estDurationH(t) : 0;
-  const outing = outingsFor(t.id).find((o) => o.steps?.length);
+  const steps = outingsFor(t.id).find((o) => o.steps?.length)?.steps;
+  const night = planNight !== undefined ? planNight : outingsFor(t.id)[0]?.night || null;
+  if (night && planDepart == null && departMs && localDay(departMs) === localDay(retourMs)) departMs -= 86400000;
+  const walk = { departMs, totalKm: t.distance, hours, profile: profileOf(t), night };
   return planText({
     trail: t, gain, hours, departMs, retourMs,
-    steps: timeline({ departMs, totalKm: t.distance, hours, profile: profileOf(t), steps: outing?.steps }),
+    steps: timeline({ ...walk, steps }),
+    camp: splitNight(walk) && pointAtKm(t, night.km),
     start: trackOf(t)[0],
     lastPos: state.lastPos,
     topic: watchTopic,
@@ -668,6 +683,7 @@ export function initSecurity() {
 
   ["plan-trail", "plan-date", "plan-depart", "plan-retour"].forEach((id) =>
     document.getElementById(id).addEventListener("change", () => {
+      planNight = undefined;
       planDepart = null; // une saisie ici prime sur le départ préparé ailleurs
       renderPlanPreview();
     })

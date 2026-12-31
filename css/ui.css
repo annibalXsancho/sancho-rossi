@@ -593,6 +593,10 @@ input[type="search"]::-webkit-search-cancel-button { -webkit-appearance: none; a
 #depart-panel .st-actions:empty { display: none; }
 #depart-panel .em-list { margin: 0; }
 /* La journée : une heure, un fil, un fait. */
+/* La nuit : un interrupteur, puis le lieu et l'heure de reprise. */
+.so-bivouac .switch { margin-left: auto; }
+.so-bivouac input[type=range] { display: block; width: 100%; margin: 0; }
+.so-camp { margin: 0; color: var(--text-soft); font-size: var(--fs-base); font-variant-numeric: tabular-nums; }
 .so-day { list-style: none; margin: 0; padding: var(--sp-3) 0; }
 .so-day li { display: grid; grid-template-columns: 62px 1fr; gap: var(--sp-5); position: relative; padding-bottom: var(--sp-4); }
 .so-day li:last-child { padding-bottom: 0; }

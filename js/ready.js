@@ -33,24 +33,36 @@ export const fmtAgo = (ms) => {
 /** Durée de marche estimée (h), ou null si la distance ou le dénivelé manquent. */
 export const walkHours = (t) => (t.distance > 0 && gainOf(t) != null ? estDurationH(t) : null);
 
-/** Lumière : arrivée, coucher du soleil et marge en minutes (null = inconnu). */
-export function lightInfo(t, depart) {
+/**
+ * Lumière : arrivée, coucher du soleil et marge en minutes (null = inconnu). `arrival` : fin de
+ * l'étape si ce n'est pas celle du parcours entier (sortie avec une nuit).
+ */
+export function lightInfo(t, depart, arrival = null) {
   const hours = walkHours(t);
   const at = t.center || trackOf(t)[0];
   const sunset = at ? sunTimes(at[0], at[1], depart).sunset : null;
   if (hours == null || !sunset) return { hours, sunset, arrival: null, marginMin: null };
-  const arrival = new Date(depart.getTime() + hours * 3600000);
+  arrival ||= new Date(depart.getTime() + hours * 3600000);
   const night = nightWalk(at[0], at[1], depart, arrival); // lever suivant, si on marche de nuit
   return { hours, sunset, arrival, night, marginMin: Math.round((sunset - arrival) / 60000) };
 }
 
-/** Ligne météo pour le départ choisi — asynchrone (réseau ou pack). */
-export async function weatherLine(t, depart) {
-  const f = await forecastFor(t, depart).catch(() => null);
+/**
+ * Lignes météo pour le départ choisi — asynchrone (réseau ou pack). Une ligne pour la journée,
+ * trois avec une nuit (`split`, splitNight) : jour 1, nuit au bivouac, jour 2.
+ */
+export async function weatherLines(t, depart, split = null) {
+  const f = await forecastFor(t, depart, split).catch(() => null);
+  if (!split) return [weatherRow(f, depart)];
+  return [depart, new Date(split.arriveMs), new Date(split.resumeMs)]
+    .map((from, i) => weatherRow(f && { at: f.at, offline: f.offline, ...f.parts[i] }, from, i === 1));
+}
+
+function weatherRow(f, depart, night = false) {
   const day = depart.toLocaleDateString("fr-FR", { weekday: "short", day: "numeric", month: "short" });
   if (!f) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue", sub: "Hors réseau, aucune prévision enregistrée" });
   const age = `relevée ${fmtAgo(f.at)}${f.offline ? " (enregistrée)" : ""}`;
-  if (f.outside) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue pour ce départ", sub: `${day} : hors prévision · ${age}` });
+  if (f.outside) return statusLine({ ic: "cloud", level: "unknown", title: night ? "Météo inconnue pour cette nuit" : "Météo inconnue pour ce départ", sub: `${day} : hors prévision · ${age}` });
   const [lo, hi] = [Math.round(f.tMin), Math.round(f.tMax)], temps = lo === hi ? `${lo}°` : `${lo}° à ${hi}°`;
   const mm = `${f.rain.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} mm`;
   const rain = f.probaMax != null ? `pluie ${f.probaMax} %${f.rain >= 1 ? ` (${mm})` : ""}` : `pluie ${mm}`;
@@ -60,15 +72,16 @@ export async function weatherLine(t, depart) {
     f.stormAt ? `orages possibles dès ${hm(f.stormAt)}` : "",
     f.gusty ? `rafales ${Math.round(f.gustMax)} km/h` : "",
     snow,
+    night && f.tMin <= 0 ? `gel, ${lo}°` : "",
     f.wet ? rain : "",
   ].filter(Boolean);
   const calm = [f.wet ? "" : rain, f.gusty ? "" : `vent ${Math.round(f.windMax ?? 0)} km/h`].filter(Boolean);
   const title = alerts.join(", ") || `${temps}, ${rain}`;
   return statusLine({
-    ic: f.stormAt ? "storm" : !alerts.length ? "cloudSun" : f.wet ? "rain" : snow && !f.gusty ? "snow" : "alert",
+    ic: f.stormAt ? "storm" : !alerts.length ? (night ? "moon" : "cloudSun") : f.wet ? "rain" : (snow || (night && lo <= 0)) && !f.gusty ? "snow" : "alert",
     level: alerts.length || Date.now() - f.at > 12 * 3600000 ? "todo" : "ok",
     title: title[0].toUpperCase() + title.slice(1),
-    sub: [`${day} à ${hm(depart)}`, ...(alerts.length ? [temps, ...calm] : calm.slice(-1)), age].join(" · "),
+    sub: [night ? "" : `${day} à ${hm(depart)}`, ...(alerts.length ? [temps, ...calm] : calm.slice(-1)), age].filter(Boolean).join(" · "),
   });
 }
 

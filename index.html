@@ -18,13 +18,13 @@
   <!-- Ordre des couches : MapLibre, puis l'habillage historique, puis les composants communs. -->
   <style>@import url("https://unpkg.com/maplibre-gl@5.24.0/dist/maplibre-gl.css") layer(vendor); @layer vendor, legacy, ui;</style>
   <link rel="stylesheet" href="css/style.css?v=929" />
-  <link rel="stylesheet" href="css/ui.css?v=930" />
+  <link rel="stylesheet" href="css/ui.css?v=931" />
   <script type="importmap">
     {
       "imports": {
         "./js/escape.js": "./js/escape.js?v=700",
         "./js/geo.js": "./js/geo.js?v=700",
-        "./js/state.js": "./js/state.js?v=930",
+        "./js/state.js": "./js/state.js?v=931",
         "./js/storage.js": "./js/storage.js?v=929",
         "./js/net.js": "./js/net.js?v=501",
         "./js/toast.js": "./js/toast.js?v=502",
@@ -32,20 +32,20 @@
         "./js/photos.js": "./js/photos.js?v=516",
         "./js/mapillary.js": "./js/mapillary.js?v=502",
         "./js/weather.js": "./js/weather.js?v=902",
-        "./js/hazards.js": "./js/hazards.js?v=930",
+        "./js/hazards.js": "./js/hazards.js?v=931",
         "./js/sos.js": "./js/sos.js?v=930",
-        "./js/hikeweather.js": "./js/hikeweather.js?v=930",
+        "./js/hikeweather.js": "./js/hikeweather.js?v=931",
         "./js/map.js": "./js/map.js?v=930",
         "./js/basemap.js": "./js/basemap.js?v=913",
         "./js/compass.js": "./js/compass.js?v=902",
-        "./js/filters.js": "./js/filters.js?v=930",
+        "./js/filters.js": "./js/filters.js?v=931",
         "./js/trails.js": "./js/trails.js?v=930",
         "./js/gpx.js": "./js/gpx.js?v=930",
         "./js/sharecodec.js": "./js/sharecodec.js?v=909",
         "./js/detail.js": "./js/detail.js?v=930",
         "./js/share.js": "./js/share.js?v=930",
         "./js/catalog.js": "./js/catalog.js?v=930",
-        "./js/depart.js": "./js/depart.js?v=930",
+        "./js/depart.js": "./js/depart.js?v=931",
         "./js/brouter.js": "./js/brouter.js?v=914",
         "./js/trailnet.js": "./js/trailnet.js?v=909",
         "./js/routing.js": "./js/routing.js?v=914",
@@ -58,10 +58,10 @@
         "./js/places.js": "./js/places.js?v=914",
         "./js/meteomap.js": "./js/meteomap.js?v=909",
         "./js/geosearch.js": "./js/geosearch.js?v=930",
-        "./js/nav.js": "./js/nav.js?v=930",
+        "./js/nav.js": "./js/nav.js?v=931",
         "./js/navgeo.js": "./js/navgeo.js?v=700",
-        "./js/navview.js": "./js/navview.js?v=909",
-        "./js/security.js": "./js/security.js?v=930",
+        "./js/navview.js": "./js/navview.js?v=931",
+        "./js/security.js": "./js/security.js?v=931",
         "./js/astro.js": "./js/astro.js?v=930",
         "./js/conditions.js": "./js/conditions.js?v=930",
         "./js/vigie.js": "./js/vigie.js?v=902",
@@ -71,25 +71,26 @@
         "./js/zoneselect.js": "./js/zoneselect.js?v=909",
         "./js/explorer.js": "./js/explorer.js?v=914",
         "./js/haptic.js": "./js/haptic.js?v=928",
-        "./js/known.js": "./js/known.js?v=930",
+        "./js/known.js": "./js/known.js?v=931",
+        "./js/range2.js": "./js/range2.js?v=931",
         "./js/fiche3d.js": "./js/fiche3d.js?v=930",
         "./js/syncmerge.js": "./js/syncmerge.js?v=929",
         "./js/sync.js": "./js/sync.js?v=929",
-        "./js/outings.js": "./js/outings.js?v=915",
+        "./js/outings.js": "./js/outings.js?v=931",
         "./js/importgpx.js": "./js/importgpx.js?v=909",
         "./js/dem.js": "./js/dem.js?v=930",
         "./js/sun.js": "./js/sun.js?v=575",
         "./js/sunview.js": "./js/sunview.js?v=700",
         "./js/transit.js": "./js/transit.js?v=582",
         "./js/trains.js": "./js/trains.js?v=914",
-        "./js/ready.js": "./js/ready.js?v=930",
+        "./js/ready.js": "./js/ready.js?v=931",
         "./js/icons.js": "./js/icons.js?v=916",
         "./js/sortie.js": "./js/sortie.js?v=900",
         "./js/recorder.js": "./js/recorder.js?v=900",
         "./js/recstore.js": "./js/recstore.js?v=929",
         "./js/rectrace.js": "./js/rectrace.js?v=900",
         "./js/bilan.js": "./js/bilan.js?v=929",
-        "./js/planmarch.js": "./js/planmarch.js?v=902",
+        "./js/planmarch.js": "./js/planmarch.js?v=931",
         "./js/session.js": "./js/session.js?v=914",
         "./js/compassview.js": "./js/compassview.js?v=930",
         "./js/overlay.js": "./js/overlay.js?v=909",
@@ -251,7 +252,7 @@
           <div class="nav-head">
             <div class="nav-title" id="nav-title"></div>
             <div class="nav-big">
-              <div><span id="nav-remaining">—</span><label>km restants</label></div>
+              <div><span id="nav-remaining">—</span><label id="nav-goal">km restants</label></div>
               <div class="nav-big-end"><span id="nav-eta">—</span><label id="nav-eta-label">arrivée est.</label></div>
             </div>
             <div class="nav-gps" id="nav-gps" data-state="search">Recherche du signal GPS…</div>
@@ -698,8 +699,24 @@
         <button id="filters-close" title="Fermer" aria-label="Fermer">✕</button>
       </div>
       <div class="filters-rows">
-        <label class="filter-row"><span>Distance<b id="filter-dist-value"></b></span><input id="filter-dist" type="range" min="3" max="40" step="1" value="40" /></label>
-        <label class="filter-row"><span>Dénivelé<b id="filter-gain-value"></b></span><input id="filter-gain" type="range" min="100" max="2000" step="100" value="2000" /></label>
+        <div class="range2" id="filter-dist">
+          <div class="range2-head"><span>Distance</span><b></b></div>
+          <div class="range2-bars" aria-hidden="true"></div>
+          <div class="range2-track">
+            <i></i>
+            <input type="range" min="0" max="40" step="1" value="0" aria-label="Distance minimum" />
+            <input type="range" min="0" max="40" step="1" value="40" aria-label="Distance maximum" />
+          </div>
+        </div>
+        <div class="range2" id="filter-gain">
+          <div class="range2-head"><span>Dénivelé</span><b></b></div>
+          <div class="range2-bars" aria-hidden="true"></div>
+          <div class="range2-track">
+            <i></i>
+            <input type="range" min="0" max="2500" step="50" value="0" aria-label="Dénivelé minimum" />
+            <input type="range" min="0" max="2500" step="50" value="2500" aria-label="Dénivelé maximum" />
+          </div>
+        </div>
         <div class="filter-row"><span>Forme</span><div class="filter-group" id="filter-shape"><button class="chip" type="button" aria-pressed="false" data-value="boucle">Boucle</button><button class="chip" type="button" aria-pressed="false" data-value="ligne">Aller simple</button></div></div>
         <div class="filter-row"><span>Tri</span><div class="filter-group" id="sort-by"><button class="chip" type="button" aria-pressed="false" data-value="proche">Proche</button><button class="chip" type="button" aria-pressed="false" data-value="distance">Court</button><button class="chip" type="button" aria-pressed="false" data-value="gain">Peu de D+</button></div></div>
       </div>
@@ -763,7 +780,7 @@
     <div class="primal-panel">
       <div class="primal-metrics">
         <div class="primal-cell"><span id="primal-done">—</span><label>km parcourus</label></div>
-        <div class="primal-cell"><span id="primal-remaining">—</span><label>km restants</label></div>
+        <div class="primal-cell"><span id="primal-remaining">—</span><label id="primal-goal">km restants</label></div>
       </div>
       <div id="primal-status" class="primal-status"></div>
       <div id="primal-off" class="primal-off hidden">Hors tracé</div>
