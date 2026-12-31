@@ -47,7 +47,22 @@ le vrai coffre) :
 - Les itinéraires antérieurs à la synchro, et ceux déjà envoyés à un autre coffre, n'étaient jamais
   envoyés : corrigé.
 
+**Évaluation et douze défauts graves, 31/12/2026** (coquille v150, sur `claude/project-thread-6vtymk`,
+essayé dans Chromium, réseau coupé ou muet et GPS simulés, jamais sur un vrai téléphone) :
+- Heure d'arrivée avec la descente restante ; marche de nuit reconnue ; montée, descente et sens de
+  marche des 1 177 randos remesurés ; altitudes lues dans le téléphone (100 points d'API avant).
+- Sorties et navigation gardent leur tracé ; GPX abîmé ou à plusieurs tracés ; préférence illisible ;
+  chercher un lieu ne vide plus la liste.
+- Réseau muet : la carte s'affiche depuis la copie locale au bout de 2,5 s ; police livrée avec l'appli ;
+  packs indépendants de la version hebdomadaire des tuiles (les anciens sont convertis au démarrage).
+- Météo : une seule règle pour la fiche et « Sortie » (orage, pluie, rafales, neige au sol).
+- Urgence : GPS écouté tant que le panneau est ouvert, meilleur relevé gardé, un bouton par contact,
+  message avec nom, rando et kilomètre ; veille levée renvoyée tant que le canal n'a pas répondu.
+
 ## À faire, dans l'ordre
+0. **Format visé : 20 à 40 km, une nuit de bivouac possible.** Deux jours dans « Sortie » (où dormir,
+   reprise au matin, météo et lumière par jour) ; filtre de distance à deux bornes sur la carte ;
+   catalogue : 54 randos sur 1 177 font entre 20 et 40 km.
 1. **Retours du propriétaire après essai sur son téléphone** : « Créer », SMS, partage, boussole,
    wake-lock, mode avion.
 2. **Harmonisation de la mise en page** : première étape faite (23/12/2026, `css/ui.css`) — échelle,
@@ -60,7 +75,6 @@ le vrai coffre) :
    durées calibrées sur l'allure réelle.
 
 ## Défauts connus
-- Heure d'arrivée calculée de deux façons (fiche / météo à l'heure de passage) : unifier.
 - Navigation, téléphone debout : boutons ronds (calques, repère, boussole) sous la feuille quand elle est dépliée.
 - Téléphone couché, clavier ouvert : un ou deux résultats de recherche visibles, la liste défile.
 - Bilan : « Excellent » seul sur sa ligne.

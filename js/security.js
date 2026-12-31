@@ -1,7 +1,7 @@
 // Sancho Rossi — sécurité : veille automatique ntfy, contacts, position, plan de marche
 // Indissociables : planMessage/showPrealert lisent watchTopic + state.contacts.
 import { esc } from "./escape.js";
-import { state, BASE_TRAILS as TRAILS, catalogTrails, getTrail, trackOf, gainOf, estDurationH, outingsFor } from "./state.js";
+import { state, storedJSON, BASE_TRAILS as TRAILS, catalogTrails, getTrail, trackOf, gainOf, estDurationH, outingsFor } from "./state.js";
 import { timeline, planText } from "./planmarch.js";
 import { cumulativeKm } from "./metrics.js";
 import { fetchRetry } from "./net.js";
@@ -9,6 +9,7 @@ import { toast } from "./toast.js";
 import { touchPrefs } from "./sync.js";
 import { emergencyHtml } from "./emergency.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
+import { betterFix, sosText, smsLink } from "./sos.js";
 
 // ---------- Veille : alerte si le retour n'est pas confirmé ----------
 // Elle ne se lève QUE sur un geste explicite (« Je suis rentré » / « Je vais bien ») :
@@ -19,7 +20,7 @@ if (!watchTopic) {
   watchTopic = "sancho-" + Math.random().toString(36).slice(2, 10);
   localStorage.setItem("sr-topic", watchTopic);
 }
-let watch = JSON.parse(localStorage.getItem("sr-watch") || "null");
+let watch = storedJSON("sr-watch");
 
 const ALERT_DELAY_H = 5;    // alerte 5 h après l'heure de retour prévue
 const PREWARN_MIN = 30;     // pré-alerte adressée à l'utilisateur 30 min avant
@@ -72,9 +73,26 @@ export function armWatch() {
 function disarmWatch(reason) {
   if (!watch) return;
   watch.armed = false;
+  watch.clearing = reason; // gardé jusqu'à ce que le canal l'ait reçu
   saveWatch();
   document.getElementById("prealert").classList.add("hidden");
-  ntfyPush("✓ Veille levée — Sancho Rossi", reason);
+  sendClearance().then((sent) => {
+    if (!sent) toast("Veille levée ici, proches non prévenus : nouvel essai, appli ouverte.", { type: "error" });
+  });
+}
+
+// « Tout va bien » non parti (pas de réseau au parking) : redemandé chaque minute, sinon les
+// proches resteraient sur une alerte.
+let clearing = false;
+async function sendClearance() {
+  const w = watch;
+  if (!w?.clearing || clearing) return true;
+  clearing = true;
+  const res = await ntfyPush("✓ Veille levée — Sancho Rossi", w.clearing);
+  clearing = false;
+  if (!res?.ok) return false;
+  if (watch === w) { delete w.clearing; saveWatch(); }
+  return true;
 }
 
 // Envois en vol (évite les doublons entre le tick, le retour au premier plan et `online`).
@@ -102,6 +120,7 @@ async function sendOnce(w, flag, title, body, priority) {
 }
 
 export function checkWatch() {
+  if (watch?.clearing) sendClearance();
   if (!watch?.armed) return;
   const w = watch;
   const now = Date.now();
@@ -138,10 +157,7 @@ function showPrealert(failed = false) {
   document.getElementById("prealert-links").innerHTML = due
     ? state.contacts.map((c) => {
         const head = watch.alertSent ? "FAUSSE ALERTE ou besoin d'aide" : "Retour non confirmé";
-        const msg = encodeURIComponent(`${head} — ${watch.trailName}. ${planMessage()}`);
-        const href = c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
-          : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
-          : `mailto:${c.addr}?body=${msg}`;
+        const href = contactHref(c, `${head} — ${watch.trailName}. ${planMessage()}`, head);
         return `<a class="btn" href="${esc(href)}" target="_blank" rel="noopener">${esc(c.name)}</a>`;
       }).join("")
     : "";
@@ -247,14 +263,15 @@ export function resumePosWatch() {
 }
 
 export function savePos(pos) {
-  state.lastPos = {
+  const now = Date.now(), ts = pos.timestamp;
+  state.lastPos = betterFix(state.lastPos, {
     lat: pos.coords.latitude,
     lon: pos.coords.longitude,
     acc: Math.round(pos.coords.accuracy),
     alt: pos.coords.altitude != null ? Math.round(pos.coords.altitude) : null,
-    ts: Date.now(),
-  };
-  localStorage.setItem("sr-lastpos", JSON.stringify(state.lastPos));
+    ts: ts > now - 86400000 && ts <= now ? ts : now, // heure du relevé, pas celle de sa lecture
+  });
+  try { localStorage.setItem("sr-lastpos", JSON.stringify(state.lastPos)); } catch { /* stockage plein */ }
   renderPos();
   renderPlanPreview();
 }
@@ -272,7 +289,7 @@ function renderPos() {
 // toujours être tenté. ntfy (data/wifi) est un complément : direct si le réseau
 // répond, mis en file sinon (pas de Background Sync API dans cette PWA — un
 // listener `online` + le tick de la veille suffisent, l'app doit rester ouverte).
-let sosQueue = JSON.parse(localStorage.getItem("sr-sos-queue") || "[]");
+let sosQueue = storedJSON("sr-sos-queue", []);
 
 function saveSosQueue() {
   localStorage.setItem("sr-sos-queue", JSON.stringify(sosQueue));
@@ -288,34 +305,31 @@ function renderSosStatus() {
   }
 }
 
-// Un relevé neuf, sans jamais bloquer l'appelant : sinon la dernière position connue.
-function freshPosition() {
+// Écoute le GPS jusqu'à un bon point (±30 m) ou `maxMs`, puis rend le meilleur connu : le
+// premier relevé d'un téléphone sorti du sac est souvent à plusieurs centaines de mètres.
+const GOOD_M = 30;
+function freshPosition(maxMs = 45000) {
   return new Promise((resolve) => {
     if (!navigator.geolocation) { resolve(state.lastPos); return; }
-    let done = false;
-    const finish = () => { if (!done) { done = true; resolve(state.lastPos); } };
-    navigator.geolocation.getCurrentPosition(
-      (pos) => { savePos(pos); finish(); },
-      finish,
-      { enableHighAccuracy: true, timeout: 8000 }
+    const finish = () => { clearTimeout(timer); navigator.geolocation.clearWatch(id); resolve(state.lastPos); };
+    const timer = setTimeout(finish, maxMs);
+    const id = navigator.geolocation.watchPosition(
+      (pos) => { savePos(pos); if (pos.coords.accuracy <= GOOD_M) finish(); },
+      (err) => { if (err.code === 1) finish(); },
+      { enableHighAccuracy: true, maximumAge: 0 }
     );
-    setTimeout(finish, 8500);
   });
 }
 
-function sosMessage(p) {
-  if (!p) return "🆘 J'ai besoin d'aide. Position GPS inconnue pour l'instant.";
-  const d = new Date(p.ts);
-  return `🆘 Ma position : https://maps.google.com/?q=${p.lat.toFixed(5)},${p.lon.toFixed(5)} ` +
-    `(±${p.acc} m${p.alt != null ? `, altitude ${p.alt} m` : ""}, relevée le ${d.toLocaleString("fr-FR", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })})`;
-}
+const ownerName = () => localStorage.getItem("sr-my-name") || "";
 
-// Sans destinataire présélectionné (geste spontané, pas un contact enregistré) —
-// iOS exige `sms:&body=` sans numéro, `?` casse l'ouverture du composeur.
-function smsHref(msg) {
-  const sep = /iPad|iPhone|iPod/.test(navigator.userAgent) ? "&" : "?";
-  return `sms:${sep}body=${encodeURIComponent(msg)}`;
+// La rando en cours et le kilomètre atteint : de quoi lancer des recherches sans coordonnées.
+function currentRoute() {
+  const nav = storedJSON("sr-nav"), t = nav && getTrail(nav.id);
+  return t ? { name: t.name, km: nav.match?.along ?? null, total: t.distance } : null;
 }
+const sosMessage = (p, urgent = true) => sosText(p, { name: ownerName(), route: currentRoute(), urgent });
+const smsHref = (addr, msg) => smsLink(addr, msg, navigator.userAgent, navigator.maxTouchPoints);
 
 export async function drainSosQueue() {
   if (!sosQueue.length || !navigator.onLine) return;
@@ -324,7 +338,7 @@ export async function drainSosQueue() {
   for (const item of sosQueue) {
     const res = await fetchRetry(`https://ntfy.sh/${watchTopic}`, {
       method: "POST",
-      body: sosMessage(item),
+      body: sosMessage(item, item.urgent !== false),
       headers: { Title: encodeURIComponent("🆘 Position partagée — Sancho Rossi"), Priority: "high", Tags: "sos,mountain" },
       timeout: 12000,
       retries: 2,
@@ -340,17 +354,18 @@ export async function drainSosQueue() {
 // écrite dans le message) : attendre le GPS, parfois des dizaines de secondes en fond de
 // vallée, c'est laisser croire que le bouton ne marche pas. Le relevé neuf part ensuite
 // sur ntfy.
-export async function shareSosPosition() {
-  const known = state.lastPos;
-  const msg = sosMessage(known);
-
-  location.href = smsHref(msg);
+export async function shareSosPosition({ urgent = true } = {}) {
+  const msg = sosMessage(state.lastPos, urgent);
+  location.href = smsHref("", msg);
   navigator.clipboard?.writeText(msg).catch(() => {});
+  return sendPosition(urgent);
+}
 
+async function sendPosition(urgent) {
   const p = await freshPosition();
   if (!p) return;
   const queue = () => {
-    sosQueue.push({ lat: p.lat, lon: p.lon, acc: p.acc, alt: p.alt, ts: p.ts });
+    sosQueue.push({ lat: p.lat, lon: p.lon, acc: p.acc, alt: p.alt, ts: p.ts, urgent });
     saveSosQueue();
   };
   if (!navigator.onLine) {
@@ -358,7 +373,7 @@ export async function shareSosPosition() {
     toast("Position copiée. ntfy en attente de réseau, appli ouverte.", { type: "info" });
     return;
   }
-  const res = await ntfyPush("🆘 Position partagée — Sancho Rossi", sosMessage(p), "high");
+  const res = await ntfyPush(`${urgent ? "🆘 " : ""}Position partagée — Sancho Rossi`, sosMessage(p, urgent), "high");
   if (res?.ok) {
     toast("Position copiée et envoyée sur ntfy. SMS non vérifié.", { type: "success" });
   } else {
@@ -369,6 +384,8 @@ export async function shareSosPosition() {
 
 // ---------- Panneau d'urgence ----------
 let sosTimer = null;
+let sosWatch = null;   // GPS écouté tant que le panneau est ouvert
+let sosGpsError = "";
 
 export function fmtAge(ms) {
   const s = Math.max(0, Math.round(ms / 1000));
@@ -396,12 +413,22 @@ function paintNumbers(id, html) {
 function renderSosPanel() {
   const p = state.lastPos;
   paintNumbers("sos-numbers", emergencyHtml(emergencyPoints(), { without112: true }));
+  // Contacts enregistrés, SMS d'abord (il passe sans données) ; seul le lien se met à jour,
+  // jamais le bouton sous le doigt.
+  const contacts = [...state.contacts].sort((a, b) => (b.channel === "sms") - (a.channel === "sms")).slice(0, 3);
+  paintNumbers("sos-contacts", contacts.map((c) =>
+    `<a class="sos-action" data-sos-contact="${esc(c.id)}" target="_blank" rel="noopener">Prévenir ${esc(c.name)}</a>`).join(""));
+  const text = sosMessage(p);
+  for (const a of document.querySelectorAll("[data-sos-contact]")) {
+    const c = contacts.find((x) => x.id === a.dataset.sosContact);
+    if (c) a.href = contactHref(c, text, "SOS");
+  }
   const set = (id, v) => { document.getElementById(id).textContent = v; };
   const age = document.getElementById("sos-age");
   if (!p) {
     set("sos-coords", "inconnue");
     set("sos-alt", "Altitude inconnue");
-    age.textContent = "Recherche du signal GPS…";
+    age.textContent = sosGpsError || "Recherche du signal GPS…";
     age.classList.remove("is-old");
     return;
   }
@@ -417,12 +444,20 @@ export function openSosPanel() {
   document.getElementById("prealert").classList.add("hidden");
   openOverlay("urgence", () => {
     clearInterval(sosTimer);
+    if (sosWatch != null) navigator.geolocation.clearWatch(sosWatch);
+    sosWatch = null;
     document.getElementById("sos-panel").classList.add("hidden");
   });
   renderSosPanel();
   clearInterval(sosTimer);
   sosTimer = setInterval(renderSosPanel, 1000);
-  freshPosition().then(renderSosPanel);
+  sosGpsError = navigator.geolocation ? "" : "GPS indisponible";
+  if (sosWatch == null && navigator.geolocation) {
+    sosWatch = navigator.geolocation.watchPosition(
+      (pos) => { sosGpsError = ""; savePos(pos); renderSosPanel(); },
+      (err) => { sosGpsError = err.code === 1 ? "Position refusée dans les réglages du téléphone" : "Signal GPS introuvable, recherche en cours…"; },
+      { enableHighAccuracy: true, maximumAge: 0 });
+  }
 }
 
 const closeSosPanel = () => closeOverlay("urgence");
@@ -452,11 +487,11 @@ export function offerReturned(then, key = null) {
 export const getWatch = () => watch;
 export { ALERT_DELAY_H };
 
-export function contactHref(c, text) {
+export function contactHref(c, text, subject = "Plan de marche — Sancho Rossi") {
   const msg = encodeURIComponent(text);
   return c.channel === "whatsapp" ? `https://wa.me/${c.addr.replace(/[^\d]/g, "")}?text=${msg}`
-    : c.channel === "sms" ? `sms:${c.addr}?body=${msg}`
-    : `mailto:${c.addr}?subject=${encodeURIComponent("Plan de marche — Sancho Rossi")}&body=${msg}`;
+    : c.channel === "sms" ? smsHref(c.addr, text)
+    : `mailto:${c.addr}?subject=${encodeURIComponent(subject)}&body=${msg}`;
 }
 
 // Remplit le plan de marche (mêmes champs que l'onglet Sécurité) et renvoie le message.
@@ -583,11 +618,17 @@ export function initSecurity() {
   document.addEventListener("visibilitychange", checkWatch);
   window.addEventListener("online", () => { checkWatch(); drainSosQueue(); });
 
-  document.getElementById("btn-sos-position").addEventListener("click", shareSosPosition);
+  document.getElementById("btn-sos-position").addEventListener("click", () => shareSosPosition({ urgent: false }));
   document.getElementById("nav-sos").addEventListener("click", openSosPanel);
   document.getElementById("primal-sos").addEventListener("click", openSosPanel);
   document.getElementById("sos-close").addEventListener("click", closeSosPanel);
-  document.getElementById("sos-share").addEventListener("click", shareSosPosition);
+  document.getElementById("sos-share").addEventListener("click", () => shareSosPosition());
+  document.getElementById("sos-contacts").addEventListener("click", (e) => {
+    if (e.target.closest("[data-sos-contact]")) sendPosition(true);
+  });
+  const nameEl = document.getElementById("my-name");
+  nameEl.value = ownerName();
+  nameEl.addEventListener("input", () => localStorage.setItem("sr-my-name", nameEl.value.trim()));
 
   document.getElementById("returned-later").addEventListener("click", () => closeOverlay("retour"));
   document.getElementById("returned-ok").addEventListener("click", () => {

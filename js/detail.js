@@ -1,7 +1,7 @@
 // Sancho Rossi — fiche itinéraire (page plein écran, façon AllTrails) + vue 3D + profil
 import { icon } from "./icons.js";
 import { esc } from "./escape.js";
-import { state, catalogTrails, getTrail, trackOf, sampleTrack, haversineKm, saveNote, outingsFor, estDurationH } from "./state.js";
+import { state, catalogTrails, getTrail, trackOf, sampleTrack, haversineKm, saveNote, outingsFor, estDurationH, gainOf } from "./state.js";
 import { ensureElevation } from "./api.js";
 import { createProfile } from "./profile.js";
 import { loadWeatherTab } from "./weather.js";
@@ -10,7 +10,7 @@ import { trailPhotos } from "./mapillary.js";
 import { putMeta } from "./storage.js";
 import {
   clearSelection, createFicheMap, drawTrackOn, domMarker, makeIcon,
-  FICHE_BASES, FICHE_OVERLAYS, setFicheBase, setFicheOverlay, enableTerrainOn, baseHasOwnLabels,
+  FICHE_BASES, FICHE_OVERLAYS, setFicheBase, setFicheOverlay, enableTerrainOn, tiltOverGround, baseHasOwnLabels,
 } from "./map.js";
 import { startCompass, stopCompass, shortestRotate } from "./compass.js";
 import { bindCompass } from "./compassview.js";
@@ -24,7 +24,7 @@ import { moonPhase, sunTimes } from "./astro.js";
 import { annotKind } from "./annotations.js";
 import { emergencyHtml } from "./emergency.js";
 import { planSectionHtml, bindPlanSection } from "./media.js";
-import { SAC_LABEL, computeLoss, cumulativeKm, fmtDuration } from "./metrics.js";
+import { highest, SAC_LABEL, computeLoss, cumulativeKm, fmtDuration } from "./metrics.js";
 import { outingsSectionHtml } from "./outings.js";
 import { touchPrefs } from "./sync.js";
 import { shareTrail } from "./share.js";
@@ -524,7 +524,8 @@ function setFull3D(on) {
   if (on) {
     enableTerrainOn(fullMap);
     // Incliné, le fond du tracé remonte d'autant plus qu'il est haut : un pas en arrière.
-    if (fullMap.getPitch() < 40) fullMap.easeTo({ pitch: 62, zoom: fullMap.getZoom() - BACK_3D, duration: 700 });
+    const at = fullMap;
+    tiltOverGround(at, { pitch: 62, zoom: at.getZoom() - BACK_3D }, () => full3D && fullMap === at);
   } else {
     fullMap.setTerrain(null);
     try { fullMap.setSky({}); } catch { /* rien à retirer */ }
@@ -580,7 +581,7 @@ export function openFullMap(t, restore = null) {
   document.getElementById("fullmap-title").textContent = t.name;
 
   const gain = t.elevationGain ?? state.elev[t.id]?.gain;
-  const amax = t.altMax ?? state.elev[t.id]?.max ?? (t.eles?.length > 1 ? Math.max(...t.eles) : null);
+  const amax = t.altMax ?? state.elev[t.id]?.max ?? (t.eles?.length > 1 ? highest(t.eles) : null);
   const fr = (v) => Math.round(v).toLocaleString("fr-FR");
   document.getElementById("fullmap-stats").innerHTML =
     `<div class="dock-stat big"><span>${esc(t.distance)}<small> km</small></span><label>Distance</label></div>` +
@@ -636,7 +637,7 @@ export function openFullMap(t, restore = null) {
       const gEl = document.getElementById("fm-gain");
       const aEl = document.getElementById("fm-amax");
       if (e?.gain != null && gEl) gEl.innerHTML = `${e.gain.toLocaleString("fr-FR")}<small> m</small>`;
-      if (aEl) aEl.innerHTML = `${Math.round(t.altMax ?? Math.max(...eles)).toLocaleString("fr-FR")}<small> m</small>`;
+      if (aEl) aEl.innerHTML = `${Math.round(t.altMax ?? highest(eles)).toLocaleString("fr-FR")}<small> m</small>`;
     })
     .catch(() => {
       // Hors-ligne : la carte et les métriques suffisent — le bandeau ne montre pas un
@@ -673,7 +674,7 @@ export function renderDetail(id) {
   const faved = state.favorites.has(id);
   const seq = ++renderSeq;
   const gain = t.elevationGain ?? state.elev[id]?.gain;
-  const amax = t.altMax ?? state.elev[id]?.max ?? (t.eles?.length > 1 ? Math.max(...t.eles) : null);
+  const amax = t.altMax ?? state.elev[id]?.max ?? (t.eles?.length > 1 ? highest(t.eles) : null);
   openOverlay("fiche", closeDetail); // le bouton retour referme la fiche
   closeOverlay("menu");
   destroyMiniMap();
@@ -865,6 +866,7 @@ export function renderDetail(id) {
       if (e) {
         document.getElementById("stat-gain").textContent = meters(t.elevationGain ?? e.gain);
         document.getElementById("stat-amax").textContent = meters(t.altMax ?? e.max ?? amax);
+        if (gainOf(t) != null && t.distance) document.getElementById("stat-duration").textContent = fmtDuration(estDurationH(t));
       }
     })
     .catch(() => {

@@ -8,43 +8,15 @@
 //
 // Badges actifs seulement : une belle journée n'affiche rien (règle CLAUDE.md).
 import { icon } from "./icons.js";
-import { state, trackOf } from "./state.js";
 import { fetchRetry } from "./net.js";
-import { putPackMeta, getPackMeta } from "./storage.js";
-import { buildTimeline, knownHours, buildSamples, hourAtKm, defaultDepart, getDepartShared } from "./hikeweather.js";
+import { getPackMeta } from "./storage.js";
+import { buildTimeline, knownHours, buildSamples, defaultDepart, getDepartShared, fetchHourly, neededDays } from "./hikeweather.js";
+import { hazards } from "./hazards.js";
 import { sunTimes } from "./astro.js";
-
-const SNAPSHOT_DAYS = 7;
 
 // Cache de session par (points, horizon) — même contrat que hikeweather.js.
 const fetchCache = new Map();
 const fmtHM = (d) => d.toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" }).replace(":", " h ");
-
-// ---------- Open-Meteo : conditions le long du tracé ----------
-// `past_days=3` sur le MÊME appel que la prévision : la pluie récente (badge boue)
-// et les heures à venir arrivent dans un seul jeu de données horaires par point.
-async function fetchConditionsData(samples, days) {
-  const key = "cond:" + samples.map((s) => `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`).join(";") + `|${days}`;
-  if (fetchCache.has(key)) return fetchCache.get(key);
-  const hasEle = samples.every((s) => s.ele != null);
-  const url =
-    `https://api.open-meteo.com/v1/forecast` +
-    `?latitude=${samples.map((s) => s.lat.toFixed(3)).join(",")}` +
-    `&longitude=${samples.map((s) => s.lon.toFixed(3)).join(",")}` +
-    (hasEle ? `&elevation=${samples.map((s) => s.ele).join(",")}` : "") +
-    `&hourly=temperature_2m,precipitation,freezing_level_height,uv_index,cape,snow_depth` +
-    `&past_days=3&forecast_days=${days}&timezone=auto`;
-  const p = (async () => {
-    const res = await fetchRetry(url, { timeout: 15000 });
-    if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
-    let data = await res.json();
-    if (!Array.isArray(data)) data = [data];
-    return data;
-  })();
-  fetchCache.set(key, p);
-  p.catch(() => fetchCache.delete(key));
-  return p;
-}
 
 // Qualité de l'air + pollens : un seul point représentatif (départ du tracé) — ça
 // ne varie pas assez sur la longueur d'une rando pour justifier un appel multi-points.
@@ -66,60 +38,32 @@ async function fetchAirQuality(sample) {
   return p;
 }
 
-// Valeur horaire au point i pour une date donnée (même logique d'index que
-// hikeweather.weatherAt) — null si hors de la fenêtre disponible.
-function hourlyAt(hourly, date) {
-  if (!hourly?.time?.length) return null;
-  const idx = Math.round((date - new Date(hourly.time[0])) / 3600000);
-  if (idx < 0 || idx >= hourly.time.length) return null;
-  return idx;
-}
-
 // ---------- Seuils badges ----------
-const SNOW_MARGIN_M = 150;   // au-dessus du niveau de gel : neige jugée "probable"
 const MUD_RAIN_MM = 15;      // cumul pluie 3 j déclenchant le badge boue
 const HEAT_C = 30;
 const FREEZE_C = 0;
-const STORM_CAPE = 800;      // J/kg — instabilité marquée (pas de proba horaire dispo sur cet appel, cape seul)
 const UV_HIGH = 6;
 const AQI_POOR = 60;
 const POLLEN_HIGH = 40; // grains/m³, seuil générique "élevé"
 
+// Mêmes règles que l'écran « Sortie » (hazards.js).
 function computeBadges({ wdata, aq, samples, tl, depart }) {
   const badges = [];
-  let snowAboveM = null;
-  let maxTemp = -Infinity, minTemp = Infinity;
-  let stormHour = null;
-  let maxUv = 0;
-  let rainPast3d = 0;
+  const h = hazards(samples, wdata, depart, tl.totalH);
+  const { stormAt: stormHour, uvMax: maxUv } = h;
+  const maxTemp = h.tMax ?? -Infinity, minTemp = h.tMin ?? Infinity;
+  // Pluie des 3 derniers jours : les 72 premières heures du relevé (past_days=3).
+  const rainPast3d = (wdata[0]?.hourly?.precipitation || []).slice(0, 72).reduce((a, v) => a + (v || 0), 0);
+  const above = (m) => `> ${Math.round(m / 50) * 50} m`;
 
-  samples.forEach((s, i) => {
-    const hourly = wdata[i]?.hourly;
-    if (!hourly) return;
-    const eta = new Date(depart.getTime() + s.h * 3600000);
-    const idx = hourlyAt(hourly, eta);
-    if (idx != null) {
-      const t = hourly.temperature_2m[idx];
-      if (t != null) { maxTemp = Math.max(maxTemp, t); minTemp = Math.min(minTemp, t); }
-      const fz = hourly.freezing_level_height?.[idx];
-      if (fz != null && s.ele != null && s.ele > fz - SNOW_MARGIN_M) {
-        snowAboveM = snowAboveM == null ? s.ele : Math.min(snowAboveM, s.ele);
-      }
-      const cape = hourly.cape?.[idx];
-      if (cape != null && cape > STORM_CAPE && stormHour == null) stormHour = eta;
-      const uv = hourly.uv_index?.[idx];
-      if (uv != null) maxUv = Math.max(maxUv, uv);
-    }
-    // Pluie des 3 derniers jours : les 72 premières heures du tableau (past_days=3),
-    // indépendant de l'heure de passage — même valeur pour tous les points, on ne
-    // la lit qu'une fois.
-    if (i === 0 && hourly.precipitation) {
-      rainPast3d = hourly.precipitation.slice(0, 72).reduce((a, v) => a + (v || 0), 0);
-    }
-  });
-
-  if (snowAboveM != null) {
-    badges.push({ icon: "snow", text: `Neige probable > ${Math.round(snowAboveM / 50) * 50} m`, level: "warn" });
+  if (h.snowCm) {
+    badges.push({ icon: "snow", text: `Neige ${h.snowCm} cm${h.snowFrom != null ? ` ${above(h.snowFrom)}` : ""}`, level: "warn" });
+  } else if (h.snowGuess != null) {
+    badges.push({ icon: "snow", text: `Neige possible ${above(h.snowGuess)}`, level: "warn" });
+  }
+  if (h.gusty) badges.push({ icon: "alert", text: `Rafales ${Math.round(h.gustMax)} km/h`, level: "danger" });
+  if (h.wet) {
+    badges.push({ icon: "rain", text: h.probaMax != null ? `Pluie ${h.probaMax} %` : `Pluie ${Math.round(h.rain)} mm`, level: "warn" });
   }
   if (rainPast3d >= MUD_RAIN_MM) {
     badges.push({ icon: "mud", text: "Boue probable", level: "warn" });
@@ -133,7 +77,7 @@ function computeBadges({ wdata, aq, samples, tl, depart }) {
   if (stormHour) {
     badges.push({ icon: "storm", text: `Orage dès ${fmtHM(stormHour)}`, level: "danger" });
   }
-  if (maxUv >= UV_HIGH) {
+  if ((maxUv ?? 0) >= UV_HIGH) {
     badges.push({ icon: "sun", text: `UV ${Math.round(maxUv)}`, level: "warn" });
   }
   if (aq) {
@@ -181,7 +125,7 @@ function renderBadges(badges) {
  * Bandeau « Conditions & nuit » — même moule `.info-block` que createRouteWeather,
  * sans sélecteur de date propre (raccroché à l'heure de départ partagée).
  * @param {HTMLElement} container
- * @param {object} trail   — sert de clé de snapshot offline (`cond:<id>`)
+ * @param {object} trail   — sert de clé de snapshot offline (`hw:<id>`)
  * @param {object} opts    { eles, track, totalKm, cells }
  */
 export function createRouteConditions(container, trail, { eles = null, track = null, totalKm = null, cells = 6 } = {}) {
@@ -206,25 +150,17 @@ export function createRouteConditions(container, trail, { eles = null, track = n
     return isNaN(d) ? new Date(defaultDepart()) : d;
   };
 
-  function paintFrozen(snap) {
-    bodyEl.innerHTML = renderBadges(snap.badges);
-    footEl.classList.toggle("warn", snap.night.late);
-    footEl.innerHTML = `conditions du ${new Date(snap.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} (hors-ligne)${snap.night.late ? ` · ${snap.night.text}` : ""}`;
-    blockEl.classList.toggle("hidden", !snap.badges.length && !snap.night.late);
-  }
-
   function paint(st) {
     const depart = departDate();
-    const badges = computeBadges({ wdata: st.wdata, aq: st.aq, samples, tl, depart });
+    const badges = computeBadges({ ...st, tl, depart });
     const night = computeNightLine(depart, tl.totalH, samples[0].lat, samples[0].lon);
     // Départ au-delà de la prévision : ne pas laisser croire à une journée sans risque.
-    const covered = samples.some((s, i) => {
-      const hourly = st.wdata[i]?.hourly;
-      const idx = hourlyAt(hourly, new Date(depart.getTime() + s.h * 3600000));
-      return idx != null && hourly.temperature_2m[idx] != null;
-    });
+    const { covered } = hazards(st.samples, st.wdata, depart, tl.totalH);
     bodyEl.innerHTML = renderBadges(badges) + (covered ? "" : `<p class="muted">Prévision indisponible pour cette date.</p>`);
-    footEl.innerHTML = night.late ? night.text : "";
+    footEl.textContent = [
+      st.at ? `prévisions du ${new Date(st.at).toLocaleDateString("fr-FR", { day: "numeric", month: "short" })} (hors-ligne)` : "",
+      night.late ? night.text : "",
+    ].filter(Boolean).join(" · ");
     footEl.classList.toggle("warn", night.late);
     blockEl.classList.toggle("hidden", covered && !badges.length && !night.late);
   }
@@ -240,19 +176,17 @@ export function createRouteConditions(container, trail, { eles = null, track = n
 
   async function load() {
     const depart = departDate();
-    const end = depart.getTime() + tl.totalH * 3600000;
-    const days = Math.max(2, Math.min(16, Math.ceil((end - Date.now()) / 86400000) + 1));
     try {
-      const wdata = await fetchConditionsData(samples, days);
+      const wdata = await fetchHourly(samples, neededDays(depart, tl.totalH));
       const aq = await fetchAirQuality(samples[0]).catch(() => null);
       if (destroyed) return;
-      paint({ wdata, aq });
+      paint({ samples, wdata, aq });
     } catch {
-      // Hors-ligne : snapshot figé du pack, s'il existe.
-      const snap = await getPackMeta(`cond:${trail.id}`).catch(() => null);
+      // Hors-ligne : la prévision du pack, relue pour l'heure de départ choisie.
+      const snap = await getPackMeta(`hw:${trail.id}`).catch(() => null);
       if (destroyed) return;
       if (!snap) { paintUnavailable(); return; }
-      paintFrozen(snap);
+      paint({ samples: snap.samples, wdata: snap.wdata, aq: null, at: snap.at });
     }
   }
 
@@ -266,22 +200,4 @@ export function createRouteConditions(container, trail, { eles = null, track = n
       container.innerHTML = "";
     },
   };
-}
-
-// Snapshot embarqué dans un pack offline (appelé par offline.js, phase météo).
-// Contrat "gelé" : on stocke le RENDU déjà calculé (badges + ligne nuit), pas les
-// données brutes — hors-ligne on relit un état daté, on n'en recalcule pas un autre.
-export async function saveConditionsSnapshot(trail) {
-  const track = trail.mainline || trackOf(trail);
-  const eles = trail.eles?.length > 1 ? trail.eles : state.elev[trail.id]?.eles || null;
-  const tl = buildTimeline(track, eles, trail.distance, knownHours(trail));
-  const samples = buildSamples(tl, 6);
-  const depart = new Date(defaultDepart());
-  const end = depart.getTime() + tl.totalH * 3600000;
-  const days = Math.max(2, Math.min(16, Math.ceil((end - Date.now()) / 86400000) + 1, SNAPSHOT_DAYS));
-  const wdata = await fetchConditionsData(samples, days);
-  const aq = await fetchAirQuality(samples[0]).catch(() => null);
-  const badges = computeBadges({ wdata, aq, samples, tl, depart });
-  const night = computeNightLine(depart, tl.totalH, samples[0].lat, samples[0].lon);
-  await putPackMeta(`cond:${trail.id}`, { at: Date.now(), badges, night });
 }

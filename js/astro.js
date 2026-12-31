@@ -89,6 +89,17 @@ export function sunTimes(lat, lon, date) {
   };
 }
 
+/**
+ * Départ après le coucher, ou marche finie avant le lever : aucune marge de jour à annoncer.
+ * Renvoie le lever qui suit, ou null si la marche a lieu de jour (même partie avant l'aube).
+ */
+export function nightWalk(lat, lon, depart, arrival) {
+  const { sunrise, sunset } = sunTimes(lat, lon, depart);
+  if (sunrise && arrival <= sunrise) return sunrise;
+  if (sunset && depart >= sunset) return sunTimes(lat, lon, new Date(depart.getTime() + 12 * 3600000)).sunrise;
+  return null;
+}
+
 // Minutes avant le coucher du soleil à l'instant `now` — null si la nuit est déjà
 // tombée ou si le soleil n'est pas encore levé (rien à décompter avant le lever).
 export function daylightRemainingMin(lat, lon, now) {

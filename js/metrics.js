@@ -25,6 +25,24 @@ export function computeLoss(eles) {
   return Math.round(loss);
 }
 
+// Point haut. En boucle : `Math.max(...eles)` échoue au-delà de ~100 000 points.
+export const highest = (eles) => eles.reduce((a, b) => (b > a ? b : a), -Infinity);
+
+// Montée et descente cumulées à chaque point, même hystérésis : le dernier terme vaut
+// computeGain / computeLoss. La navigation en déduit ce qui RESTE à monter et à descendre.
+export function cumulativeClimb(eles) {
+  const up = [0], down = [0];
+  let ref = eles[0], u = 0, d = 0;
+  for (let i = 1; i < eles.length; i++) {
+    const diff = eles[i] - ref;
+    if (diff > HYST_M) { u += diff; ref = eles[i]; }
+    else if (diff < -HYST_M) { d -= diff; ref = eles[i]; }
+    up.push(Math.round(u));
+    down.push(Math.round(d));
+  }
+  return { up, down };
+}
+
 // ---------- Durée de marche : norme DIN 33466 (source unique) ----------
 // 4 km/h à plat, 300 m/h en montée, 500 m/h en descente ; on prend le plus grand des
 // temps horizontal et vertical, plus la moitié du plus petit. Pauses non comprises.
@@ -36,9 +54,6 @@ export function hikeHours(distKm, gainM, lossM) {
   const gain = gainM ?? 0;
   return din(distKm / FLAT_KMH, gain / UP_MH + (lossM ?? gain) / DOWN_MH);
 }
-// Ancien nom, encore importé par nav.js.
-export const naismithHours = hikeHours;
-
 // Heures cumulées à chaque point (kms = distances cumulées) : même règle appliquée aux
 // cumuls, donc le dernier terme égale la durée totale affichée.
 export function cumulativeHours(kms, eles = null) {

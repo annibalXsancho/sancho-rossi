@@ -56,15 +56,19 @@ export async function open(container, trail, track, eles = null, { onFrame = nul
   const pts = (track || []).filter((p) => Array.isArray(p) && p.length >= 2);
   if (pts.length < 2) throw new Error("tracé illisible");
 
-  // `ensureElevation` relève l'altitude sur sampleTrack(mainline, 100) et la vue reçoit
-  // sampleTrack(mainline, 300) : deux échantillons du MÊME fil, pris à intervalles réguliers
-  // de distance. Une fraction du parcours désigne donc le même endroit dans les deux — c'est
-  // par cette fraction qu'on lit l'altitude, jamais par l'indice brut (qui pointerait
-  // trois fois trop loin).
+  // Deux échantillons du MÊME fil, à intervalles réguliers de distance : c'est par la fraction
+  // du parcours qu'on lit l'altitude, jamais par l'indice brut. Un tracé court garde ses propres
+  // points, inégalement espacés : `eles` et `pts` se répondent alors un pour un.
   const alts = Array.isArray(eles) && eles.length > 1 ? eles : null;
   const altAt = (f) => {
     if (!alts) return null;
-    const x = clamp(f, 0, 1) * (alts.length - 1);
+    let x = clamp(f, 0, 1) * (alts.length - 1);
+    if (alts.length === pts.length) {
+      const d = clamp(f, 0, 1) * raw;
+      let k = 0;
+      while (k < cum.length - 2 && cum[k + 1] < d) k++;
+      x = k + clamp((d - cum[k]) / (cum[k + 1] - cum[k] || 1), 0, 1);
+    }
     const i = Math.floor(x), j = Math.min(i + 1, alts.length - 1);
     return alts[i] + (alts[j] - alts[i]) * (x - i);
   };

@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Fabrique data/randos/ : les randos balisées d'un à deux jours, massif par massif.
 
-    python3 scripts/build_randos.py [--cache DOSSIER]
+    python3 scripts/build_randos.py [--cache DOSSIER] [--mesures]
+
+--mesures : refait seulement montées, descentes et sens de marche des tracés déjà livrés.
 
 Tracés : relations OpenStreetMap (ODbL). Distance et dénivelé sont calculés ici, sur les
 mêmes tuiles d'altitude que l'appli (Terrarium), pour que chaque rando ait les deux et se
@@ -26,6 +28,7 @@ DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
 Z = 12
 HYST_M = 4            # même hystérésis que js/metrics.js
 KM_MIN, KM_MAX = 4, 40
+DOWNHILL_M = 50       # même seuil que js/state.js
 GAIN_MAX = 3000       # au-delà, ce n'est plus deux jours
 WHOLE = 0.92          # part du fil principal : en dessous, le tracé est troué
 SKIP_NAMES = ("variante", "liaison", "accès", "raccordement", "alternative", "variant")
@@ -103,12 +106,33 @@ class Terrain:
         return top * (1 - fy) + low * fy
 
 
-def profile(terrain, line, step_km=0.05):
-    out = [terrain.at(*line[0])]
-    for a, b in zip(line, line[1:]):
-        n = max(1, int(km(a, b) / step_km))
-        out += [terrain.at(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n) for i in range(1, n + 1)]
+def profile(terrain, line, step=25, spread=3):
+    """Altitudes tous les 25 m, lissées sur ± 75 m : même méthode que js/dem.js, donc mêmes chiffres."""
+    raw, at, nxt = [], 0, 0
+    for i, b in enumerate(line):
+        a = line[i - 1] if i else b
+        size = math.hypot(b[0] - a[0], (b[1] - a[1]) * math.cos(math.radians(b[0]))) * 111320
+        at += size
+        while nxt <= at:
+            t = 1 - (at - nxt) / size if size else 0
+            raw.append(terrain.at(a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])))
+            nxt += step
+    raw.append(terrain.at(*line[-1]))
+    out = []
+    for i in range(len(raw)):
+        w = min(spread, i, len(raw) - 1 - i)
+        weights = [w + 1 - abs(k) for k in range(-w, w + 1)]
+        out.append(sum(raw[i + k] * weights[k + w] for k in range(-w, w + 1)) / sum(weights))
     return out
+
+
+def measure(terrain, line, loop):
+    """(tracé, montée, descente), dans le sens qui part du bas : OSM dessine parfois du haut vers le bas."""
+    eles = profile(terrain, line)
+    up, down = gain(eles), gain([-e for e in eles])
+    if not loop and down - up > DOWNHILL_M:
+        return line[::-1], down, up
+    return line, up, down
 
 
 def gain(eles):
@@ -142,14 +166,31 @@ def candidates(data, area):
         yield rel["id"], name, area, chains[0], main
 
 
+def remeasure(terrain):
+    index = json.loads((OUT / "index.json").read_text())
+    for slug in sorted({r["file"] for r in index["routes"]}):
+        path = OUT / f"{slug}.json"
+        geo = json.loads(path.read_text())
+        for r in (r for r in index["routes"] if r["file"] == slug):
+            pts, r["gain"], r["loss"] = measure(terrain, geo[str(r["rel"])], r["loop"])
+            geo[str(r["rel"])], r["center"] = pts, pts[len(pts) // 2]
+        path.write_text(json.dumps(geo, separators=(",", ":")))
+        terrain.mem.clear()
+        print(f"ok     {slug}", flush=True)
+    (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default=str(ROOT / ".cache-itineraires"))
+    ap.add_argument("--mesures", action="store_true")
     args = ap.parse_args()
     cache = pathlib.Path(args.cache)
     cache.mkdir(parents=True, exist_ok=True)
     OUT.mkdir(parents=True, exist_ok=True)
     terrain = Terrain(cache)
+    if args.mesures:
+        return remeasure(terrain)
 
     index, seen, missing = [], set(), []
     for massif in json.loads(LIST.read_text()):
@@ -169,8 +210,9 @@ def main():
         for rel, name, _, line, dist in candidates(data, area):
             if rel in seen:
                 continue
+            loop = km(line[0], line[-1]) < 0.3
             try:
-                up = gain(profile(terrain, line))
+                line, up, down = measure(terrain, line, loop)
             except OSError as err:
                 print(f"       {err}", flush=True)
                 continue
@@ -179,8 +221,8 @@ def main():
             seen.add(rel)
             pts = [[round(a, 5), round(b, 5)] for a, b in simplify(line, 12)]
             geo[str(rel)] = pts
-            index.append({"rel": rel, "name": name, "area": area, "file": slug, "km": round(dist, 1), "gain": up,
-                          "loop": km(line[0], line[-1]) < 0.3, "center": pts[len(pts) // 2]})
+            index.append({"rel": rel, "name": name, "area": area, "file": slug, "km": round(dist, 1), "gain": up, "loss": down,
+                          "loop": loop, "center": pts[len(pts) // 2]})
         (OUT / f"{slug}.json").write_text(json.dumps(geo, separators=(",", ":")))
         print(f"ok     {area}  {len(geo)} randos", flush=True)
         # L'index s'écrit au fil de l'eau : un massif refusé ne fait pas perdre les autres.

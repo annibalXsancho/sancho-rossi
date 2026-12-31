@@ -1,9 +1,10 @@
 // Sancho Rossi — service worker : coquille hors-ligne + cache des tuiles carto
-const SHELL_CACHE = "sr-shell-v149";
+const SHELL_CACHE = "sr-shell-v150";
 // Bibliothèques CDN à part : une mise à jour de la coquille ne doit pas les jeter.
 const CDN_CACHE = "sr-cdn-v1";
 const TILES_CACHE = "sr-tiles-v1";
 const MAX_TILES = 1500;
+const TILEJSON_WAIT_MS = 2500;
 
 // Bibliothèques CDN — épinglées par version, donc immuables : cache-first sans revalidation.
 // Sans ça l'appli ne démarrait hors-ligne que si le cache HTTP du navigateur avait gardé
@@ -20,6 +21,8 @@ const SHELL_FILES = [
   "index.html",
   "css/style.css",
   "css/ui.css",
+  "assets/inter-latin.woff2",
+  "assets/inter-latin-ext.woff2",
   "assets/grain.svg",
   "assets/contours.svg",
   "js/main.js",
@@ -34,6 +37,8 @@ const SHELL_FILES = [
   "js/photos.js",
   "js/mapillary.js",
   "js/weather.js",
+  "js/hazards.js",
+  "js/sos.js",
   "js/hikeweather.js",
   "js/conditions.js",
   "js/astro.js",
@@ -120,11 +125,13 @@ const TILE_HOSTS = [
 ];
 
 // Clé de cache normalisée des tuiles de pack — DOIT rester identique à celle de
-// js/offline.js : le sous-domaine rotatif {s} (a/b/c/d) doit taper la même entrée.
+// js/offline.js : le sous-domaine rotatif {s} (a/b/c/d) doit taper la même entrée,
+// et la date de version des tuiles OpenFreeMap ne compte pas.
+const DATED = /^\/planet\/\d{8}_\d+[^/]*\//;
 function normTileKey(urlStr) {
   const u = new URL(urlStr);
   u.hostname = u.hostname.replace(/^[a-d]\./, "");
-  return `${u.protocol}//${u.hostname}${u.pathname}`;
+  return `${u.protocol}//${u.hostname}${u.pathname.replace(DATED, "/planet/")}`;
 }
 
 const SHELL_PATHS = new Set(SHELL_FILES.map((f) => new URL(f, self.location).pathname));
@@ -204,17 +211,18 @@ self.addEventListener("fetch", (e) => {
     e.respondWith(
       (async () => {
         // Le TileJSON nomme la version courante des tuiles : réseau d'abord, sinon on
-        // resterait figé sur celle d'un vieux pack.
+        // resterait figé sur celle d'un vieux pack. Mais le fond entier l'attend : un réseau
+        // muet (une barre en vallée) laisse la main à la copie locale au bout de 2,5 s.
         if (url.hostname === "tiles.openfreemap.org" && url.pathname === "/planet") {
-          try {
-            const fresh = await fetch(e.request);
-            if (fresh.ok) {
-              (await caches.open(TILES_CACHE)).put(e.request, fresh.clone());
-              return fresh;
-            }
-          } catch { /* hors réseau : copie locale ci-dessous */ }
-          return (await matchPackTile(e.request.url)) ||
-            (await (await caches.open(TILES_CACHE)).match(e.request)) || Response.error();
+          const tiles = await caches.open(TILES_CACHE);
+          const online = fetch(e.request).then((fresh) => {
+            if (fresh.ok) tiles.put(e.request, fresh.clone());
+            return fresh.ok ? fresh : null;
+          }).catch(() => null);
+          e.waitUntil(online);
+          const local = async () => (await tiles.match(e.request)) || (await matchPackTile(e.request.url));
+          const soon = await Promise.race([online, new Promise((r) => setTimeout(r, TILEJSON_WAIT_MS))]);
+          return soon || (await local()) || (await online) || Response.error();
         }
         const packed = await matchPackTile(e.request.url);
         if (packed) return packed;

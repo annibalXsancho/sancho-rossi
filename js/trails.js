@@ -12,9 +12,9 @@ import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { touchPrefs, tombstoneTrace } from "./sync.js";
 import { dropPlans } from "./media.js";
-import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
+import { highest, computeGain, computeLoss, hikeHours, fmtDuration, refreshDuration, sacRating } from "./metrics.js";
 import { emptyState, icon } from "./icons.js";
-import { buildGPX } from "./gpx.js";
+import { buildGPX, gpxLine } from "./gpx.js";
 
 // ---------- Rendu des cartes d'itinéraires ----------
 export function cardHTML(t) {
@@ -125,7 +125,8 @@ export async function ensureSavedCopy(t) {
   if (eles && eles.length > 1) {
     copy.eles = eles;
     const e = state.elev[t.id];
-    if (e) { copy.elevationGain = e.gain; copy.altMax = e.max; }
+    if (e?.gain != null) Object.assign(copy, { elevationGain: e.gain, elevationLoss: e.loss, altMax: e.max });
+    refreshDuration(copy);
   }
   state.imported = state.imported.filter((x) => x.id !== t.id);
   state.imported.unshift(copy);
@@ -247,14 +248,19 @@ function parseWpts(doc, track, distanceKm) {
 function parseGPX(xmlText, fileName) {
   const doc = new DOMParser().parseFromString(xmlText, "application/xml");
   if (doc.querySelector("parsererror")) throw new Error("XML invalide");
-  let pts = [...doc.querySelectorAll("trkpt")];
-  if (!pts.length) pts = [...doc.querySelectorAll("rtept")];
-  if (pts.length < 2) throw new Error("aucun point de trace (trkpt/rtept)");
+  const read = (box, tag) => [...box.querySelectorAll(tag)].map((p) => ({
+    lat: parseFloat(p.getAttribute("lat")),
+    lon: parseFloat(p.getAttribute("lon")),
+    ele: parseFloat(p.querySelector("ele")?.textContent),
+  }));
+  let { pts, left } = gpxLine([...doc.querySelectorAll("trk")].map((t) => read(t, "trkpt")));
+  if (pts.length < 2) ({ pts, left } = gpxLine([...doc.querySelectorAll("rte")].map((r) => read(r, "rtept"))));
+  if (pts.length < 2) throw new Error("aucun tracé lisible");
 
-  const track = pts.map((p) => [parseFloat(p.getAttribute("lat")), parseFloat(p.getAttribute("lon"))]);
+  const track = pts.map((p) => [p.lat, p.lon]);
   // Tout ou rien : un seul <trkpt> sans <ele> désynchroniserait eles de track (index
   // décalés par le filtre) — même politique que brouter.js, jamais un tableau partiel.
-  const rawEles = pts.map((p) => parseFloat(p.querySelector("ele")?.textContent));
+  const rawEles = pts.map((p) => p.ele);
   const eles = rawEles.every((v) => !isNaN(v)) ? rawEles : null;
 
   const name =
@@ -281,6 +287,7 @@ function parseGPX(xmlText, fileName) {
     center: track[Math.floor(track.length / 2)],
     gradient: "linear-gradient(135deg, #1c1c1e, #55555a)",
     description: `Fichier « ${fileName} » importé le ${new Date().toLocaleDateString("fr-FR")} — ${track.length} points de trace.` +
+      (left ? ` ${left} autre${left > 1 ? "s" : ""} tracé${left > 1 ? "s" : ""} du fichier non importé${left > 1 ? "s" : ""}.` : "") +
       (pois.length ? ` · ${pois.length} repère${pois.length > 1 ? "s" : ""}.` : ""),
     eau: "—",
     bivouacSpot: "—",
@@ -288,6 +295,7 @@ function parseGPX(xmlText, fileName) {
     track,
     eles,
     pois,
+    left,
   };
 }
 
@@ -305,7 +313,7 @@ export async function enrichTrail(trail, ways = null) {
   if (eles) {
     gain = computeGain(eles);
     loss = computeLoss(eles);
-    altMax = Math.round(Math.max(...eles));
+    altMax = Math.round(highest(eles));
     sacEles = eles;
     sacTrack = track;
   } else {
@@ -403,7 +411,7 @@ export function initTrails() {
     let lastId = null;
     for (const file of gpxInput.files) {
       try {
-        const raw = parseGPX(await file.text(), file.name);
+        const { left, ...raw } = parseGPX(await file.text(), file.name);
         // Choix brut/recalé (S-V2-SORTIES, absorbe S-RECALAGE) — un clic « Annuler »
         // saute simplement ce fichier, sans erreur. Chargé à la demande (S11).
         const { openImportChoice } = await import("./importgpx.js");
@@ -431,6 +439,7 @@ export function initTrails() {
         state.imported.unshift(trail);
         addMarker(trail);
         lastId = trail.id;
+        if (left) toast(`« ${trail.name} » importé. ${left} autre${left > 1 ? "s" : ""} tracé${left > 1 ? "s" : ""} du fichier laissé${left > 1 ? "s" : ""} de côté.`, { type: "info" });
       } catch (err) {
         errors.push(`${file.name} : ${err.message}`);
       }

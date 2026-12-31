@@ -1,13 +1,13 @@
 // Sancho Rossi — point d'entrée : orchestration de l'initialisation des modules.
 // L'ordre reproduit celui des sections de l'ex-app.js monolithique.
-import { state, BASE_TRAILS, getTrail } from "./state.js";
+import { state, storedJSON, BASE_TRAILS, getTrail } from "./state.js";
 import { initUi, refreshTilesCount, switchTab } from "./ui.js";
 import { initMap, addMarker } from "./map.js";
 import { initFilters } from "./filters.js";
 import { initGeoSearch } from "./geosearch.js";
 import { initTrails, renderAll, renderFavCount } from "./trails.js";
 import { initDetail } from "./detail.js";
-import { initCatalog, hydrateCatalog } from "./catalog.js";
+import { initCatalog, hydrateCatalog, recallTrails } from "./catalog.js";
 import { initPlanner } from "./planner.js";
 import { initSecurity, checkWatch } from "./security.js";
 import { initStopBoard } from "./stopboard.js";
@@ -147,7 +147,12 @@ async function boot() {
     // Le catalogue OSM d'abord, puis la graine curatée et les tracés locaux : une copie
     // enregistrée (dans imported) reprend ainsi le marqueur de son homologue catalogue.
     await hydrateCatalog();
-    [...state.catalog.values(), ...state.imported, ...BASE_TRAILS].forEach(addMarker);
+    let savedNav = storedJSON("sr-nav");
+    recallTrails([savedNav?.id, ...state.outings.map((o) => o.trailId)]);
+    for (const t of [...state.catalog.values(), ...state.imported, ...BASE_TRAILS]) {
+      // Un seul tracé abîmé ne doit pas empêcher l'appli de s'ouvrir.
+      try { addMarker(t); } catch (err) { console.warn("Tracé illisible :", t?.id, err); }
+    }
 
     renderAll();
     renderFavCount();
@@ -164,8 +169,6 @@ async function boot() {
     // redémarre d'elle-même — le tracé, le HUD et le GPS reviennent sans un geste.
     // Sinon, on revient exactement où l'on était (session.js).
     const NAV_MAX_AGE = 48 * 3600 * 1000; // au-delà du bivouac 2 jours : session caduque
-    let savedNav = null;
-    try { savedNav = JSON.parse(localStorage.getItem("sr-nav") || "null"); } catch {}
     if (savedNav?.id && Date.now() - savedNav.startedAt < NAV_MAX_AGE && getTrail(savedNav.id)) {
       // nav.js (~59 ko avec navview.js) n'est chargé qu'à la demande (S11) — ici la
       // demande existe dès le boot (session interrompue à reprendre).

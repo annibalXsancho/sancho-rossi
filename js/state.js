@@ -11,6 +11,16 @@ export { haversineKm, trackDistanceKm, chainedDistanceKm, orderSegments, sampleT
 // consommateurs historiques (photos, security) le parcourent sans cas particulier.
 export const BASE_TRAILS = typeof TRAILS !== "undefined" ? TRAILS : [];
 
+// Préférence lue au démarrage : une valeur abîmée rend la valeur par défaut, elle n'empêche
+// jamais l'appli de s'ouvrir.
+export function storedJSON(key, fallback = null) {
+  try {
+    const v = JSON.parse(localStorage.getItem(key));
+    if (v == null || (fallback && Array.isArray(v) !== Array.isArray(fallback))) return fallback;
+    return fallback && typeof v !== "object" ? fallback : v;
+  } catch { return fallback; }
+}
+
 export const state = {
   view: "carte",
   search: "",
@@ -20,14 +30,14 @@ export const state = {
   sortBy: "proche",
   favoritesOnly: false,
   selectedId: null,
-  favorites: new Set(JSON.parse(localStorage.getItem("sr-favorites") || "[]")),
-  notes: JSON.parse(localStorage.getItem("sr-notes") || "{}"),
+  favorites: new Set(storedJSON("sr-favorites", [])),
+  notes: storedJSON("sr-notes", {}),
   // Objets volumineux : chargés depuis IndexedDB au boot (loadPersisted), voir storage.js
   imported: [],
   photos: {},
   elev: {},
-  contacts: JSON.parse(localStorage.getItem("sr-contacts") || "[]"),
-  lastPos: JSON.parse(localStorage.getItem("sr-lastpos") || "null"),
+  contacts: storedJSON("sr-contacts", []),
+  lastPos: storedJSON("sr-lastpos"),
   // Catalogue OSM chargé à la demande selon la zone (S3), dédup par id de relation.
   catalog: new Map(),
   // Sorties prévues (S-V2-SORTIES) : chargées en bloc au boot par outings.js (même
@@ -99,6 +109,18 @@ export function normalizeOsmTrail(t) {
   t.segments = chains;
   t.mainline = chains[0];
   t.track = chains.flat();
+  return t;
+}
+
+// Un sentier dessiné du haut vers le bas dans OpenStreetMap se lit « 20 m de montée » : on le
+// retourne pour partir du bas. Rien à faire sur une boucle, ni pour un écart négligeable.
+const DOWNHILL_M = 50;
+export const drawnDownhill = (gain, loss) => loss - gain > DOWNHILL_M;
+export function reverseTrail(t) {
+  t.segments = t.segments.map((s) => s.slice().reverse());
+  t.mainline = t.segments[0];
+  t.track = t.segments.flat();
+  delete state.elev[t.id]; // l'ancien profil était dans l'autre sens
   return t;
 }
 

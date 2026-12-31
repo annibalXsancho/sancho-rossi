@@ -22,6 +22,8 @@ export function shapeOf(t) {
   return shapes.get(t);
 }
 
+const fold = (s) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
+
 function passesFilters(t, q) {
   if (state.favoritesOnly && !state.favorites.has(t.id)) return false;
   if (state.dist && t.distance > state.dist) return false;
@@ -30,7 +32,7 @@ function passesFilters(t, q) {
     if (g == null || g > state.gain) return false;
   }
   if (state.shape && shapeOf(t) !== state.shape) return false;
-  if (q && !`${t.name} ${t.location} ${t.region}`.toLowerCase().includes(q)) return false;
+  if (q && !fold(`${t.name} ${t.location} ${t.region}`).includes(q)) return false;
   return true;
 }
 
@@ -45,15 +47,20 @@ const SORTERS = {
   gain: (a, b) => (gainOf(a) ?? Infinity) - (gainOf(b) ?? Infinity),
 };
 
+// Le champ cherche d'abord un LIEU : il ne resserre la liste que si des randos portent ce nom,
+// sinon « Chamonix » viderait la carte.
 export function filteredTrails() {
-  const q = state.search.trim().toLowerCase();
-  return allTrails().filter((t) => passesFilters(t, q)).sort(SORTERS[state.sortBy] || SORTERS.proche);
+  const q = fold(state.search.trim()), all = allTrails();
+  const named = q ? all.filter((t) => passesFilters(t, q)) : [];
+  return (named.length ? named : all.filter((t) => passesFilters(t, ""))).sort(SORTERS[state.sortBy] || SORTERS.proche);
 }
 
 const CHIPS = { "filter-shape": "shape", "sort-by": "sortBy" };
 const activeCount = () => [state.dist, state.gain, state.shape].filter(Boolean).length;
 
-export function updateFiltersBadge(resultCount = filteredTrails().length) {
+let shown = 0; // randos de la liste (zone affichée), le même nombre partout
+export function updateFiltersBadge(resultCount = shown) {
+  shown = resultCount;
   const n = activeCount();
   ["filters-badge", "sheet-filters-badge"].forEach((id) => {
     const el = document.getElementById(id);

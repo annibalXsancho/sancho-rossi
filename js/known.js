@@ -14,10 +14,9 @@ import { putCatalogTrails } from "./storage.js";
 import { toast } from "./toast.js";
 import { tick } from "./haptic.js";
 import { createGeoSuggest } from "./geosearch.js";
-import { parseRelation, isQualityRoute } from "./catalog.js";
+import { parseRelation, isQualityRoute, measureTrail } from "./catalog.js";
 import { overpassFetch } from "./api.js";
-import { elevationsAlong } from "./dem.js";
-import { computeGain } from "./metrics.js";
+import { refreshDuration } from "./metrics.js";
 
 const DIR = "data/itineraires";
 const DAYS = "data/randos";
@@ -68,7 +67,7 @@ async function openRoute(route, stageIndex = null) {
 
 async function openRando(r) {
   if (!massifs.has(r.file)) massifs.set(r.file, await getJSON(`${DAYS}/${r.file}.json`));
-  show({ rel: r.rel, name: r.name, location: r.area, distance: r.km, elevationGain: r.gain,
+  show({ rel: r.rel, name: r.name, location: r.area, distance: r.km, elevationGain: r.gain, elevationLoss: r.loss,
     segments: [massifs.get(r.file)[r.rel]] });
 }
 
@@ -82,7 +81,7 @@ function openFound({ trail }) {
   selectTrail(trail.id);
 }
 
-function show({ rel, name, location, distance, elevationGain, ref, segments }) {
+function show({ rel, name, location, distance, elevationGain, elevationLoss = null, ref, segments }) {
   const id = `osm-${rel}`;
   const trail = normalizeOsmTrail({
     id,
@@ -97,6 +96,7 @@ function show({ rel, name, location, distance, elevationGain, ref, segments }) {
     bivouac: false,
     distance,
     elevationGain,
+    elevationLoss,
     altMax: null,
     duration: "—",
     gradient: "linear-gradient(135deg, #222224, #6a6a70)",
@@ -108,6 +108,7 @@ function show({ rel, name, location, distance, elevationGain, ref, segments }) {
   });
   trail.center = trail.mainline[Math.floor(trail.mainline.length / 2)];
   if (!trail.distance) trail.distance = Math.round(chainedDistanceKm(trail.segments) * 10) / 10;
+  refreshDuration(trail);
 
   state.catalog.set(id, trail);
   addMarker(trail);
@@ -190,10 +191,10 @@ async function searchPlace(place) {
   // Le dénivelé arrive ensuite, une rando à la fois.
   let done = 0;
   for (const r of [...world]) {
-    const eles = await elevationsAlong(r.trail.mainline || r.trail.track).catch(() => null);
+    const known = await measureTrail(r.trail);
     if (seq !== worldSeq) return;
-    if (!eles) continue;
-    r.gain = r.trail.elevationGain = computeGain(eles);
+    if (!known) continue;
+    r.gain = r.trail.elevationGain;
     if (++done % 5 === 0) render();
   }
   render();
@@ -213,7 +214,7 @@ function randoRows(q, area) {
   el("known-count").textContent = `${num(list.length)} rando${list.length > 1 ? "s" : ""}`;
   return list.slice(0, SHOWN).map((r) =>
     `<button type="button" class="known-row known-rando" data-rando="${r.rel}">
-      <span>${esc(r.name)}</span><small>${esc(r.area)}${r.loop ? " · boucle" : ""}</small>
+      <span>${esc(r.name)}</span><small>${esc(r.area)}${r.loop ? " · boucle" : " · aller simple"}</small>
       <b>${num(r.km)}<i> km</i></b><em>↗ ${r.gain == null ? "…" : num(r.gain)}<i> m</i></em>
     </button>`).join("");
 }

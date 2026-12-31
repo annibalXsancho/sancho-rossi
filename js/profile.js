@@ -19,7 +19,7 @@
 // non-uniforme étirait les textes et les traits. ResizeObserver redessine au besoin.
 import { iconPaths } from "./icons.js";
 import { sampleTrack } from "./state.js";
-import { cumulativeKm } from "./metrics.js";
+import { highest, cumulativeKm } from "./metrics.js";
 import { surfaceBands, surfaceTotals, SURFACE_LABEL, SURFACE_HINT } from "./surface.js";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -77,7 +77,7 @@ export function createProfile(container, {
 
   let marks = Array.isArray(markers) ? markers : [];
 
-  // `ensureElevation` relève l'altitude sur sampleTrack(mainline, 100), pas sur le
+  // `ensureElevation` relève l'altitude sur sampleTrack(mainline, 300), pas sur le
   // tracé entier : rejouer le même échantillonnage réaligne exactement les deux
   // (et ne fait rien quand ils coïncident déjà, cas des itinéraires planifiés).
   let pts = track && track.length === eles.length ? track
@@ -221,7 +221,7 @@ export function createProfile(container, {
     selRect.setAttribute("y", plotTop);
     selRect.setAttribute("height", plotBot - plotTop);
     svg.setAttribute("aria-label",
-      `Profil d'altitude : ${fmtKm(total)} km, de ${fr(Math.round(Math.min(...eles)))} à ${fr(Math.round(Math.max(...eles)))} mètres.`);
+      `Profil d'altitude : ${fmtKm(total)} km, de ${fr(Math.round(-highest(eles.map((e) => -e))))} à ${fr(Math.round(highest(eles)))} mètres.`);
   }
 
   // ---------- Curseur ----------
