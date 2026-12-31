@@ -14,7 +14,7 @@ import { cumulative, matchTrack, pointAt, bearing, offStep, OFF_REPEAT_M } from 
 import {
   map, domMarker, makeIcon, is3D, set3D, setLayersDim, setLongPress, toggleLayers, clearSelection,
 } from "./map.js";
-import { selectTrail } from "./trails.js";
+import { selectTrail, ensureSavedCopy } from "./trails.js";
 import { switchTab } from "./ui.js";
 import { savePos, suspendPosWatch, resumePosWatch, offerReturned } from "./security.js";
 import { setPlannerHidden } from "./planner.js";
@@ -22,7 +22,7 @@ import { hasPack, packPoiLayer, packPois } from "./offline.js";
 import { toast } from "./toast.js";
 import { createProfile } from "./profile.js";
 import { ensureElevation } from "./api.js";
-import { naismithHours, fmtDuration, cumulativeKm } from "./metrics.js";
+import { hikeHours, cumulativeClimb, fmtDuration, cumulativeKm } from "./metrics.js";
 import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M } from "./annotations.js";
 import { addFieldMark, updateFieldMark, removeFieldMark, trailMarks } from "./fieldmarks.js";
 import { daylightRemainingMin, sunTimes } from "./astro.js";
@@ -39,7 +39,6 @@ const GPS_TIMEOUT_MS = 30000;
 const NAV_ZOOM = 16;         // zoom de navigation (lit les lacets du sentier)
 const NAV_PITCH = 50;        // inclinaison « cap de marche » (0 = vue du dessus)
 const HEADING_MIN_MS = 0.7;  // sous cette vitesse (m/s), le cap GPS n'est pas fiable
-const HYST_M = 4;            // même hystérésis que metrics.computeGain (D+ réalisé)
 
 // ---- Primal mode ----
 export const PRIMAL_FAST_MS = 20000;   // cadence en marche
@@ -92,7 +91,7 @@ const nav = {
   eles: null,
   cumDist: null,     // distances cumulées (km) alignées sur `eles`, recalées sur `total`
   cumGain: null,     // D+ cumulé (m) à chaque index de `eles`
-  totalGain: null,
+  cumLoss: null,     // D− cumulé, même indexation
   profile: null,     // handle createProfile
   profMarker: null,  // marqueur temporaire posé en survolant le profil
   // --- Primal mode (S-V2-CAVEMAN) ---
@@ -283,19 +282,6 @@ function showGpsFix(acc) {
   setGps(`Signal GPS ±${acc} m`, stateName);
 }
 
-// ---------- D+ réalisé (metrics.computeGain, mais cumulé le long du tracé) ----------
-function buildCumGain(eles) {
-  const cum = [0];
-  let gain = 0, ref = eles[0];
-  for (let i = 1; i < eles.length; i++) {
-    const e = eles[i];
-    if (e - ref > HYST_M) { gain += e - ref; ref = e; }
-    else if (ref - e > HYST_M) ref = e;
-    cum.push(Math.round(gain));
-  }
-  return cum;
-}
-
 // Dernier index dont le cumul est ≤ km (dichotomie).
 function indexAtKm(cum, km) {
   let lo = 0, hi = cum.length - 1;
@@ -306,14 +292,22 @@ function indexAtKm(cum, km) {
   return lo;
 }
 
-// D+ réalisé à `doneKm` : interpolation linéaire du cumul entre deux échantillons.
-function gainDoneAt(doneKm) {
-  if (!nav.cumGain || !nav.cumDist) return null;
+// D+ ou D− réalisé à `doneKm` : interpolation linéaire du cumul entre deux échantillons.
+function climbAt(cum, doneKm) {
+  if (!cum || !nav.cumDist) return null;
   const i = indexAtKm(nav.cumDist, doneKm);
-  if (i >= nav.cumGain.length - 1) return nav.cumGain[nav.cumGain.length - 1];
+  if (i >= cum.length - 1) return cum[cum.length - 1];
   const d0 = nav.cumDist[i], d1 = nav.cumDist[i + 1];
   const f = d1 > d0 ? (doneKm - d0) / (d1 - d0) : 0;
-  return Math.round(nav.cumGain[i] + f * (nav.cumGain[i + 1] - nav.cumGain[i]));
+  return Math.round(cum[i] + f * (cum[i + 1] - cum[i]));
+}
+
+/** Heures de marche restantes : distance, montée ET descente. null sans profil. */
+function remaining(m) {
+  const up = climbAt(nav.cumGain, m.done), down = climbAt(nav.cumLoss, m.done);
+  if (up == null || down == null) return { gain: null, hours: null };
+  const gain = Math.max(0, nav.cumGain.at(-1) - up);
+  return { gain, hours: hikeHours(m.remaining, gain, Math.max(0, nav.cumLoss.at(-1) - down)) };
 }
 
 // Altitude relevée (profil), plus stable que l'altitude GPS bruitée, pour l'écran éco
@@ -337,8 +331,7 @@ function loadElevation(id, trail) {
       // Le cumul d'un échantillon coupe les virages : on le recale sur la distance du tracé.
       const scale = nav.total > 0 ? nav.total / rawTotal : 1;
       nav.cumDist = raw.map((c) => c * scale);
-      nav.cumGain = buildCumGain(eles);
-      nav.totalGain = nav.cumGain[nav.cumGain.length - 1];
+      ({ up: nav.cumGain, down: nav.cumLoss } = cumulativeClimb(eles));
       buildProfile(trail, eles, track);
     })
     .catch(() => {}); // hors-ligne sans pack d'altitude : on navigue sans D+ réalisé
@@ -812,11 +805,12 @@ export function startNavigation(id, { resume = null, retour = null, outingId = n
   nav.engaged = false;
   nav.navBearing = null;
   nav.lastPos = null;
-  nav.eles = nav.cumDist = nav.cumGain = nav.totalGain = null;
+  nav.eles = nav.cumDist = nav.cumGain = nav.cumLoss = null;
   nav.primalPrev = null;
   nav.primalDelay = PRIMAL_FAST_MS;
   nav.startedAt = resume?.startedAt || Date.now();
   startCompass(onNavHeading); // tap utilisateur (btn-follow) ou reprise auto — repli propre si refusé
+  ensureSavedCopy(t).catch(() => {}); // un rechargement en marche doit retrouver le tracé
   nav.outingId = beginOuting(t, { outingId: resume?.outingId || outingId, retour }).id;
   startRecording(nav.outingId, { paused: !!resume?.paused })?.then(paintRec);
   paintRec();
@@ -923,7 +917,7 @@ function onNavFix(pos) {
 
   updateOff(m, acc);
 
-  const gain = gainDoneAt(m.done);
+  const gain = climbAt(nav.cumGain, m.done);
   const altGps = altitude != null ? Math.round(altitude) : null;
   const altVal = altGps != null ? altGps : eleDoneAt(m.done);
   const altText = altVal != null ? `${altVal} m` : "—";
@@ -931,8 +925,7 @@ function onNavFix(pos) {
   ensureMarker(lat, lon);
 
   // Métriques de la feuille
-  const remGain = nav.totalGain != null && gain != null ? Math.max(0, nav.totalGain - gain) : null;
-  const etaH = remGain != null ? naismithHours(m.remaining, remGain) : null;
+  const { gain: remGain, hours: etaH } = remaining(m);
   document.getElementById("nav-remaining").textContent = fmtKm(m.remaining);
   document.getElementById("nav-done").textContent = fmtKm(m.done);
   document.getElementById("nav-climb").textContent = remGain != null ? `${remGain} m` : "—";

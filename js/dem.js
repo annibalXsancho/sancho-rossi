@@ -15,6 +15,7 @@
 //  2. Cache persistant dans le store `meta` d'IndexedDB, qui est un clé-valeur LIBRE :
 //     aucune migration de schéma, et une zone déjà consultée reste calculable hors-ligne.
 import { idbGet, putMeta } from "./storage.js";
+import { computeGain, computeLoss } from "./metrics.js";
 
 const DEM_TILES = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium";
 const TILE = 256;
@@ -157,8 +158,8 @@ async function buildLevel(lat, lon, radiusM, finest) {
 const STEP_M = 25;  // une mesure tous les 25 m, la finesse du modèle
 const SPREAD = 3;   // lissée sur ± 75 m : le bruit du relief gonflerait le dénivelé
 
-/** Altitudes d'un tracé [[lat, lon]…], une par point. null si une partie du relief manque. */
-export async function elevationsAlong(track) {
+// Relief lissé tous les 25 m le long d'un tracé, et l'abscisse (m) de chacun de ses points.
+async function reliefAlong(track) {
   const z = ZOOMS[0], grids = new Map(), xs = [], ys = [];
   await Promise.all([...new Set(track.map(([lat, lon]) => {
     const x = Math.floor(lonToTileX(lon, z)), y = Math.floor(latToTileY(lat, z));
@@ -193,10 +194,31 @@ export async function elevationsAlong(track) {
     for (let k = -w; k <= w; k++) { const g = w + 1 - Math.abs(k); sum += raw[i + k] * g; weight += g; }
     return sum / weight;
   });
-  return at.map((m) => {
-    const i = Math.min(raw.length - 2, Math.floor(m / STEP_M)), t = Math.min(1, m / STEP_M - i);
+  const eleAt = (m) => {
+    const i = Math.max(0, Math.min(raw.length - 2, Math.floor(m / STEP_M))), t = Math.min(1, m / STEP_M - i);
     return Math.round((smooth[i] + (smooth[i + 1] - smooth[i]) * t) * 10) / 10;
-  });
+  };
+  return { at, smooth, eleAt };
+}
+
+/** Altitudes d'un tracé [[lat, lon]…], une par point. null si une partie du relief manque. */
+export async function elevationsAlong(track) {
+  const relief = await reliefAlong(track);
+  return relief && relief.at.map(relief.eleAt);
+}
+
+/**
+ * Profil d'un tracé : `eles` correspond point pour point à sampleTrack(track, n) ; montée,
+ * descente et point haut sont mesurés sur le relief entier (25 m), jamais sur ces n points.
+ */
+export async function elevationProfile(track, n = 300) {
+  const relief = await reliefAlong(track);
+  if (!relief) return null;
+  const { at, smooth, eleAt } = relief, total = at[at.length - 1];
+  return {
+    eles: (at.length <= n ? at : Array.from({ length: n }, (_, k) => (total * k) / (n - 1))).map(eleAt),
+    gain: computeGain(smooth), loss: computeLoss(smooth), max: Math.round(Math.max(...smooth)),
+  };
 }
 
 /**

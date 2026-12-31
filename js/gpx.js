@@ -2,9 +2,30 @@
 // Pleine résolution, un <trkseg> par tronçon : pas de lignes droites entre segments
 // disjoints, pas de sous-échantillonnage. `marks` = repères exportés en <wpt>.
 import { ANNOT_KINDS, annotKind } from "./annotations.js";
+import { haversineKm, trackDistanceKm } from "./geo.js";
 
 function xmlEsc(s) {
   return String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" }[c]));
+}
+
+const JOIN_KM = 1; // au-delà, deux <trk> ne sont pas la suite l'un de l'autre
+
+// Points lus d'un fichier → un seul tracé continu. `trks` : une liste de points
+// { lat, lon, ele } par <trk>. Un point illisible est écarté ; des <trk> qui se suivent sont
+// mis bout à bout, d'autres (variantes, plusieurs sorties) ne s'additionnent pas : on garde
+// le plus long et on dit combien sont laissés de côté.
+export function gpxLine(trks) {
+  const valid = (p) => Math.abs(p.lat) <= 90 && Math.abs(p.lon) <= 180;
+  const lines = trks.map((t) => t.filter(valid)).filter((t) => t.length);
+  const groups = [];
+  for (const l of lines) {
+    const g = groups.at(-1), end = g?.pts.at(-1);
+    if (end && haversineKm([end.lat, end.lon], [l[0].lat, l[0].lon]) <= JOIN_KM) { g.pts = g.pts.concat(l); g.n++; }
+    else groups.push({ pts: l, n: 1 });
+  }
+  const size = (g) => trackDistanceKm(g.pts.map((p) => [p.lat, p.lon]));
+  const best = groups.reduce((a, g) => (!a || size(g) > size(a) ? g : a), null);
+  return { pts: best?.pts || [], left: lines.length - (best?.n || 0) };
 }
 
 export function buildGPX(trail, marks = []) {

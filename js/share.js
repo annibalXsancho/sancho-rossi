@@ -19,7 +19,7 @@ import { trailMarks } from "./fieldmarks.js";
 import { ANNOT_KINDS, trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { brouterRoute } from "./brouter.js";
 import { fullRoute } from "./routing.js";
-import { computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
+import { highest, computeGain, computeLoss, hikeHours, fmtDuration, sacRating } from "./metrics.js";
 import { trailToGPX, renderAll, selectTrail } from "./trails.js";
 import { addMarker } from "./map.js";
 import { switchTab } from "./ui.js";
@@ -93,7 +93,7 @@ async function buildFromWaypoints(payload) {
   const track = r.track;
   const gain = r.eles ? computeGain(r.eles) : null;
   const loss = r.eles ? computeLoss(r.eles) : null;
-  const altMax = r.eles ? Math.round(Math.max(...r.eles)) : null;
+  const altMax = r.eles ? Math.round(highest(r.eles)) : null;
   const dist = Math.round(r.distance * 10) / 10;
   const hours = hikeHours(dist, gain, loss);
   const sac = sacRating({ ways: r.ways, eles: r.eles, track });

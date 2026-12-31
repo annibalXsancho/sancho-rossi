@@ -120,7 +120,7 @@ export function bindCompass(btn, { tap, orientation } = {}) {
 
 export function initCompassView() {
   $("compass-view-close").addEventListener("click", () => closeOverlay("compass"));
-  $("compass-view-share").addEventListener("click", shareSosPosition);
+  $("compass-view-share").addEventListener("click", () => shareSosPosition({ urgent: false }));
   $("compass-view-orient").addEventListener("click", () => { orientation?.toggle(); paintOrientation(); });
   $("compass-view-copy").addEventListener("click", () => {
     const p = state.lastPos;

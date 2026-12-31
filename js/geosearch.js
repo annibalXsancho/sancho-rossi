@@ -245,6 +245,7 @@ export function initGeoSearch() {
   if (!toggle) return;
 
   function closeDock() {
+    if (state.search) { state.search = ""; renderList(); }
     input.value = "";
     input.blur();
     suggest.clear();

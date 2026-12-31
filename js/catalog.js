@@ -2,10 +2,10 @@
 // Les itinéraires d'OpenStreetMap (via Overpass), interrogés tout seuls dès que la carte
 // est assez proche. Ne sont gardés que les tracés fiables : nommés, rattachés à un
 // balisage, de longueur plausible et à géométrie continue. Cache IndexedDB par cellule.
-import { state, catalogTrails, normalizeOsmTrail, chainedDistanceKm } from "./state.js";
+import { state, getTrail, catalogTrails, normalizeOsmTrail, chainedDistanceKm, drawnDownhill, reverseTrail } from "./state.js";
 import { overpassFetch } from "./api.js";
-import { elevationsAlong } from "./dem.js";
-import { computeGain } from "./metrics.js";
+import { elevationProfile } from "./dem.js";
+import { refreshDuration } from "./metrics.js";
 import { map, addMarker, mapZoom, boundsContain } from "./map.js";
 import { renderLists } from "./trails.js";
 import { planner } from "./planner.js";
@@ -162,6 +162,23 @@ async function loadCell(cell) {
   }
 }
 
+// Montée, descente et durée d'un tracé OSM, dans le sens qui part du bas. false si le relief manque.
+export async function measureTrail(t) {
+  const p = await elevationProfile(t.mainline || t.track).catch(() => null);
+  if (!p) return false;
+  // Ouvert ou enregistré entre-temps : on ne retourne pas un tracé sous les yeux ni sous les pas.
+  const used = state.selectedId === t.id || state.imported.some((x) => x.id === t.id);
+  if (drawnDownhill(p.gain, p.loss) && t.segments && !used) {
+    reverseTrail(t);
+    [p.gain, p.loss] = [p.loss, p.gain];
+  }
+  t.elevationGain = p.gain;
+  t.elevationLoss = p.loss;
+  t.altMax = p.max;
+  refreshDuration(t);
+  return true;
+}
+
 // Le dénivelé se calcule dans le téléphone (tuiles de relief), un tracé à la fois : sans
 // lui le filtre « Dénivelé » n'aurait rien à filtrer.
 let measuring = false;
@@ -171,10 +188,8 @@ async function measureGains() {
   let done = 0;
   const b = map.getBounds();
   for (const t of catalogTrails()) {
-    if (t.elevationGain != null || t.distance > LONG_KM || !boundsContain(b, t.center)) continue;
-    const eles = await elevationsAlong(t.mainline || t.track).catch(() => null);
-    if (!eles) continue;
-    t.elevationGain = computeGain(eles);
+    if (t.elevationLoss != null || t.distance > LONG_KM || !boundsContain(b, t.center)) continue;
+    if (!(await measureTrail(t))) continue;
     cached.set(t.id, t);
     putCatalogTrails([t]).catch(() => {});
     if (++done % 8 === 0) renderLists();
@@ -241,6 +256,12 @@ export async function hydrateCatalog() {
   } catch {
     /* IndexedDB indisponible : le cache restera vide jusqu'au prochain chargement */
   }
+}
+
+// Une sortie prévue ou une navigation interrompue désigne une rando balisée jamais enregistrée :
+// elle est encore dans le cache, on la remet à portée.
+export function recallTrails(ids) {
+  for (const id of ids) if (cached.has(id) && !getTrail(id)) state.catalog.set(id, cached.get(id));
 }
 
 export function initCatalog() {

@@ -22,6 +22,7 @@ import { cumulativeKm, cumulativeHours } from "./metrics.js";
 import { wmoInfo } from "./weather.js";
 import { fetchRetry } from "./net.js";
 import { putPackMeta, getPackMeta } from "./storage.js";
+import { hazards, hourIndex } from "./hazards.js";
 
 const MAX_FORECAST_D = 16; // horizon Open-Meteo
 const SNAPSHOT_DAYS = 7;   // horizon embarqué dans un pack offline
@@ -120,13 +121,15 @@ export function hourAtKm(pairs, km) {
 }
 
 // ---------- Open-Meteo ----------
-function neededDays(depart, totalH) {
+export function neededDays(depart, totalH) {
   const end = depart.getTime() + totalH * 3600000;
   const days = Math.ceil((end - new Date().setHours(0, 0, 0, 0)) / 86400000) + 1;
   return Math.max(2, Math.min(MAX_FORECAST_D, days));
 }
 
-async function fetchHourly(samples, days) {
+// Un seul relevé pour le bandeau, les conditions et l'écran « Sortie ». `past_days=3` : la pluie
+// récente (boue) arrive dans le même appel.
+export async function fetchHourly(samples, days) {
   const key = samples.map((s) => `${s.lat.toFixed(3)},${s.lon.toFixed(3)}`).join(";") + `|${days}`;
   // Au-delà de 3 h, une prévision gardée en mémoire est redemandée.
   if (fetchCache.has(key) && Date.now() - fetchCache.get(key).at < 3 * 3600000) return fetchCache.get(key);
@@ -136,8 +139,9 @@ async function fetchHourly(samples, days) {
     `?latitude=${samples.map((s) => s.lat.toFixed(3)).join(",")}` +
     `&longitude=${samples.map((s) => s.lon.toFixed(3)).join(",")}` +
     (hasEle ? `&elevation=${samples.map((s) => s.ele).join(",")}` : "") +
-    `&hourly=temperature_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m` +
-    `&timezone=auto&forecast_days=${days}`;
+    `&hourly=temperature_2m,precipitation,precipitation_probability,weather_code,wind_speed_10m,` +
+    `wind_gusts_10m,freezing_level_height,uv_index,cape,snow_depth` +
+    `&past_days=3&timezone=auto&forecast_days=${days}`;
   const p = (async () => {
     const res = await fetchRetry(url, { timeout: 15000 });
     if (!res.ok) throw new Error(`Open-Meteo ${res.status}`);
@@ -157,9 +161,8 @@ async function fetchHourly(samples, days) {
 // Météo au point i pour une date donnée — null si hors de la fenêtre de prévision.
 function weatherAt(wdata, i, eta) {
   const hourly = wdata[i]?.hourly;
-  if (!hourly?.time?.length) return null;
-  const idx = Math.round((eta - new Date(hourly.time[0])) / 3600000);
-  if (idx < 0 || idx >= hourly.time.length) return null;
+  const idx = hourIndex(hourly, eta);
+  if (idx == null) return null;
   return {
     temp: Math.round(hourly.temperature_2m[idx]),
     rain: hourly.precipitation[idx] ?? 0,
@@ -194,19 +197,8 @@ export async function forecastFor(trail, depart) {
     ({ samples, wdata, at } = snap);
     offline = true;
   }
-  const etas = samples.map((s) => new Date(depart.getTime() + s.h * 3600000));
-  const w = etas.map((eta, i) => weatherAt(wdata, i, eta));
-  if (w.some((x) => !x)) return { at, offline, outside: true };
-  const temps = w.map((x) => x.temp), probas = w.map((x) => x.proba).filter((x) => x != null);
-  const storm = w.findIndex((x, i) => [95, 96, 99].includes(wdata[i].hourly.weather_code[Math.round((etas[i] - new Date(wdata[i].hourly.time[0])) / 3600000)]));
-  return {
-    at, offline,
-    tMin: Math.min(...temps), tMax: Math.max(...temps),
-    probaMax: probas.length ? Math.max(...probas) : null,
-    rain: w.reduce((a, x) => a + x.rain, 0),
-    windMax: Math.max(...w.map((x) => x.wind)),
-    stormAt: storm >= 0 ? etas[storm] : null,
-  };
+  const h = hazards(samples, wdata, depart, tl.totalH);
+  return h.covered ? { at, offline, ...h } : { at, offline, outside: true };
 }
 
 /**

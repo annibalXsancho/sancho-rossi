@@ -15,7 +15,6 @@ import { TILE_TEMPLATES, POI_DEFS, poiPopupHTML, domMarker, makeIcon, markerGrou
 import { ensureSavedCopy } from "./trails.js";
 import { saveWeatherSnapshot } from "./weather.js";
 import { saveHikeWeatherSnapshot } from "./hikeweather.js";
-import { saveConditionsSnapshot } from "./conditions.js";
 import { putPackMeta, getPackMeta, delPackMeta } from "./storage.js";
 
 // Calques embarqués (choix utilisateur : priorité terrain, hors mtb/ski/rain).
@@ -39,7 +38,7 @@ const TILE_CAP = 24000;         // garde-fou corridor : au-delà, tracé trop lo
 // vite le cap corridor ; on le relève, le vrai filet restant l'estimation honnête affichée +
 // assertRoomFor + le QuotaExceededError intercepté à l'écriture.
 const ZONE_TILE_CAP = 60000;
-const CONCURRENCY = 6;
+const CONCURRENCY = 4; // au plus ce que demande OpenFreeMap
 
 // Poids moyen d'une tuile, pour l'estimation affichée AVANT téléchargement. Depuis le
 // passage en mode `cors` (S-V2-CARTE-C) les réponses sont lisibles : on calibre sur la
@@ -65,11 +64,13 @@ const packCacheName = (id) => `sr-pack-${id}`;
 
 // Clé de cache normalisée — DOIT rester identique à celle de sw.js : MapLibre demande les
 // tuiles via les sous-domaines a/b/c énumérés dans `tiles`, tous doivent taper l'unique
-// entrée téléchargée sous le préfixe retiré.
+// entrée téléchargée sous le préfixe retiré. La date de version des tuiles OpenFreeMap est
+// retirée aussi : leur adresse change chaque semaine, le pack doit continuer de répondre.
+const DATED = /^\/planet\/\d{8}_\d+[^/]*\//;
 function normTileKey(u) {
   const x = new URL(u);
   x.hostname = x.hostname.replace(/^[a-d]\./, "");
-  return `${x.protocol}//${x.hostname}${x.pathname}`;
+  return `${x.protocol}//${x.hostname}${x.pathname.replace(DATED, "/planet/")}`;
 }
 
 // ---------- Maths de tuiles (slippy map) ----------
@@ -202,6 +203,24 @@ let pending = {};
 export async function initOffline() {
   manifest = (await getPackMeta("manifest").catch(() => null)) || {};
   pending = (await getPackMeta("pending").catch(() => null)) || {};
+  if (globalThis.caches) undatePacks().catch((err) => console.warn("Packs à renommer :", err));
+}
+
+// Packs d'avant : leurs tuiles portent encore la date dans leur clé, le fond Rando disparaissait
+// hors réseau à la version suivante. Renommées sur place, une fois, sans rien retélécharger.
+async function undatePacks() {
+  if (localStorage.getItem("sr-packs-undated")) return;
+  for (const name of (await caches.keys()).filter((n) => n.startsWith(packCacheName("")))) {
+    const cache = await caches.open(name);
+    for (const req of await cache.keys()) {
+      const key = normTileKey(req.url);
+      if (key === req.url) continue;
+      const res = await cache.match(req);
+      if (res && !(await cache.match(key))) await cache.put(key, res);
+      await cache.delete(req);
+    }
+  }
+  localStorage.setItem("sr-packs-undated", "1");
 }
 
 export const hasPack = (id) => !!manifest[id];
@@ -423,8 +442,6 @@ export async function buildPack(trail, depth = {}, onProgress, { shouldStop = nu
   // Météo à l'heure de passage (S-METEO) : mêmes garanties best-effort que le
   // snapshot météo classique — un échec ne condamne pas le pack.
   try { await saveHikeWeatherSnapshot(local); } catch { /* snapshot best-effort */ }
-  // Conditions & nuit (S-V2-VIGIE-A) : mêmes garanties best-effort, snapshot gelé.
-  try { await saveConditionsSnapshot(local); } catch { /* snapshot best-effort */ }
 
   manifest[local.id] = {
     id: local.id,

@@ -5,7 +5,7 @@
 // (Leaflet retiré). Le sprint C ajoute le relief 3D togglable (raster-dem Terrarium).
 import { icon } from "./icons.js";
 import { esc } from "./escape.js";
-import { state, trackOf } from "./state.js";
+import { state, storedJSON, trackOf } from "./state.js";
 import { overpassFetch } from "./api.js";
 import { fetchRetry } from "./net.js";
 import { toast } from "./toast.js";
@@ -275,7 +275,7 @@ export const layersConfig = Object.fromEntries(
   LAYER_ORDER.map((n) => [n, { on: DEFAULT_ON.includes(n), op: TILE_TEMPLATES[n].op }])
 );
 {
-  const saved = JSON.parse(localStorage.getItem("sr-layers") || "{}");
+  const saved = storedJSON("sr-layers", {});
   // Un calque retiré de la table (anciens « Sentiers ») reste dans la préférence : ignoré.
   // Seul l'état allumé/éteint se reprend : l'opacité n'est plus réglable.
   for (const n of LAYER_ORDER) if (saved[n]) layersConfig[n].on = !!saved[n].on;
@@ -993,7 +993,7 @@ const svgIcon = (key) =>
   `<svg class="lp-ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LAYER_ICONS[key] || ""}</svg>`;
 
 const GROUPS_KEY = "sr-lp-closed";
-const closedGroups = new Set(JSON.parse(localStorage.getItem(GROUPS_KEY) || "[]"));
+const closedGroups = new Set(storedJSON(GROUPS_KEY, []));
 
 function baseCard(name) {
   const m = LAYER_META[name];
@@ -1592,6 +1592,18 @@ export function enableTerrainOn(mapInstance, { exaggeration = DEM_EXAGGERATION }
   } catch { /* ciel indisponible : le relief reste incliné, sans dégradé d'horizon */ }
 }
 
+// Incline une fois l'altitude du sol connue. Penchée plus tôt, la caméra se croit à 0 m : en
+// haute montagne l'œil passe sous le relief et l'écran devient noir.
+export function tiltOverGround(mapInstance, camera, stillOn, tries = 40) {
+  const ground = mapInstance.queryTerrainElevation(mapInstance.getCenter());
+  if (!stillOn()) return;
+  if ((!ground || !mapInstance.areTilesLoaded()) && tries > 0) {
+    setTimeout(() => tiltOverGround(mapInstance, camera, stillOn, tries - 1), 150);
+    return;
+  }
+  if (mapInstance.getPitch() < 40) mapInstance.easeTo({ ...camera, elevation: ground || 0, duration: 700 });
+}
+
 export const is3D = () => terrain3d;
 
 // Géoloc à l'ouverture d'Explorer. `requestLocate` est la routine « ma position » posée
@@ -1625,7 +1637,7 @@ export function set3D(on) {
   whenMapReady(() => {
     if (on) {
       enableTerrainOn(map);
-      if (map.getPitch() < 40) map.easeTo({ pitch: PITCH_3D, duration: 700 });
+      tiltOverGround(map, { pitch: PITCH_3D }, is3D);
     } else {
       map.setTerrain(null);
       // Retour au ciel neutre : `setSky({})` remet les défauts sans atmosphère visible —

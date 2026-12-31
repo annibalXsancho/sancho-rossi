@@ -8,6 +8,7 @@ import { statusLine, hm, lightInfo, weatherLine, waterLine, offlineLine } from "
 import { timeline } from "./planmarch.js";
 import { fmtDuration } from "./metrics.js";
 import { emergencyHtml } from "./emergency.js";
+import { ensureSavedCopy } from "./trails.js";
 import { getOuting, saveOuting, openOutingForm } from "./outings.js";
 import { stateOf, localDay, localTime } from "./sortie.js";
 import { getDepartChosen, setDepartShared } from "./hikeweather.js";
@@ -181,7 +182,7 @@ function summarize() {
 
 // La journée dans l'ordre des heures : départ, étapes, arrivée, et la nuit à sa place.
 function paintDay() {
-  const { hours, sunset, arrival, marginMin } = lightInfo(trail, depart);
+  const { hours, sunset, arrival, night, marginMin } = lightInfo(trail, depart);
   const start = depart.getTime();
   const steps = outingsFor(trail.id).find((o) => o.id === outingId)?.steps || null;
   const km = (v) => `km ${v.toLocaleString("fr-FR", { maximumFractionDigits: 1 })}`;
@@ -189,13 +190,14 @@ function paintDay() {
   const rows = [{ t: start, label: "Départ" }];
   for (const m of timeline({ departMs: start, totalKm: trail.distance, hours, profile: profileOf(trail), steps })) {
     const last = m.label === "Arrivée";
-    const late = last && !long && marginMin < 60;
-    const margin = last && !long && marginMin != null
+    const late = last && !long && (night || marginMin < 60);
+    const margin = last && !long && !night && marginMin != null
       ? `${marginMin < 0 ? "dépassement" : "marge"} ${fmtDuration(Math.abs(marginMin) / 60)}` : "";
     rows.push({ t: m.t, label: m.label, sub: margin ? `${margin} hors pauses` : km(m.km), late });
   }
   if (!arrival) rows.push({ t: null, label: "Arrivée inconnue", sub: "Dénivelé manquant" });
-  if (sunset) rows.push({ t: sunset.getTime(), label: "Coucher du soleil", night: true });
+  if (night) rows.push({ t: night.getTime(), label: "Lever du soleil" });
+  else if (sunset) rows.push({ t: sunset.getTime(), label: "Coucher du soleil", night: true });
   rows.sort((a, b) => (a.t ?? Infinity) - (b.t ?? Infinity));
   const day = depart.toDateString();
   el("#dp-day").innerHTML = rows.map((r) => {
@@ -229,6 +231,7 @@ function paintOuting() {
         action: button("dp-edit", "Note, étapes") })
     : statusLine({ ic: "calendar", title: "Pas encore enregistrée", action: button("dp-keep", "Enregistrer") });
   el("#dp-keep")?.addEventListener("click", () => {
+    ensureSavedCopy(trail).catch(() => {}); // la sortie garde son tracé, même catalogue vidé
     outingId = saveOuting({ trailId: trail.id, date: localDay(depart.getTime()), time: localTime(depart.getTime()) }).id;
     paintOuting();
   });

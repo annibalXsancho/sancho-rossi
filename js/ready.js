@@ -4,7 +4,7 @@
 import { icon } from "./icons.js";
 import { esc } from "./escape.js";
 import { gainOf, estDurationH, trackOf } from "./state.js";
-import { sunTimes } from "./astro.js";
+import { sunTimes, nightWalk } from "./astro.js";
 import { hasPack, packInfo, packWarning, packPois } from "./offline.js";
 import { trackLocator, ANNOT_NEAR_M } from "./annotations.js";
 import { fmtDuration } from "./metrics.js";
@@ -40,22 +40,8 @@ export function lightInfo(t, depart) {
   const sunset = at ? sunTimes(at[0], at[1], depart).sunset : null;
   if (hours == null || !sunset) return { hours, sunset, arrival: null, marginMin: null };
   const arrival = new Date(depart.getTime() + hours * 3600000);
-  return { hours, sunset, arrival, marginMin: Math.round((sunset - arrival) / 60000) };
-}
-
-export function lightLine(t, depart) {
-  const { hours, sunset, arrival, marginMin } = lightInfo(t, depart);
-  if (marginMin == null) {
-    return statusLine({ ic: "sun", level: "unknown", title: "Lumière inconnue",
-      sub: hours == null ? "Durée inconnue : dénivelé manquant" : "Coucher non calculable" });
-  }
-  if (t.bivouac || hours > 14) {
-    return statusLine({ ic: "moon", level: "todo", title: "Nuit en route",
-      sub: `${fmtDuration(hours)} de marche` });
-  }
-  return statusLine({ ic: marginMin < 0 ? "moon" : "sun", level: marginMin < 60 ? "todo" : "ok",
-    title: `Nuit ${hm(sunset)} · arrivée ${hm(arrival)}`,
-    sub: `${marginMin < 0 ? "Dépassement" : "Marge"} ${fmtDuration(Math.abs(marginMin) / 60)}, hors pauses` });
+  const night = nightWalk(at[0], at[1], depart, arrival); // lever suivant, si on marche de nuit
+  return { hours, sunset, arrival, night, marginMin: Math.round((sunset - arrival) / 60000) };
 }
 
 /** Ligne météo pour le départ choisi — asynchrone (réseau ou pack). */
@@ -65,13 +51,24 @@ export async function weatherLine(t, depart) {
   if (!f) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue", sub: "Hors réseau, aucune prévision enregistrée" });
   const age = `relevée ${fmtAgo(f.at)}${f.offline ? " (enregistrée)" : ""}`;
   if (f.outside) return statusLine({ ic: "cloud", level: "unknown", title: "Météo inconnue pour ce départ", sub: `${day} : hors prévision · ${age}` });
-  const temps = f.tMin === f.tMax ? `${f.tMin}°` : `${f.tMin}° à ${f.tMax}°`;
-  const rain = f.probaMax != null ? `pluie ${f.probaMax} %` : `pluie ${f.rain.toFixed(1)} mm`;
+  const [lo, hi] = [Math.round(f.tMin), Math.round(f.tMax)], temps = lo === hi ? `${lo}°` : `${lo}° à ${hi}°`;
+  const mm = `${f.rain.toLocaleString("fr-FR", { maximumFractionDigits: 1 })} mm`;
+  const rain = f.probaMax != null ? `pluie ${f.probaMax} %${f.rain >= 1 ? ` (${mm})` : ""}` : `pluie ${mm}`;
+  const snow = f.snowCm ? `neige au sol ${f.snowCm} cm${f.snowFrom != null ? ` dès ${Math.round(f.snowFrom / 50) * 50} m` : ""}` : "";
+  // Tout ce qui compte passe dans le titre, le plus grave d'abord ; le reste en dessous.
+  const alerts = [
+    f.stormAt ? `orages possibles dès ${hm(f.stormAt)}` : "",
+    f.gusty ? `rafales ${Math.round(f.gustMax)} km/h` : "",
+    snow,
+    f.wet ? rain : "",
+  ].filter(Boolean);
+  const calm = [f.wet ? "" : rain, f.gusty ? "" : `vent ${Math.round(f.windMax ?? 0)} km/h`].filter(Boolean);
+  const title = alerts.join(", ") || `${temps}, ${rain}`;
   return statusLine({
-    ic: f.stormAt ? "storm" : f.probaMax >= 50 ? "rain" : "cloudSun",
-    level: f.stormAt || Date.now() - f.at > 12 * 3600000 ? "todo" : "ok",
-    title: f.stormAt ? `Orages possibles dès ${hm(f.stormAt)}` : `${temps}, ${rain}`,
-    sub: `${day} à ${hm(depart)}${f.stormAt ? `, ${temps}` : `, vent ${f.windMax} km/h`} · ${age}`,
+    ic: f.stormAt ? "storm" : !alerts.length ? "cloudSun" : f.wet ? "rain" : snow && !f.gusty ? "snow" : "alert",
+    level: alerts.length || Date.now() - f.at > 12 * 3600000 ? "todo" : "ok",
+    title: title[0].toUpperCase() + title.slice(1),
+    sub: [`${day} à ${hm(depart)}`, ...(alerts.length ? [temps, ...calm] : calm.slice(-1)), age].join(" · "),
   });
 }
 

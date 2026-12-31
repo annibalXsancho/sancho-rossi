@@ -25,7 +25,7 @@ import { createRouteWeather } from "./hikeweather.js";
 import { createRouteConditions } from "./conditions.js";
 import { ANNOT_KINDS, annotKind, ANNOT_NEAR_M, trackLocator } from "./annotations.js";
 import { openOverlay, closeOverlay } from "./overlay.js";
-import {
+import { highest,
   computeGain, computeLoss, hikeHours, fmtDuration, sacRating, SAC_LABEL,
 } from "./metrics.js";
 
@@ -847,7 +847,7 @@ function savePlan() {
   const existing = planner.editId ? state.imported.find((t) => t.id === planner.editId) : null;
   const gain = r.eles ? computeGain(r.eles) : null;
   const loss = r.eles ? computeLoss(r.eles) : null;
-  const altMax = r.eles ? Math.round(Math.max(...r.eles)) : null;
+  const altMax = r.eles ? Math.round(highest(r.eles)) : null;
   const dist = Math.round(r.distance * 10) / 10;
   const hours = hikeHours(dist, gain, loss);
   const sac = rating(r);
