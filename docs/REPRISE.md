@@ -67,7 +67,8 @@ simulés, jamais sur un vrai téléphone) :
   jour et une pour la nuit, chacune avec sa météo ; retour, veille et message aux proches suivent.
 - Navigation : le premier jour, distance et arrivée visent le bivouac, tente sur la carte.
 - Filtres de la carte : distance et dénivelé à deux bornes.
-- Reste : 54 randos livrées sur 1 177 font de 20 à 40 km ; en ajouter demande Overpass.
+- Randos de 20 à 40 km : 670 dans 18 pays, contre 54 (`build_randos.py --longues`, serveur Overpass
+  souvent saturé : relancer, ce qui est reçu reste en cache). Le menu range les massifs par pays.
 
 ## À faire, dans l'ordre
 0. **Format visé : 20 à 40 km, une nuit de bivouac possible.** Deux jours dans « Sortie » (où dormir,
