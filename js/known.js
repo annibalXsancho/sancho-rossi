@@ -29,6 +29,7 @@ let openRel = null;  // itinéraire dont les étapes sont dépliées
 let loading = null;  // lecture de l'index en cours
 const geos = new Map();
 let randos = [];       // index des randos d'un à deux jours
+let countries = {};    // massif → pays
 let mode = "jours";    // "jours" | "longs" | "monde"
 let world = [];        // randos autour du lieu cherché
 let worldState = "";   // message de la vue « Monde » (recherche, échec, lieu)
@@ -170,7 +171,7 @@ async function searchPlace(place) {
 
 function randoRows(q, area) {
   const all = mode === "monde" ? world : randos;
-  const scope = all.filter((r) => (!area || r.area === area) && (!q || fold(`${r.name} ${r.area}`).includes(q)));
+  const scope = all.filter((r) => (!area || r.area === area) && (!q || fold(`${r.name} ${r.area} ${countries[r.area] || ""}`).includes(q)));
   const okKm = range2(el("known-dist"), "km", scope.map((r) => r.km));
   const okGain = range2(el("known-gain"), "m", scope.filter((r) => r.gain != null).map((r) => r.gain));
   // Un D+ pas encore mesuré ne passe que si la jauge ne borne rien.
@@ -205,12 +206,15 @@ function render() {
   el("known-list").innerHTML = html || (abroad && !worldSeq ? "" : `<p class="muted">Aucun itinéraire.</p>`);
 }
 
-// Le second menu liste les massifs ou les pays, selon la vue.
+// Le second menu liste les massifs, rangés par pays, ou les pays, selon la vue.
 function fillWhere() {
   const days = mode === "jours";
-  const names = days ? randos.map((r) => r.area) : routes.flatMap((r) => r.country.split("/"));
-  el("known-country").innerHTML = `<option value="">${days ? "Massifs" : "Pays"}</option>` +
-    [...new Set(names)].sort((a, b) => a.localeCompare(b, "fr")).map((c) => `<option>${esc(c)}</option>`).join("");
+  const options = (names) => [...new Set(names)].sort((a, b) => a.localeCompare(b, "fr")).map((c) => `<option>${esc(c)}</option>`).join("");
+  const areas = randos.map((r) => r.area);
+  el("known-country").innerHTML = days
+    ? `<option value="">Massifs</option>` + [...new Set(areas.map((a) => countries[a] || ""))].sort((a, b) => a.localeCompare(b, "fr"))
+      .map((c) => `<optgroup label="${esc(c)}">${options(areas.filter((a) => (countries[a] || "") === c))}</optgroup>`).join("")
+    : `<option value="">Pays</option>${options(routes.flatMap((r) => r.country.split("/")))}`;
 }
 
 function setMode(next) {
@@ -229,6 +233,7 @@ async function readIndex() {
     const [long, short] = await Promise.all([getJSON(`${DIR}/index.json`), getJSON(`${DAYS}/index.json`)]);
     routes = long.routes;
     randos = short.routes;
+    countries = short.countries || {};
   } catch {
     el("known-list").innerHTML = `<p class="muted">Liste indisponible hors connexion.</p>`;
     return;

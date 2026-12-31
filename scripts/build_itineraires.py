@@ -24,9 +24,10 @@ SIDE_ROLES = {"alternative", "alternate", "excursion", "approach", "connection",
 JOIN_KM = 0.3  # coupure de balisage tolérée entre deux chemins
 
 
-def request(statements, tries=6):
-    """Une requête Overpass, ou None si le serveur refuse à chaque essai."""
-    query = f"[out:json][timeout:60][maxsize:134217728];{statements}"
+def request(statements, tries=6, budget=(60, 128), wait=60):
+    """Une requête Overpass, ou None si le serveur refuse à chaque essai. `budget` : secondes et Mo
+    demandés ; un serveur chargé accepte d'abord les petites demandes."""
+    query = f"[out:json][timeout:{budget[0]}][maxsize:{budget[1] << 20}];{statements}"
     for attempt in range(tries):
         url = ENDPOINTS[1] if attempt == 4 else ENDPOINTS[0]  # le secours une seule fois
         res = subprocess.run(["curl", "-s", "-m", "240", "-w", "\n%{http_code}", "--data-urlencode",
@@ -40,7 +41,7 @@ def request(statements, tries=6):
         except ValueError:
             pass
         print(f"       essai {attempt + 1} refusé ({status.decode()})", flush=True)
-        time.sleep(10 * (attempt + 1))
+        time.sleep(min(10 * (attempt + 1), wait))
     return None
 
 

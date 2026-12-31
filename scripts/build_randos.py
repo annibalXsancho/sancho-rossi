@@ -1,9 +1,11 @@
 #!/usr/bin/env python3
 """Fabrique data/randos/ : les randos balisées d'un à deux jours, massif par massif.
 
-    python3 scripts/build_randos.py [--cache DOSSIER] [--mesures]
+    python3 scripts/build_randos.py [--cache DOSSIER] [--mesures | --longues]
 
 --mesures : refait seulement montées, descentes et sens de marche des tracés déjà livrés.
+--longues : ajoute aux randos déjà livrées celles de 20 à 40 km (une à deux journées avec bivouac),
+dans tous les massifs. Ceux qui portent "min" dans massifs.json n'ont que celles-là.
 
 Tracés : relations OpenStreetMap (ODbL). Distance et dénivelé sont calculés ici, sur les
 mêmes tuiles d'altitude que l'appli (Terrarium), pour que chaque rando ait les deux et se
@@ -14,6 +16,7 @@ import datetime
 import json
 import math
 import pathlib
+import re
 import struct
 import subprocess
 import sys
@@ -28,10 +31,12 @@ DEM = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium"
 Z = 12
 HYST_M = 4            # même hystérésis que js/metrics.js
 KM_MIN, KM_MAX = 4, 40
+LONG_KM = 20
+LONG_GAIN = 300        # en dessous : une voie verte ou un tour de plaine, pas une sortie de massif
 DOWNHILL_M = 50       # même seuil que js/state.js
 GAIN_MAX = 3000       # au-delà, ce n'est plus deux jours
 WHOLE = 0.92          # part du fil principal : en dessous, le tracé est troué
-SKIP_NAMES = ("variante", "liaison", "accès", "raccordement", "alternative", "variant")
+SKIP_NAMES = ("variante", "liaison", "accès", "raccordement", "alternative", "variant", "ciclo", "bike", "mtb")
 
 
 # ---------- Altitude ----------
@@ -146,7 +151,7 @@ def gain(eles):
 
 
 # ---------- Tracés ----------
-def candidates(data, area):
+def candidates(data, area, least=KM_MIN):
     for rel in data["elements"]:
         tags = rel.get("tags", {})
         name = tags.get("name:fr") or tags.get("name", "")
@@ -161,7 +166,7 @@ def candidates(data, area):
             continue
         chains = chain(ways)
         total, main = length(chains), length(chains[:1])
-        if not KM_MIN <= main <= KM_MAX or main < WHOLE * total:
+        if not least <= main <= KM_MAX or main < WHOLE * total:
             continue
         yield rel["id"], name, area, chains[0], main
 
@@ -180,10 +185,87 @@ def remeasure(terrain):
     (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
 
 
+GROUP = 4  # massifs par demande : le serveur est partagé, mieux vaut peu de requêtes
+
+
+def fetch_long(massifs, cache):
+    """Remplit le cache, quatre massifs par demande. length() additionne les chemins : on ne
+    télécharge que ce qui peut convenir."""
+    todo = [m for m in massifs if not (cache / f"longues-{m['id']}.json").exists()]
+    for i in range(0, len(todo), GROUP):
+        group = todo[i:i + GROUP]
+        parts = "".join('relation["route"="hiking"]["name"]["network"!~"^(iwn|nwn)$"]'
+                        f"({','.join(map(str, m['bbox']))})(if:length()>{LONG_KM * 1000}&&length()<{KM_MAX * 1100});" for m in group)
+        data = request(f"({parts});out geom;", 12, (40, 96), 12)
+        names = ", ".join(m["name"] for m in group)
+        print(f"{'reçu  ' if data else 'ÉCHEC '} {names}", flush=True)
+        if not data:
+            continue
+        for m in group:
+            s, w, n, e = m["bbox"]
+            mine = [r for r in data["elements"] if (b := r.get("bounds"))
+                    and b["minlat"] < n and b["maxlat"] > s and b["minlon"] < e and b["maxlon"] > w]
+            (cache / f"longues-{m['id']}.json").write_text(json.dumps({"elements": mine}, ensure_ascii=False))
+
+
+def add_long(terrain, cache):
+    massifs = sorted(json.loads(LIST.read_text()), key=lambda m: "min" not in m)
+    fetch_long(massifs, cache)
+    index = json.loads((OUT / "index.json").read_text())
+    known = json.loads((ROOT / "data" / "itineraires" / "index.json").read_text())["routes"]
+    seen = {r["rel"] for r in index["routes"]} | {r["rel"] for r in known}
+    names = {(r["name"], r["file"]) for r in index["routes"]}
+    missing = []
+    for massif in massifs:
+        slug, area = massif["id"], massif["name"]
+        path = cache / f"longues-{slug}.json"
+        if not path.exists():
+            missing.append(area)
+            continue
+        data = json.loads(path.read_text())
+        file = OUT / f"{slug}.json"
+        geo = json.loads(file.read_text()) if file.exists() else {}
+        added = 0
+        for rel, name, _, line, dist in candidates(data, area, LONG_KM):
+            name = re.sub(r"\s*(=>|->|→)\s*", " – ", name)
+            if rel in seen or (name, slug) in names:
+                continue
+            loop = km(line[0], line[-1]) < 0.3
+            try:
+                line, up, down = measure(terrain, line, loop)
+            except OSError as err:
+                print(f"       {err}", flush=True)
+                continue
+            if not LONG_GAIN <= max(up, down) <= GAIN_MAX:
+                continue
+            seen.add(rel)
+            names.add((name, slug))
+            pts = [[round(a, 5), round(b, 5)] for a, b in simplify(line, 12)]
+            geo[str(rel)] = pts
+            index["routes"].append({"rel": rel, "name": name, "area": area, "file": slug, "km": round(dist, 1), "gain": up,
+                                    "loss": down, "loop": loop, "center": pts[len(pts) // 2]})
+            added += 1
+        terrain.mem.clear()
+        if geo:
+            file.write_text(json.dumps(geo, separators=(",", ":")))
+        print(f"ok     {area}  +{added} sur {len(data['elements'])}", flush=True)
+        save(index)
+    print(f"{len(index['routes'])} randos, massifs manquants : {', '.join(missing) or 'aucun'}")
+
+
+def save(index):
+    """L'index, avec le pays de chaque massif : le menu les range par pays."""
+    index["countries"] = {m["name"]: m["country"] for m in json.loads(LIST.read_text())
+                          if any(r["area"] == m["name"] for r in index["routes"])}
+    index["date"] = datetime.date.today().isoformat()
+    (OUT / "index.json").write_text(json.dumps(index, ensure_ascii=False, separators=(",", ":")))
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cache", default=str(ROOT / ".cache-itineraires"))
     ap.add_argument("--mesures", action="store_true")
+    ap.add_argument("--longues", action="store_true")
     args = ap.parse_args()
     cache = pathlib.Path(args.cache)
     cache.mkdir(parents=True, exist_ok=True)
@@ -191,9 +273,11 @@ def main():
     terrain = Terrain(cache)
     if args.mesures:
         return remeasure(terrain)
+    if args.longues:
+        return add_long(terrain, cache)
 
     index, seen, missing = [], set(), []
-    for massif in json.loads(LIST.read_text()):
+    for massif in (m for m in json.loads(LIST.read_text()) if "min" not in m):
         slug, area, bbox = massif["id"], massif["name"], ",".join(map(str, massif["bbox"]))
         path = cache / f"massif-{slug}.json"
         if path.exists():
@@ -226,8 +310,7 @@ def main():
         (OUT / f"{slug}.json").write_text(json.dumps(geo, separators=(",", ":")))
         print(f"ok     {area}  {len(geo)} randos", flush=True)
         # L'index s'écrit au fil de l'eau : un massif refusé ne fait pas perdre les autres.
-        (OUT / "index.json").write_text(json.dumps(
-            {"date": datetime.date.today().isoformat(), "routes": index}, ensure_ascii=False, separators=(",", ":")))
+        save({"routes": index})
     print(f"{len(index)} randos, massifs manquants : {', '.join(missing) or 'aucun'}")
 
 
